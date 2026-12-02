@@ -1,0 +1,16 @@
+# The core environment. Build it, then install the harness itself without its dependencies:
+#
+#     conda env create --file environment.yml
+#     conda run --name trace-bench-harness python -m pip install --no-deps --editable .
+#
+# It holds no benchmark version and no deep-learning stack. Each benchmark version has a
+# scoring environment of its own, and each algorithm an adapter environment.
+name: trace-bench-harness
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - -r environment.lock

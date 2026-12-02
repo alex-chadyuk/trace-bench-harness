@@ -1,0 +1,27 @@
+# The core environment's exact versions, installed by environment.yml.
+# Resolved 2026-12-02 on Python 3.11 from the ranges in pyproject.toml, plus pytest and ruff.
+# Changing a line here is a pull request of its own: the tables and the five-seed summary are
+# regenerated under these versions.
+anyio==4.16.0
+certifi==2026.11.20
+click==8.5.1
+filelock==4.3.2
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.0
+httpcore==1.0.9
+httpx==0.29.0
+huggingface_hub==1.33.0
+idna==3.20
+iniconfig==2.3.1
+numpy==2.4.6
+packaging==26.4
+pluggy==1.7.0
+pyarrow==25.0.1
+Pygments==2.21.0
+pytest==9.2.0
+PyYAML==6.0.4
+ruff==0.17.6
+scipy==1.17.1
+tqdm==4.70.1
+typing_extensions==4.16.0
