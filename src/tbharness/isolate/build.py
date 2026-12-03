@@ -63,11 +63,14 @@ bash __RECIPE__/build.sh "$prefix"
 """.replace("__RECIPE__", _RECIPE)
 
 # Ask the instance metadata service for a credential token, as a container on the host's
-# bridge network would. Prints the first line of the answer, or why there was none.
+# bridge network would. Prints the first line of the answer, or why there was none. The
+# request is a complete one (a length of zero is stated), so that a service that can be
+# reached answers with the token and is not mistaken for one that cannot.
 _METADATA = r"""
 exec 3<>/dev/tcp/169.254.169.254/80 || { echo "no connection"; exit 0; }
 printf 'PUT /latest/api/token HTTP/1.1\r\nHost: 169.254.169.254\r\n' >&3
-printf 'X-aws-ec2-metadata-token-ttl-seconds: 60\r\nConnection: close\r\n\r\n' >&3
+printf 'X-aws-ec2-metadata-token-ttl-seconds: 60\r\nContent-Length: 0\r\n' >&3
+printf 'Connection: close\r\n\r\n' >&3
 if IFS= read -r -t 5 answer <&3; then printf '%s\n' "$answer"; else echo "no answer"; fi
 """
 

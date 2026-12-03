@@ -331,3 +331,33 @@ def described_for_arguments():
         processes=8,
         gpu=False,
     )
+
+
+def test_the_metadata_probe_asks_for_a_token_with_a_complete_request():
+    """A request the service would reject as malformed proves nothing about whether the
+    service can be reached. The probe states a length, as the service requires of a PUT."""
+    from tbharness.isolate import build
+
+    assert "PUT /latest/api/token HTTP/1.1" in build._METADATA
+    assert "Content-Length: 0" in build._METADATA
+    assert "X-aws-ec2-metadata-token-ttl-seconds" in build._METADATA
+    assert "169.254.169.254/80" in build._METADATA
+
+
+def test_a_host_whose_metadata_service_hands_a_container_a_token_is_refused(monkeypatch):
+    from tbharness.isolate import build
+
+    for answer, refused in (
+        ("HTTP/1.1 200 OK", True),
+        ("HTTP/1.0 200 OK", True),
+        ("HTTP/1.1 411 Length Required", False),
+        ("HTTP/1.1 400 Bad Request", False),
+        ("no answer", False),
+        ("no connection", False),
+    ):
+        monkeypatch.setattr(build, "metadata_answer", lambda runtime, image, a=answer: a)
+        if refused:
+            with pytest.raises(build.BuildRefused, match="hop limit to one"):
+                build.require_no_metadata_token(Faithful(), IMAGE)
+        else:
+            assert build.require_no_metadata_token(Faithful(), IMAGE) == answer
