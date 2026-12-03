@@ -55,9 +55,11 @@ tbh fetch prior  --root . --benchmark 0.3.0 --rung xs --variant latent --seed 0 
 tbh fetch truth  --root . --benchmark 0.3.0 --rung xs --variant latent --seed 0 --cache <folder>
 ```
 
-The **method tier** is the files an adapter's entry declares it reads. The corpus manifest is
-fetched first and alone, and a declared path that the manifest does not flag as
-method-readable is refused before anything else is asked for. The **prior tier** is the two
+The **method tier** is the files an adapter's entry declares it reads, with the corpus
+manifest and its completion marker. The manifest is not truth: the harness fetches it to check
+the size and hash of every other file, and it never enters a method's inputs folder. It is
+fetched first and alone, and a declared path that it does not flag as method-readable is
+refused before anything else is asked for. The **prior tier** is the two
 deployment-topology files, for entries whose information class is given the prior; fetching
 them marks nothing. **Truth** is everything else.
 

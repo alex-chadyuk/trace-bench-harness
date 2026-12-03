@@ -4,7 +4,8 @@ A corpus is fetched from the dataset host in one of three tiers:
 
 - **method**: the files an adapter's entry declares it reads, each of which the corpus's own
   manifest flags as method-readable, with the manifest and the completion marker. The
-  manifest is fetched first and alone, and a declared path that is not method-readable is
+  manifest is not truth (owner, 2026-12-03): it is how every other file is checked, and it
+  never enters an inputs folder. It is fetched first and alone, and a declared path that is not method-readable is
   refused before anything else is asked for, so no truth file reaches the host on the way to
   being refused.
 - **prior**: the two deployment-topology files, for entries whose information class is given
