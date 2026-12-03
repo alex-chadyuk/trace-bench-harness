@@ -45,7 +45,9 @@ SCRATCH = "build"
 TOOLS = ".tools"
 _RECIPE = "/tbh/recipe"
 _TOOL = "/tbh/tools/micromamba"
-_CERTIFICATES = "/tbh/certificates.pem"
+# Where a Debian or Ubuntu system keeps its certificate bundle: the build tool looks there
+# and nowhere a variable could point it.
+_CERTIFICATES = "/etc/ssl/certs/ca-certificates.crt"
 _PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 _PROBE_SECONDS = 60
 _PROBE_MEMORY = 256 * 1024 * 1024
