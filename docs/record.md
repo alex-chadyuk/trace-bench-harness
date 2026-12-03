@@ -50,6 +50,16 @@ first one missing.
   manifests and no hash links; it carries the times, commits, replica names and hashes that
   harness recorded.
 
+A step of a format-1 result is a method process, whose program is `<adapter>:<roster entry>`
+and which states its isolation, or a step of the harness's own (`tbharness:<step>`): scoring,
+the freeze, a note that a point was not run. A step on the truth side is always the
+harness's own.
+
+A point whose method process left no result, because it was stopped at a cap or failed, is
+recorded as **not run**: every score is `{"not_run": <reason>}`, no prediction file is held,
+and the last step is the truth host's note. It sits at the coordinates of the split that did
+not run, and a later plan that declares the re-run supersedes it.
+
 An earlier format is converted as it is read. Its file stays as written, and a field it did
 not carry reads back as *not recorded*, never with a supplied value.
 
@@ -72,13 +82,28 @@ into the entry, and then writes the entry into the record. It refuses, naming th
   names;
 - a broken link between steps, or between the freeze and the test read;
 - a step that states neither the replica that ran it nor that it ran off the cloud;
+- a step whose environment lock is not staged with the result;
 - a method step and a truth-reading step of one corpus on one host;
 - a second current entry at occupied coordinates, or a second successor of one entry;
 - a re-run at occupied coordinates that the plan does not declare;
 - a private identifier anywhere in the entry.
+
+A step names the environment it ran in by the content hash of that environment's lock. The
+host that built the environment is gone by the time its result lands, so the lock travels
+with the result and landing keeps it under `record/_env/`.
 
 Overrunning a planned budget is not a fault: the entry records the planned budget (or
 "no budget stated") and the actual spend.
 
 An entry written by `tbh land` is proposed in a pull request. It has landed for the record
 when that pull request is merged.
+
+## Beside the entries
+
+Three folders of the record hold something other than entries. Each is append-only too.
+
+- `record/_env/<hash>.txt`: environment locks, one per environment a landed step ran in.
+- `record/_declared/<scenario>/<benchmark>/<rung>/<variant>/<grain>/<entry>/`: the
+  benchmarking conditions declared for a roster entry in one block of a table. The
+  declarations of one entry and block form a chain, each naming the one it replaces.
+- `record/_freezes/...`: freezes, where a plan requires them committed before test is read.

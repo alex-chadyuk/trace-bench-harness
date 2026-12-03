@@ -17,6 +17,8 @@ carries both header lines.
 | `adapters/floor/program.py` | `benchmarks/trace-bench/src/seq2causebench/floors.py` | yes |
 | `scoring/rootcause/run_averaged.py` | `benchmarks/trace-bench-rca/src/tracebenchrca/scorecausalrca.py` | no |
 | `src/tbharness/hygiene.py` | `benchmarks/trace-bench/tests/test_repo_hygiene.py` | yes |
+| `src/tbharness/select.py` | `benchmarks/trace-bench/src/seq2causebench/select.py` | yes |
+| `src/tbharness/transfer/objectstore.py` | `benchmarks/trace-bench/src/seq2causebench/artifacts.py` | yes |
 | `tests/test_hygiene.py` | `benchmarks/trace-bench/tests/test_repo_hygiene.py` | yes |
 | `tests/test_no_defaults.py` | `benchmarks/trace-bench/tests/test_no_defaults.py` | yes |
 | `tests/test_notices.py` | `benchmarks/trace-bench/tests/test_notice_present.py` | no |
@@ -24,6 +26,9 @@ carries both header lines.
 `adapters/floor/program.py` also carries portions of four more files of the same folder:
 `floorprior.py`, `data.py`, `corpus.py` and `prediction.py`. The last three were themselves
 adapted from trace-cmi-bench.
+
+`src/tbharness/select.py` also carries the tie-break order of the same folder's `freeze.py`
+(`select_cells`), which was itself adapted from trace-cmi-bench.
 
 `tests/test_notices.py` fails if a file that opens with an "Adapted from" header is missing
 from this table, or if a row here names a file that does not carry the header.

@@ -15,7 +15,8 @@ from tbharness.transfer.local import FolderStore
 
 CORPUS = "someone/bench:instances/xs/latent/seed=0"
 PLAN_HASH = canon.content_hash(b"the plan")
-ENVIRONMENT = canon.content_hash(b"an environment lock")
+LOCK = b"numpy==2.4.6\npyarrow==25.0.1\n"
+ENVIRONMENT = canon.content_hash(LOCK)
 METHOD_HOST = {
     "id": "host-m",
     "place": "replica:method-1",
@@ -56,7 +57,10 @@ def _step(name, side, read, wrote, started, finished):
         "side": side,
         "corpus": CORPUS,
         "command": ["tbh", name, "--settings", "/work/settings.json"],
-        "program": {"name": name, "version": "1"},
+        "program": {
+            "name": "floor:floor/bigram/none/frozen" if side == "method" else f"tbharness:{name}",
+            "version": "1",
+        },
         "environment": ENVIRONMENT,
         "isolation": copy.deepcopy(ISOLATION) if side == "method" else None,
         "host": dict(METHOD_HOST if side == "method" else TRUTH_HOST),
@@ -89,7 +93,7 @@ def format_1(staging_root, coordinates=None, entry_conditions=None, f1=0.25, sup
     )
     cut = canon.canonical({"directed": [], "bidirected": [], "f1": f1})
     staged = {}
-    for name, data in (("ranking.json", ranking), ("cut.json", cut)):
+    for name, data in (("ranking.json", ranking), ("cut.json", cut), ("lock.txt", LOCK)):
         path = staging_root / name
         path.write_bytes(data)
         staged[name] = store.put(path)

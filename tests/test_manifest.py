@@ -117,3 +117,17 @@ def test_a_method_step_and_a_truth_step_on_one_host_are_refused_whatever_the_mar
 def test_a_result_with_no_step_is_refused():
     with pytest.raises(manifest.ManifestRefused, match="at least one step"):
         manifest.check_steps([], "steps")
+
+
+def test_a_step_is_a_method_process_or_the_harnesss_own(steps):
+    """A method process states its isolation. A step of the harness's own states none, and a
+    step on the truth side is always the harness's own. A method host has some of its own
+    too: where nothing is chosen on validation, it writes the freeze."""
+    own = dict(steps[0], program={"name": "tbharness:freeze", "version": "1"}, isolation=None)
+    manifest.check(own, "step")
+    with pytest.raises(manifest.ManifestRefused, match="isolation is given for a step that ran no"):
+        manifest.check(dict(own, isolation=steps[0]["isolation"]), "step")
+    with pytest.raises(manifest.ManifestRefused, match="a step on the truth side is the harness's"):
+        manifest.check(dict(steps[1], program={"name": "floor:x", "version": "1"}), "step")
+    with pytest.raises(manifest.ManifestRefused, match="a method step states its isolation"):
+        manifest.check(dict(steps[0], isolation=None), "step")

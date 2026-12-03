@@ -43,3 +43,36 @@ class FolderStore:
         """The path of the file kept under `content_hash`, or None. The caller verifies it."""
         kept = self._path(content_hash)
         return kept if kept.is_file() and not kept.is_symlink() else None
+
+
+class FolderArea(FolderStore):
+    """One area of a rendezvous store, as a folder: files by content hash, as above, and
+    pointers beside them, `<root>/pointers/<key>.json`."""
+
+    def _pointer(self, key):
+        return self.root / "pointers" / f"{key}.json"
+
+    def pointer(self, key):
+        """The bytes of the pointer under `key`, or None if nothing was announced there."""
+        path = self._pointer(key)
+        return path.read_bytes() if path.is_file() and not path.is_symlink() else None
+
+    def announce(self, key, data):
+        """Write the pointer under `key`: whole, or not at all."""
+        path = self._pointer(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_name(path.name + ".partial")
+        partial.write_bytes(data)
+        os.replace(partial, path)
+
+
+def areas(root, names):
+    """The areas of a rendezvous store kept in the folder `root`, which must exist."""
+    root = Path(root)
+    if not root.is_dir():
+        raise StagingRefused(f"{root} is not a folder")
+    found = {}
+    for name in names:
+        (root / name).mkdir(exist_ok=True)
+        found[name] = FolderArea(root / name)
+    return found

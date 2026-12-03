@@ -300,3 +300,34 @@ def test_every_refusal_of_landing_is_a_refusal():
     for kind in (EntryRefused, StagingRefused, store.LandingRefused, canon.CanonRefused):
         assert issubclass(kind, Refusal)
     assert Path(coords.RECORD) == Path("record")
+
+
+def test_landing_keeps_the_lock_of_every_environment_its_steps_name(root, staging):
+    """A step names its environment by the hash of its lock, and the host that built the
+    environment is gone when the result lands: the lock arrives with the result."""
+    document, store_ = format_1(staging)
+    environments = {step["environment"] for step in document["steps"]}
+    store.land(root, document, store_, store.RERUN_NOT_DECLARED, NOW)
+    kept = sorted((root / "record" / "_env").glob("*.txt"))
+    assert {canon.content_hash(path.read_bytes()) for path in kept} == environments
+    assert kept[0].name == sorted(environments)[0].removeprefix("sha256:")[:16] + ".txt"
+    assert store.problems(root) == []  # a lock is not an entry
+
+
+def test_a_result_whose_environment_lock_is_not_staged_is_refused_naming_the_step(root, staging):
+    document, store_ = format_1(staging)
+    document["steps"][0]["environment"] = canon.content_hash(b"torch==9.9\n")
+    with pytest.raises(store.LandingRefused) as refusal:
+        store.land(root, document, store_, store.RERUN_NOT_DECLARED, NOW)
+    assert "step 'val-predict' names environment" in str(refusal.value)
+    assert "its lock is not staged" in str(refusal.value)
+    assert not (root / "record").exists()
+
+
+def test_a_staged_lock_that_is_not_a_lock_as_written_is_refused(root, staging, tmp_path):
+    document, store_ = format_1(staging)
+    untidy = tmp_path / "lock.txt"
+    untidy.write_bytes(b"pyarrow==25.0.1\nnumpy==2.4.6\n")  # not sorted: not the written form
+    document["steps"][0]["environment"], _ = store_.put(untidy)
+    with pytest.raises(store.LandingRefused, match="is not a lock as written"):
+        store.land(root, document, store_, store.RERUN_NOT_DECLARED, NOW)

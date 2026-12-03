@@ -20,7 +20,9 @@ folder's lock it refuses a host that holds truth for the corpus; it runs the pre
 refuses a host that does not give all five protections; only then does it mark the host as
 having run a method, release the lock, and start the process. A failed preflight sets no
 mark. Afterwards the inputs must be unchanged, and the output folder must hold exactly the
-files the scenario declares (`isolate.outputs`).
+files the scenario declares (`tbharness.scenarios`, `isolate.outputs`). The manifest names each
+by the scored object it holds: `prediction:<object>` for a test read, `validation:<object>`
+for a read of another split.
 
 What it returns is the step's manifest: the first thing in the harness that writes one for a
 process that really ran.
@@ -37,7 +39,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import canon, manifest
+from . import canon, manifest, scenarios
 from .corpus import inputs as corpus_inputs
 from .errors import Refusal
 from .host import identity
@@ -45,6 +47,7 @@ from .host import marks as host_marks
 from .isolate import build, canary, outputs
 from .isolate import image as base_image
 from .isolate.docker import NETWORK_NONE, Container, Mount, created
+from .scenarios import base as scenario_base
 
 INPUTS = "/tbh/inputs"
 SETTINGS = "/tbh/settings.json"
@@ -62,7 +65,12 @@ class LaunchRefused(Refusal):
 
 
 class MethodFailed(Refusal):
-    """A method process started and left no result."""
+    """A method process started and left no result. `reason` is the short form a "not run"
+    record carries; `started` is when the process was started."""
+
+    def __init__(self, message, reason, started):
+        super().__init__(message)
+        self.reason, self.started = reason, started
 
 
 @dataclass(frozen=True)
@@ -242,13 +250,16 @@ def launch(
     marks,
     runtime,
     environments,
+    also_read,
 ):
     """Run one method process and return its step manifest.
 
     `inputs` is a built inputs folder; `settings` the plan's fixed settings and the chosen
     ones; `work` a new folder of this step, which will hold the settings file, the logs and
     the box; `cache` the folder corpora are fetched to, which the process must not see;
-    `where` says where the host is (`replica:<name>` or `off cloud`)."""
+    `where` says where the host is (`replica:<name>` or `off cloud`); `also_read` names what
+    the step was given from an earlier step, as items of a manifest's `read` list: the chosen
+    settings of a test read, by the content hash they were fetched under."""
     version = runtime.version()
     image, tool = base_image.load(root)
     entry = adapter.entry(entry_name)
@@ -256,7 +267,10 @@ def launch(
         raise LaunchRefused(
             f"adapter {adapter.name} declares files to fetch before it runs; that is not built yet"
         )
-    names = outputs.declared(entry.scenario, entry.emits)
+    names = scenarios.of(entry.scenario).outputs(entry.emits)  # file -> scored object
+    for item in also_read:
+        if sorted(item) != ["bytes", "from_step", "hash", "role"] or not item["from_step"]:
+            raise LaunchRefused(f"{item!r} does not name what a step read from an earlier one")
     built = environments.built(adapter, image, tool)
     runtime.ensure_image(image.reference)
 
@@ -299,16 +313,14 @@ def launch(
 
     box = work / "box"
     if done.stopped_for:
-        raise MethodFailed(
-            f"not run: {step} of {entry.name} was stopped at its {done.stopped_for} cap"
-        )
+        reason = f"{step} was stopped at its {done.stopped_for} cap"
+        raise MethodFailed(f"not run: {reason} ({entry.name})", reason, started)
     if done.status != 0:
         tail = (work / "stderr.log").read_text(encoding="utf-8", errors="replace")[-2000:]
-        raise MethodFailed(
-            f"{step} of {entry.name} ended with exit status {done.status}:\n{tail.strip()}"
-        )
+        reason = f"{step} ended with exit status {done.status}"
+        raise MethodFailed(f"not run: {reason} ({entry.name}):\n{tail.strip()}", reason, started)
     corpus_inputs.unchanged(inputs, listing, corpus.name)
-    written = outputs.walk(box / "out", names)
+    written = outputs.walk(box / "out", tuple(names))
     for scratch in ("home", "tmp", "shm"):
         shutil.rmtree(box / scratch)
 
@@ -331,9 +343,10 @@ def launch(
             _folder("inputs", listing),
             _file("settings", settings_file),
             _folder("adapter", canon.folder_listing(adapter.folder)),
+            *(dict(item) for item in also_read),
         ],
         "wrote": [
-            {"role": f"output:{name}", "hash": content_hash, "bytes": size}
+            {"role": scenario_base.role(names[name], split), "hash": content_hash, "bytes": size}
             for name, content_hash, size in written
         ],
         "started": started,

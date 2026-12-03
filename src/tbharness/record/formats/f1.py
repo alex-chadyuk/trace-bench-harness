@@ -11,6 +11,11 @@ field list, an entry of this format is refused unless:
   under the same content hash, and its last step is a truth-side step that wrote its scores
   (scenario 34: the chain runs from the first step to the scores).
 
+A point whose method process left no result is recorded as *not run*: every score is
+`{"not_run": <reason>}`, no prediction file is held, and its last step is the truth host's
+note. Such an entry needs no step that read the chosen settings, since the test read is what
+did not run.
+
 Roles that link an entry to its steps' manifests: a step that reads the chosen settings names
 them with role `chosen-settings`; a step that writes the prediction file of a scored object
 names it `prediction:<object>`; the scoring step names each score `score:<object>`, by the
@@ -70,7 +75,7 @@ def _check_freeze(document, what):
         for item in step["read"]
         if item["role"] == CHOSEN_SETTINGS_ROLE
     ]
-    if not named:
+    if not named and not _not_run(document):
         raise EntryRefused(
             f"{what}.steps: no step's manifest names the chosen settings it was given "
             f"(a read with role {CHOSEN_SETTINGS_ROLE!r}); the freeze is not linked to the test read"
@@ -81,6 +86,12 @@ def _check_freeze(document, what):
                 f"{what}.steps: a step read chosen settings {found}, but the freeze names "
                 f"{freeze['chosen_settings_hash']}"
             )
+
+
+def _not_run(document):
+    """Whether an entry records a point that was not run: it carries no score at all."""
+    scores = document["scores"]
+    return bool(scores) and all("not_run" in score for score in scores.values())
 
 
 def _check_outputs(document, what):
@@ -99,6 +110,13 @@ def _check_outputs(document, what):
     if last["side"] != "truth":
         raise EntryRefused(f"{what}.steps: the last step ({last['step']}) is not a scoring step")
     scored = {name for name, score in document["scores"].items() if "not_run" not in score}
+    if _not_run(document):
+        held = sorted(name for name, p in document["predictions"].items() if "hash" in p)
+        if held:
+            raise EntryRefused(
+                f"{what}.predictions.{held[0]} is held, and every score says the point was not run"
+            )
+        return
     if not scored:
         raise EntryRefused(f"{what}.scores holds no score")
     for name in sorted(scored):

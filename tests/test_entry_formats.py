@@ -225,6 +225,12 @@ def test_a_scored_object_may_be_recorded_as_not_run_with_its_reason(one):
         "not_run": "the reference adapter's test read does not exist yet"
     }
     one["scores"] = {name: {"not_run": "nothing ran"} for name in one["scores"]}
+    with pytest.raises(EntryRefused, match="predictions.type-level is held, and every score says"):
+        formats.read(one, "the entry")
+    # A point that was not run holds no prediction file either, and is then a record of that.
+    one["predictions"] = {name: {"held": False, "reason": "not run"} for name in one["scores"]}
+    assert formats.read(one, "the entry").scores["type-level"] == {"not_run": "nothing ran"}
+    one["scores"] = {}
     with pytest.raises(EntryRefused, match="the entry.scores holds no score"):
         formats.read(one, "the entry")
 

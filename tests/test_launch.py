@@ -148,6 +148,7 @@ def asked(tmp_path, kept, monkeypatch):
         "marks": kept,
         "runtime": Faithful(),
         "environments": Environments(tmp_path / "envs"),
+        "also_read": [],
     }
 
 
@@ -245,7 +246,9 @@ def test_a_manifest_like_the_one_a_launch_writes_passes_the_manifest_check():
             "ran_method": False,
         },
         "read": [{"role": "inputs", "from_step": None, "hash": "sha256:" + "1" * 64, "bytes": 3}],
-        "wrote": [{"role": "output:scores.json", "hash": "sha256:" + "2" * 64, "bytes": 5}],
+        "wrote": [
+            {"role": "prediction:type-level-ranking", "hash": "sha256:" + "2" * 64, "bytes": 5}
+        ],
         "started": NOW,
         "finished": NOW,
         "spend": {"amount": 0.5, "unit": "seconds"},

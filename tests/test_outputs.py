@@ -77,10 +77,3 @@ def test_an_output_folder_that_is_a_link_is_refused(folder, tmp_path):
     (tmp_path / "link").symlink_to(folder)
     with pytest.raises(outputs.OutputRefused, match="is not a folder"):
         outputs.walk(tmp_path / "link", NAMES)
-
-
-def test_what_is_declared_follows_the_scenario_and_what_the_entry_emits():
-    assert outputs.declared("structure", "scores") == ("scores.json",)
-    assert outputs.declared("structure", "graph") == ("prediction.json",)
-    with pytest.raises(outputs.OutputRefused, match="no output is declared"):
-        outputs.declared("rootcause", "scores")

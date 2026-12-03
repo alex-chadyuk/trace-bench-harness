@@ -85,6 +85,28 @@ tbh host check --root . --device none --work <new folder> \
 tbh env build --root . --adapter floor --memory-gib 6 --processes 4096 --minutes 30
 ```
 
+## The chain
+
+A result is planned before it is run: a dated plan under `plans/` states what will be run and
+the rule for every choice made on validation. `tbh describe` turns a plan into what each host
+of the run must provide and do, numbered and never named; `tbh job exec` carries out one
+host's part; the hosts pass files through a transfer store by content hash; and the truth
+host writes the proposed entry. `docs/chain.md` follows a result from its plan to its
+landing.
+
+```
+tbh plan resolve --root . --plan plans/<plan>.toml
+tbh describe --root . --plan plans/<plan>.toml --out <description>
+tbh job exec --root . --description <description> --host 1 --store <location> \
+    --place replica:<name> --work <folder> --cache <folder>
+tbh job collect --description <description> --store <location> --out <folder>
+tbh roster --root .
+```
+
+`checks/chain_public.py` runs the whole chain on the public smallest rung for the two floors
+and compares the result with the earlier harness's landed numbers exactly. The test workflow
+runs it on every pull request.
+
 ## Tests
 
 ```

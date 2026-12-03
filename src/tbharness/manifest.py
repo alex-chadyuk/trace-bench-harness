@@ -6,6 +6,11 @@ started. A later step names what it read from an earlier one by the same hash, s
 one result form a chain, from training through the freeze and the test read to the scores
 (PRD, Behavior, "Every step leaves a manifest"; acceptance scenario 34).
 
+A step is a method process, whose program is `<adapter>:<roster entry>` and which states its
+isolation; or a step of the harness's own (`tbharness:<step>`), which states none. A step on
+the truth side is always the harness's own. A method host has some too: where nothing is
+chosen on validation it writes the freeze itself.
+
 A manifest's fields are listed in `manifest-1.json`. `check_steps` is the chain check, and
 the host rules that can be told from manifests alone:
 
@@ -27,6 +32,9 @@ FORMAT = 1
 SCHEMA = schema.load(Path(__file__).with_name("manifest-1.json"))
 OFF_CLOUD = "off cloud"
 NO_REPLICA_NAMED = "no replica named"  # an imported step only (entry format 0)
+# What the program of a step is called when the step is the harness's own and no method
+# process: scoring, the freeze, a note that a point was not run.
+HARNESS = "tbharness:"
 _REPLICA = re.compile(r"replica:[A-Za-z0-9][A-Za-z0-9._-]*")
 
 ManifestRefused = schema.EntryRefused
@@ -35,9 +43,15 @@ ManifestRefused = schema.EntryRefused
 def check(manifest, what):
     """Refuse a manifest that is missing a field, naming it."""
     schema.check(manifest, SCHEMA, what)
-    if manifest["side"] == "method" and manifest["isolation"] is None:
+    own = manifest["program"]["name"].startswith(HARNESS)
+    if manifest["side"] == "truth" and not own:
+        raise ManifestRefused(
+            f"{what}.program is {manifest['program']['name']!r}: a step on the truth side is "
+            f"the harness's own ({HARNESS}<step>), never a method"
+        )
+    if not own and manifest["isolation"] is None:
         raise ManifestRefused(f"{what}.isolation is missing: a method step states its isolation")
-    if manifest["side"] == "truth" and manifest["isolation"] is not None:
+    if own and manifest["isolation"] is not None:
         raise ManifestRefused(f"{what}.isolation is given for a step that ran no method")
     return manifest
 
