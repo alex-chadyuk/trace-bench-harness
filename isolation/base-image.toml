@@ -1,16 +1,20 @@
 # The container every method process runs in, and every environment is built in.
 #
 # A public, minimal image with nothing of the lab's in it, pinned by digest. Its release is
-# the release of the hosts the lab runs on (Ubuntu 22.04), so that an environment built
+# the release of the hosts the lab runs on (Ubuntu 24.04), so that an environment built
 # inside it meets the same C library when a host's driver libraries are added at run time.
+# If the two ever differ, the image is the newer one: a container whose C library is older
+# than its host's is the risky direction for driver libraries taken from the host.
 # The digest is the image index, which covers every architecture the image is published for.
+# This release ships a user of its own with uid 1000, a home folder and group memberships;
+# a container is always started as `<uid>:<gid>`, which gives it that one group and no other.
 # Changing it is a pull request of its own: every adapter environment is rebuilt, because an
 # environment's folder is named by its recipe and this file.
 
 [image]
 name = "ubuntu"
-release = "22.04"
-digest = "sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb"
+release = "24.04"
+digest = "sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391"
 shell = "/bin/bash"
 
 # The one tool the harness adds to a build container: a single static executable that creates

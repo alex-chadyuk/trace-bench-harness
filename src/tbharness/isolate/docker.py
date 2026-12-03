@@ -99,9 +99,14 @@ class Container:
             raise ValueError(f"image {self.image!r} is not named by digest")
         if self.network not in _NETWORKS:
             raise ValueError(f"network {self.network!r} is not one of {_NETWORKS}")
-        uid = self.user.split(":")[0]
-        if not uid.isdigit() or int(uid) == 0:
-            raise ValueError(f"user {self.user!r}: a container never runs as root")
+        # Both numbers, always. Given a user with no group, the runtime looks the user up in
+        # the image and adds every group the image lists for it; given `<uid>:<gid>` it adds
+        # none, and the image's own account database decides nothing.
+        uid, _, gid = self.user.partition(":")
+        if not (uid.isdigit() and gid.isdigit()) or int(uid) == 0:
+            raise ValueError(
+                f"user {self.user!r}: a container runs as <uid>:<gid>, two numbers, never as root"
+            )
         targets = [mount.target for mount in self.mounts]
         if len(set(targets)) != len(targets):
             raise ValueError("two mounts share a target")

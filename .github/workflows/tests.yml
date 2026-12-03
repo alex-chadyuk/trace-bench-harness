@@ -42,8 +42,11 @@ jobs:
 
       - name: Host folders
         # The two folders a host is given once, by its administrator: the marks, and the
-        # adapter environments. The harness never creates either.
+        # adapter environments. The harness never creates either. The first lines record
+        # what this runner is, to compare with the base image further down.
         run: |
+          . /etc/os-release
+          echo "this runner: $PRETTY_NAME, $(ldd --version | head -n 1), user $(id -u):$(id -g)"
           docker version --format 'server {{.Server.Version}}'
           sudo install -d -o "$(id -un)" -m 0755 /var/lib/tbharness/marks /opt/tbharness/envs
 
@@ -63,6 +66,25 @@ jobs:
           tbh host check --root . --device none --work "$RUNNER_TEMP/host-check" \
               --memory-gib 1 --processes 256 --seconds 300 --threads 1
           tbh host marks
+
+      - name: The base image, as the user of a replica's job
+        # Facts for the log; nothing is asserted here. A replica's job runs as uid 1000, and
+        # the base image has an account of its own with that uid. This runner's user has
+        # another uid, so the host check above never meets that account. The test suite
+        # proves the protections for uid 1000; this shows what the image holds for it.
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate trace-bench-harness
+          image="$(python -c 'from tbharness.isolate import image; print(image.load(".")[0].reference)')"
+          docker run --rm --pull never --network none --read-only --cap-drop ALL \
+              --user 1000:1000 "$image" bash -c '
+                . /etc/os-release
+                echo "base image: $PRETTY_NAME, $(ldd --version | head -n 1)"
+                echo "the process: $(id)"
+                echo "the account: $(getent passwd 1000)"
+                echo "its groups, as the image lists them: $(id -Gn "$(id -un)")"
+                ls -ld "$(getent passwd 1000 | cut -d: -f6)"
+                true'
 
       - name: Test
         # Tests that need a scoring environment are skipped here and say so; the scoring job

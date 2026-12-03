@@ -47,15 +47,19 @@ def described(tmp_path):
 def test_the_base_image_is_pinned_by_digest():
     assert IMAGE.reference == f"ubuntu@{IMAGE.digest}"
     assert IMAGE.digest.startswith("sha256:") and len(IMAGE.digest) == 71
-    assert IMAGE.release == "22.04"
+    assert IMAGE.release == "24.04"
     assert len(TOOL.sha256) == 64 and TOOL.url.startswith("https://")
 
 
 def test_a_container_is_never_described_by_tag_as_root_or_without_caps(described):
     for changed in (
-        {"image": "ubuntu:22.04"},
+        {"image": "ubuntu:24.04"},
         {"user": "0:0"},
         {"user": "root"},
+        {"user": "1000"},  # no group: the runtime would add the groups the image lists
+        {"user": "1000:"},
+        {"user": "1000:users"},
+        {"user": "1000:1000:4"},
         {"network": "host"},
         {"memory_bytes": 0},
         {"processes": 0},
