@@ -1068,22 +1068,28 @@ def run(document, number, location, where, work, cache, host):
 
 
 def collect(document, location, staging, scratch):
-    """Bring a run's results to where they are landed: every proposed entry that a truth host
-    has kept, with its prediction files and environment locks copied into the folder store
-    `staging` (`transfer.local.FolderStore`). Returns `{point: the proposed entry, or None
-    where no result is in yet}`."""
+    """Bring a run's results to where they are landed. Returns `(entries, freezes)`.
+
+    `entries` maps each point to the proposed entry a truth host has kept, or None where no
+    result is in yet; its prediction files and environment locks are copied into the folder
+    store `staging` (`transfer.local.FolderStore`), each checked against its content hash.
+    `freezes` maps each point whose plan requires a committed freeze to its freeze, once it
+    is written: to be committed at `freeze.committed_path` before the point's test is read."""
     describe.check(document)
     run_name = describe.run_id(document)
     store = rendezvous.open_store(location, rendezvous.LANDING, Path(scratch) / "transfer")
-    found = {}
-    for name in document["points"]:
+    entries, freezes = {}, {}
+    for name, point in document["points"].items():
+        fetched = Path(scratch) / "fetched" / name
+        if point["require_committed_freeze"]:
+            for item in store.pointer(RESULTS, f"{run_name}/{name}/{describe.FROZEN}") or []:
+                if item["what"] == "freeze":
+                    freezes[name] = _read_json(store.fetch(RESULTS, item, fetched / "freeze.json"))
         items = store.pointer(RESULTS, f"{run_name}/{name}/{describe.RESULT}")
-        if items is None:
-            found[name] = None
-            continue
-        for index, item in enumerate(items):
-            local = store.fetch(RESULTS, item, Path(scratch) / "fetched" / name / f"{index}")
+        entries[name] = None
+        for index, item in enumerate(items or []):
+            local = store.fetch(RESULTS, item, fetched / f"{index}")
             staging.put(local)
             if item["what"] == "entry":
-                found[name] = _read_json(local)
-    return found
+                entries[name] = _read_json(local)
+    return entries, freezes

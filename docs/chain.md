@@ -173,7 +173,8 @@ the chosen settings are checked again: they are for this point, and every value 
 one the plan listed.
 
 Where a plan sets `require_committed_freeze`, the test read also refuses unless its checkout
-holds the freeze under `record/_freezes/`, in a commit that has been pushed.
+holds the freeze under `record/_freezes/`, in a commit that has been pushed. `tbh job collect`
+(below) writes each such freeze at the path it is committed at.
 
 ## Landing
 

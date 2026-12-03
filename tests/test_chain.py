@@ -10,6 +10,7 @@ scoring environment (`fixture_chain`); `tests/test_containers.py` runs the metho
 real containers."""
 
 import json
+import subprocess
 
 import pytest
 from fixture_chain import (
@@ -25,7 +26,7 @@ from fixture_chain import (
 )
 from fixture_corpus import CORPUS
 
-from tbharness import canon, describe, freeze, job, launch, manifest
+from tbharness import canon, cli, describe, freeze, job, launch, manifest
 from tbharness import plan as plans
 from tbharness.corpus.fetch import TruthRefused
 from tbharness.isolate import build
@@ -75,9 +76,10 @@ class Lab:
     def collect(self):
         staging = self.tmp / "staging"
         staging.mkdir(exist_ok=True)
-        return job.collect(
+        found, self.freezes = job.collect(
             self.document, self.location, FolderStore(staging), self.tmp / "collecting"
-        ), FolderStore(staging)
+        )
+        return found, FolderStore(staging)
 
     def entry(self):
         found, staging = self.collect()
@@ -468,6 +470,59 @@ def test_a_plan_that_requires_committed_freezes_is_split_and_refuses_an_uncommit
         one.run("m3", 3, "replica:method-3")
     m3, _, _ = one.host("m3")
     assert m3.runtime.ran == [] and not m3.marks.ran_method(CORPUS.name)
+    # Whoever lands the run is handed the freeze, at the path it is to be committed at.
+    found, _ = one.collect()
+    assert list(found.values()) == [None]
+    (frozen,) = one.freezes.values()
+    assert frozen["cut"] == {"rule": "strictly-above", "value": 0.4}
+    assert freeze.committed_path(frozen).parts[:2] == ("record", "_freezes")
+
+
+def _git(folder, *arguments):
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", *arguments],
+        cwd=folder,
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_a_host_runs_from_a_commit_and_says_which(tmp_path):
+    """A result names the code that made it: a checkout with uncommitted changes to tracked
+    files runs nothing."""
+    with pytest.raises(job.JobRefused, match="is not a git checkout"):
+        job.checkout_commit(tmp_path)
+    _git(tmp_path, "init", "--initial-branch=main")
+    (tmp_path / "tracked.txt").write_text("one\n")
+    _git(tmp_path, "add", "tracked.txt")
+    _git(tmp_path, "commit", "-m", "first")
+    commit = job.checkout_commit(tmp_path)
+    assert len(commit) == 40 and set(commit) <= set("0123456789abcdef")
+    (tmp_path / "untracked.txt").write_text("a lock the build kept\n")
+    assert job.checkout_commit(tmp_path) == commit  # an untracked file is not a change
+    (tmp_path / "tracked.txt").write_text("two\n")
+    with pytest.raises(job.JobRefused, match="uncommitted changes to tracked files"):
+        job.checkout_commit(tmp_path)
+
+
+def test_tbh_job_collect_writes_the_entries_and_prints_how_to_land_them(lab, capsys):
+    one = lab()
+    one.describe()
+    one.run_both()
+    description = one.tmp / "run.json"
+    description.write_bytes(canon.canonical(one.document))
+    out = one.tmp / "collected"
+    arguments = ["job", "collect", "--description", str(description)]
+    arguments += ["--store", str(one.location), "--out", str(out)]
+    assert cli.main(arguments) == 0
+    printed = capsys.readouterr().out
+    (written,) = sorted((out / "entries").glob("*.json"))
+    assert f"tbh land --root <checkout> --entry {written}" in printed
+    assert "--rerun not-declared" in printed
+    land = ["land", "--root", str(one.root), "--entry", str(written)]
+    land += ["--staging", str(out / "staging"), "--rerun", "not-declared"]
+    assert cli.main(land) == 0 and store.problems(one.root) == []
+    assert capsys.readouterr().out.startswith("landed: record/structure/0.3.0/xs/latent/")
 
 
 def test_a_clock_that_a_test_moves():

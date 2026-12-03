@@ -502,7 +502,8 @@ def test_the_chain_runs_its_method_steps_in_real_containers(tmp_path, runtime, e
 
     (tmp_path / "staging").mkdir()
     staging = FolderStore(tmp_path / "staging")
-    (entry,) = job.collect(document, tmp_path / "store", staging, tmp_path / "collecting").values()
+    found, _ = job.collect(document, tmp_path / "store", staging, tmp_path / "collecting")
+    (entry,) = found.values()
     steps = entry["steps"]
     manifest.check_steps(steps, "steps")
     method = [step for step in steps if step["side"] == "method"]

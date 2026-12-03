@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from .. import canon, coords, describe, job, manifest
+from .. import canon, coords, describe, freeze, job, manifest
 from ..cli import add_group
 from ..transfer.local import FolderStore
 
@@ -39,9 +39,14 @@ def _run_collect(args):
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "staging").mkdir(exist_ok=True)
     document = _description(args.description)
-    found = job.collect(
+    found, freezes = job.collect(
         document, args.store, FolderStore(args.out / "staging"), args.out / "scratch"
     )
+    for name in sorted(freezes):
+        path = args.out / freeze.committed_path(freezes[name])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(canon.canonical(freezes[name]))
+        print(f"freeze, to be committed and pushed before test is read: {path}")
     for index, name in enumerate(sorted(found)):
         if found[name] is None:
             print(f"no result yet: {name}")
@@ -106,7 +111,9 @@ def register(commands):
             "Reads the results area of the transfer store. Writes each proposed entry under "
             "<out>/entries, and copies its prediction files and environment locks, each "
             "checked against its content hash, into the folder store <out>/staging. Prints "
-            "the tbh land line of each. Lands nothing."
+            "the tbh land line of each. Where the plan requires committed freezes, writes "
+            "each freeze under <out>/record/_freezes, at the path it is committed at. Lands "
+            "nothing."
         ),
     )
     collect.add_argument("--description", required=True, type=Path, help="the run's description")

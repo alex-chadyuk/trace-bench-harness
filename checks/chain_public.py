@@ -199,7 +199,7 @@ def run(root, benchmark, work, runtime, environments):
 
     (work / "staging").mkdir()
     staging = FolderStore(work / "staging")
-    entries = job.collect(document, work / "store", staging, work / "collecting")
+    entries, _ = job.collect(document, work / "store", staging, work / "collecting")
     differing = 0
 
     def compare(what, ours, theirs):
