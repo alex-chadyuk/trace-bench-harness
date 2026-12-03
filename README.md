@@ -5,9 +5,10 @@ datasets. Any algorithm joins through one adapter contract; results are kept in 
 repository as an append-only record.
 
 **Status: under construction.** So far the repository holds the package skeleton, the tests
-that guard the repository itself, and scoring: a scoring environment for benchmark version
-0.3.0, scoring programs for the two scenarios, and the five-seed summary. No algorithm can be
-run and no result is recorded yet.
+that guard the repository itself, scoring (a scoring environment for benchmark version 0.3.0,
+scoring programs for the two scenarios, the five-seed summary), the written forms of the
+record, and the barrier between methods and truth, with the two floors as the first
+adapters. No result is recorded yet.
 
 ## Install
 
@@ -63,6 +64,27 @@ environment.
 `checks/rescore_public.py` re-scores landed results of the earlier harness from public files
 and compares them exactly. The test workflow runs it on every pull request.
 
+## The record
+
+Results are kept in this repository as an append-only record: one file per entry, in a
+canonical written form, each step of a result leaving a manifest linked to the next by
+content hash. `docs/record.md` describes the forms, `tbh land` and `tbh record check`.
+
+## The barrier
+
+No algorithm ever reads a truth file. Every adapter's program runs in a container with no
+network, no credentials, read-only inputs and one writable folder; a machine either runs
+methods for a corpus or holds its truth, never both; and a host that cannot give a method
+process all of its protections is refused, with no setting that runs one anyway.
+`docs/barrier.md` describes the marks, the tiers of a fetch, the preflight, adapter
+environments and what an adapter is.
+
+```
+tbh host check --root . --device none --work <new folder> \
+    --memory-gib 1 --processes 256 --seconds 300 --threads 1
+tbh env build --root . --adapter floor --memory-gib 6 --processes 4096 --minutes 30
+```
+
 ## Tests
 
 ```
@@ -72,7 +94,9 @@ pytest
 ```
 
 The same three commands run on every pull request. Tests that run a scoring program for real
-are skipped, and say so, on a machine where the scoring environment is not built.
+are skipped, and say so, on a machine where the scoring environment is not built. Tests that
+run a container are skipped, and say so, on a machine with no container runtime; the test
+workflow runs them for real.
 
 ## Licence
 

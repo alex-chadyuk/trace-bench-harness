@@ -242,3 +242,8 @@ checkpoints/
 *.pt
 *.gz
 *.tfvars
+
+# --- the barrier's own probes ----------------------------------------------------
+# Planted for the length of one preflight in folders a method must not see, and removed.
+.tbh-sentinel-*
+.tbh-canary-*

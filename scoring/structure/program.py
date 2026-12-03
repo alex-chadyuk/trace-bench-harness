@@ -14,6 +14,11 @@ Calls, each with the arguments its `--args` file must hold, no more and no fewer
                    The benchmark's `score_corpus(truth, prediction, grain=grain,
                    context=load_context(truth, grain))`, for a cut prediction file or an uncut
                    ranking file alike.
+    method_readable_files   (no arguments)
+                   The benchmark's `allowlist.method_readable_files(truth)`: the files of the
+                   corpus folder given as --truth that a method may read. The harness builds a
+                   method's inputs from this list, on a host that holds no truth; --predictions
+                   is not read.
 
 This file stands alone on purpose, repeating a few helpers the other scoring programs also
 have: a program that has scored landed results is not edited, and a benchmark version whose
@@ -100,8 +105,17 @@ def score_corpus(predictions, truth, arguments):
     )
 
 
+def method_readable_files(predictions, truth, arguments):
+    from tracebench.allowlist import method_readable_files as benchmark_method_readable_files
+
+    return {"files": benchmark_method_readable_files(truth)}
+
+
 # call name -> (function, the arguments its --args file holds)
-CALLS = {"score_corpus": (score_corpus, ("prediction", "grain"))}
+CALLS = {
+    "score_corpus": (score_corpus, ("prediction", "grain")),
+    "method_readable_files": (method_readable_files, ()),
+}
 
 
 def build_parser():

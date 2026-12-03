@@ -4,6 +4,10 @@ Tests that run a scoring program for real need a scoring environment, which is a
 environment built by `tbh bench env build`. On a machine that has not built it those tests are
 skipped and say so. With `--require-scoring-env` (the test workflow's scoring job) a missing
 environment is a failure instead.
+
+Tests that run a container need a container runtime on Linux (`tests/test_containers.py`).
+Without one they are skipped and say so; with `--require-container-runtime` (the test
+workflow) a missing runtime is a failure.
 """
 
 from pathlib import Path
@@ -20,6 +24,11 @@ def pytest_addoption(parser):
         "--require-scoring-env",
         action="store_true",
         help="fail, instead of skipping, when a scoring environment is not built",
+    )
+    parser.addoption(
+        "--require-container-runtime",
+        action="store_true",
+        help="fail, instead of skipping, when no container runtime can be reached",
     )
 
 

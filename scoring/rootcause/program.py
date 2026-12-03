@@ -17,6 +17,11 @@ Calls, each with the arguments its `--args` file must hold, no more and no fewer
                    Lab code on benchmark primitives (`run_averaged.py`), for a method that
                    ranks each case several times: the prediction holds a list of rankings per
                    case.
+    method_readable_files   (no arguments)
+                   The benchmark's `allowlist.method_readable_files(truth)`: the files of the
+                   corpus folder given as --truth that a method may read. The harness builds a
+                   method's inputs from this list, on a host that holds no truth; --predictions
+                   is not read.
 
 `prediction` is a file name inside --predictions, holding `{"cases": {key: ...}}`. `keys`
 says what the cases are keyed by: `case_id` (the labelled identifier) or `position` (the case
@@ -131,9 +136,18 @@ def run_averaged(predictions, truth, arguments):
 
 # call name -> (function, the arguments its --args file holds)
 _RANKING_ARGUMENTS = ("prediction", "keys", "bootstrap_b", "bootstrap_seed")
+
+
+def method_readable_files(predictions, truth, arguments):
+    from tracebench.allowlist import method_readable_files as benchmark_method_readable_files
+
+    return {"files": benchmark_method_readable_files(truth)}
+
+
 CALLS = {
     "score_rca": (score_rca, _RANKING_ARGUMENTS),
     "run_averaged": (run_averaged, _RANKING_ARGUMENTS),
+    "method_readable_files": (method_readable_files, ()),
 }
 
 

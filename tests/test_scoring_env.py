@@ -199,6 +199,25 @@ def test_a_benchmark_on_the_callers_path_does_not_stand_in(
     assert not (tmp_path / "refused.json").exists()
 
 
+@pytest.mark.parametrize("scenario", ["structure", "rootcause"])
+def test_the_benchmark_lists_what_a_method_may_read(scoring_pin, tmp_path, corpus, scenario):
+    """The list the harness builds a method's inputs from is the benchmark's own
+    (`allowlist.method_readable_files`): the files under its readable prefixes, and none of
+    the labels beside them."""
+    for name in ("views/end-request/model-vocab.json", "raw/shard-0.json", "topology/prior.json"):
+        (corpus / name).parent.mkdir(parents=True, exist_ok=True)
+        (corpus / name).write_text("{}", encoding="utf-8")
+    files = call.method_readable_files(ROOT, scoring_pin, scenario, corpus, tmp_path / "work")
+    assert files == ["raw/shard-0.json", "views/end-request/model-vocab.json"]
+
+
+def test_the_scoring_environments_lock_names_the_benchmark(scoring_pin):
+    lock = envs.lock(scoring_pin)
+    lines = lock.splitlines()
+    assert f"{scoring_pin.distribution}=={scoring_pin.version}" in lines
+    assert any(line.startswith("numpy==") for line in lines) and "/" not in lock
+
+
 def test_the_summary_check_reproduces_the_kept_file(scoring_pin):
     """Scenario 38, first half: run against the benchmark's own function, the check finds no
     differing value, and what it would keep is exactly what the repository keeps."""

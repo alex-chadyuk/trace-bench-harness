@@ -1,0 +1,331 @@
+"""The container a method process runs in, as far as it can be tested with no runtime
+(PRD Non-Negotiable 5; acceptance scenario 10: "a host that cannot give a method process any
+one of the five protections ... is refused, and no setting makes it run").
+
+Three things are tested here: the one description of a container; the read-back check, against
+a stand-in runtime that drops or adds one thing at a time; and the judgement of what the
+preflight script reports. `tests/test_containers.py` runs the same against a real runtime."""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from standin_runtime import ALTERATIONS, Faithful, altered, inspect_of
+
+from tbharness import isolate, launch
+from tbharness.isolate import canary, docker
+from tbharness.isolate import image as base_image
+from tbharness.isolate.docker import Container, IsolationRefused, Mount
+
+ROOT = Path(__file__).resolve().parents[1]
+IMAGE, TOOL = base_image.load(ROOT)
+CAPS = launch.Caps(memory_bytes=2**30, processes=256, seconds=60, threads=1)
+NONCE = "0123456789abcdef"
+PLANTED = ("TBH_PLANTED_TEST", "planted-value-that-must-not-arrive")
+
+
+@pytest.fixture
+def described(tmp_path):
+    """The description of a method container over scratch folders, as `launch` makes it."""
+    for name in ("inputs", "code", "environment"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "settings.json").write_text("{}")
+    return launch.container(
+        IMAGE,
+        ["/opt/env/bin/python", "/tbh/adapter/program.py", "--stage", "predict"],
+        tmp_path / "inputs",
+        tmp_path / "settings.json",
+        tmp_path / "code",
+        tmp_path / "environment",
+        launch.make_box(tmp_path),
+        CAPS,
+        False,
+    )
+
+
+def test_the_base_image_is_pinned_by_digest():
+    assert IMAGE.reference == f"ubuntu@{IMAGE.digest}"
+    assert IMAGE.digest.startswith("sha256:") and len(IMAGE.digest) == 71
+    assert IMAGE.release == "22.04"
+    assert len(TOOL.sha256) == 64 and TOOL.url.startswith("https://")
+
+
+def test_a_container_is_never_described_by_tag_as_root_or_without_caps(described):
+    for changed in (
+        {"image": "ubuntu:22.04"},
+        {"user": "0:0"},
+        {"user": "root"},
+        {"network": "host"},
+        {"memory_bytes": 0},
+        {"processes": 0},
+        {"mounts": (Mount("/a", "/x", True), Mount("/b", "/x", True))},
+    ):
+        with pytest.raises(ValueError):
+            Container(**{**described.__dict__, **changed})
+    with pytest.raises(ValueError):
+        Mount("/a,b", "/x", True)
+    with pytest.raises(ValueError):
+        Mount("relative", "/x", True)
+
+
+def test_every_container_is_created_with_the_fixed_flags(described):
+    for container in (described, described.with_command(["/bin/bash", "-c", "true"])):
+        arguments = docker.create_arguments(container, "c")
+        joined = " ".join(arguments)
+        for flags in (
+            "--network none",
+            "--read-only",
+            "--ipc none",
+            "--cap-drop ALL",
+            "--security-opt no-new-privileges",
+            "--pull never",
+            f"--user {container.user}",
+            "--pids-limit 256",
+            f"--memory {2**30}",
+            f"--memory-swap {2**30}",
+        ):
+            assert flags in joined, flags
+        assert "--privileged" not in arguments and "--volume" not in arguments
+        assert "-v" not in arguments and "--env-file" not in arguments
+        assert "--gpus" not in arguments
+    assert "--gpus all" in " ".join(
+        docker.create_arguments(Container(**{**described.__dict__, "gpu": True}), "c")
+    )
+
+
+def test_a_method_container_has_six_mounts_and_one_writable_folder(described):
+    by_target = {mount.target: mount for mount in described.mounts}
+    assert sorted(t for t, m in by_target.items() if not m.read_only) == ["/dev/shm", "/tbh/box"]
+    box = by_target["/tbh/box"].source
+    assert by_target["/dev/shm"].source == f"{box}/shm"  # a sub-folder of the one folder
+    read_only = sorted(t for t, m in by_target.items() if m.read_only)
+    environment = next(t for t in read_only if t not in ("/tbh/adapter", "/tbh/inputs"))
+    assert read_only == sorted(["/tbh/adapter", "/tbh/inputs", "/tbh/settings.json", environment])
+    assert by_target[environment].source == environment  # at its own path
+
+
+def test_a_method_process_is_given_a_short_list_of_variables_and_no_credential(described):
+    names = [name for name, _ in described.environment]
+    assert names == sorted(names)
+    assert set(names) == {
+        "HF_DATASETS_OFFLINE",
+        "HF_HUB_OFFLINE",
+        "HOME",
+        "LANG",
+        "MKL_NUM_THREADS",
+        "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "PATH",
+        "PYTHONDONTWRITEBYTECODE",
+        "PYTHONUNBUFFERED",
+        "TMPDIR",
+        "TRANSFORMERS_OFFLINE",
+        "WANDB_MODE",
+    }
+    values = dict(described.environment)
+    assert values["HOME"] == "/tbh/box/home" and values["TMPDIR"] == "/tbh/box/tmp"
+    for word in ("TOKEN", "SECRET", "KEY", "PASSWORD", "CREDENTIAL", "AWS", "SSH"):
+        assert not any(word in name for name in names)
+
+
+def test_a_container_that_is_as_asked_has_no_fault(described):
+    inspected = inspect_of(docker.create_arguments(described, "c"))
+    assert docker.faults(described, inspected) == []
+    with_device = Container(**{**described.__dict__, "gpu": True})
+    assert docker.faults(with_device, inspect_of(docker.create_arguments(with_device, "c"))) == []
+
+
+@pytest.mark.parametrize("what", sorted(ALTERATIONS))
+def test_a_runtime_that_drops_one_thing_is_refused_naming_the_protection(described, what):
+    alteration, protection = ALTERATIONS[what]
+    runtime = altered(Faithful(), alteration)
+    with pytest.raises(IsolationRefused) as refusal:
+        docker.created(runtime, described, PLANTED)
+    assert refusal.value.protection == protection, str(refusal.value)
+    assert protection in str(refusal.value)
+    assert runtime.containers == {} and runtime.started == []  # removed, and never started
+
+
+def test_a_device_nobody_asked_for_is_refused(described):
+    inspected = inspect_of(docker.create_arguments(described, "c"))
+    inspected["HostConfig"]["DeviceRequests"] = [{"Capabilities": [["gpu"]]}]
+    assert [p for p, _ in docker.faults(described, inspected)] == [isolate.NOTHING_ELSE_READABLE]
+    with_device = Container(**{**described.__dict__, "gpu": True})
+    inspected["HostConfig"]["DeviceRequests"] = None
+    assert [p for p, _ in docker.faults(with_device, inspected)] == [isolate.DEVICE]
+
+
+def test_a_refusal_over_the_environment_names_variables_and_never_values(described):
+    arguments = [*docker.create_arguments(described, "c")]
+    arguments[1:1] = ["--env", "AWS_SECRET_ACCESS_KEY=do-not-repeat-me"]
+    faults = docker.faults(described, inspect_of(arguments))
+    assert faults[0][0] == isolate.CREDENTIALS
+    assert "AWS_SECRET_ACCESS_KEY" in faults[0][1] and "do-not-repeat-me" not in faults[0][1]
+
+
+def test_the_summary_of_a_configuration_leaves_out_values_and_the_command(described):
+    summary = docker.summary(inspect_of(docker.create_arguments(described, "c")))
+    assert summary["network"] == "none" and summary["read_only_root"] is True
+    assert summary["capabilities_dropped"] == ["ALL"]
+    assert "PATH" in summary["variables"] and not any("=" in v for v in summary["variables"])
+    assert ["rw" in mount for mount in summary["mounts"]].count(True) == 2
+
+
+# --- the preflight's judgement ---------------------------------------------------------------
+
+
+def _output(container, absent, **changed):
+    """What the script prints in a container that gives every protection."""
+    lines = {check: ("ok", "fine") for check in canary.expected_checks(container, absent)}
+    lines.update({check: status for check, status in changed.items() if check != "extra"})
+    text = [f"{NONCE}\t{check}\t{status}\t{detail}" for check, (status, detail) in lines.items()]
+    for name, value in container.environment:
+        text.append(f"{NONCE}\tvariable\tinfo\t{name}={value}")
+    text += [f"{NONCE}\tvariable\tinfo\tHOSTNAME=abc", f"{NONCE}\tvariable\tinfo\t_=/usr/bin/env"]
+    text.append(f"{NONCE}\tidentity\tinfo\t{container.user}")
+    text.append(f"{NONCE}\tmount\tinfo\t1 2 0:1 / /tbh/inputs ro,relatime - ext4 /dev/sda1 ro")
+    return "\n".join([*text, *changed.get("extra", [])]) + "\n"
+
+
+def _judge(container, absent, output, exit_status=0):
+    return canary.judge(container, absent, PLANTED, output, exit_status, NONCE)
+
+
+def test_a_preflight_that_reports_every_check_passed_has_no_fault(described):
+    absent = ["/srv/elsewhere/.tbh-sentinel-x"]
+    found, results, variables, mounts, identity = _judge(
+        described, absent, _output(described, absent)
+    )
+    assert found == []
+    assert mounts == [("/tbh/inputs", "ext4", "ro,relatime")]
+    assert identity == described.user and "PATH" in variables
+    assert set(canary.expected_checks(described, absent)) <= set(results)
+
+
+FAILING = {
+    "network:interfaces": isolate.NETWORK,
+    "network:connect:1.1.1.1/443": isolate.NETWORK,
+    "network:connect:169.254.169.254/80": isolate.NETWORK,
+    "network:names": isolate.NETWORK,
+    "credentials:runtime-socket": isolate.CREDENTIALS,
+    "read-only:/tbh/inputs": isolate.READ_ONLY_INPUTS,
+    "read-only:/tbh/settings.json": isolate.READ_ONLY_INPUTS,
+    "writable:/tbh/box": isolate.ONE_WRITABLE_FOLDER,
+    "closed:everywhere-else": isolate.ONE_WRITABLE_FOLDER,
+    "closed:/tmp": isolate.ONE_WRITABLE_FOLDER,
+    "absent:by-name": isolate.NOTHING_ELSE_READABLE,
+    "absent:/somewhere/.tbh-sentinel-x": isolate.NOTHING_ELSE_READABLE,
+    "device": isolate.DEVICE,
+}
+
+
+@pytest.mark.parametrize("check", sorted(FAILING))
+def test_a_failed_check_names_its_protection(described, check):
+    absent = ["/somewhere/.tbh-sentinel-x"]
+    output = _output(described, absent, **{check: ("fail", "it failed")})
+    found = _judge(described, absent, output)[0]
+    assert [protection for protection, _ in found] == [FAILING[check]]
+    assert check in found[0][1]
+
+
+def test_a_check_the_script_did_not_report_is_a_fault(described):
+    """A script that was cut short, or an output that is not the script's, passes nothing."""
+    output = _output(described, [])
+    cut = "\n".join(line for line in output.splitlines() if "\tdone\t" not in line)
+    assert [p for p, _ in _judge(described, [], cut)[0]] == [isolate.AS_ASKED]
+    found = _judge(described, [], "", 0)[0]
+    assert {protection for protection, _ in found} >= set(isolate.PROTECTIONS[:4])
+    forged = output.replace(NONCE, "f" * 16)  # lines that do not carry this run's nonce
+    assert len(_judge(described, [], forged)[0]) >= len(canary.expected_checks(described, []))
+    assert [p for p, _ in _judge(described, [], output, exit_status=1)[0]] == [isolate.AS_ASKED]
+
+
+def test_the_hosts_environment_reaching_the_process_is_a_fault(described):
+    output = _output(described, [])
+    leaked = output + f"{NONCE}\tvariable\tinfo\t{PLANTED[0]}={PLANTED[1]}\n"
+    found = _judge(described, [], leaked)[0]
+    assert {protection for protection, _ in found} == {isolate.CREDENTIALS}
+    extra = output + f"{NONCE}\tvariable\tinfo\tGITHUB_TOKEN=x\n"
+    found = _judge(described, [], extra)[0]
+    assert found[0][0] == isolate.CREDENTIALS and "GITHUB_TOKEN" in found[0][1]
+    changed = output.replace("HOME=/tbh/box/home", "HOME=/home/someone")
+    assert _judge(described, [], changed)[0][0][0] == isolate.CREDENTIALS
+
+
+def test_a_process_that_ran_as_another_user_is_a_fault(described):
+    output = _output(described, []).replace(
+        f"identity\tinfo\t{described.user}", "identity\tinfo\t0:0"
+    )
+    assert [p for p, _ in _judge(described, [], output)[0]] == [isolate.UNPRIVILEGED]
+
+
+def test_a_check_that_failed_once_stays_failed(described):
+    output = _output(described, [], **{"network:names": ("fail", "resolved")})
+    output += f"{NONCE}\tnetwork:names\tok\tfine\n"
+    assert [p for p, _ in _judge(described, [], output)[0]] == [isolate.NETWORK]
+
+
+def test_the_preflight_is_refused_for_a_container_with_a_network(described):
+    with_network = Container(**{**described.__dict__, "network": docker.NETWORK_BRIDGE})
+    with pytest.raises(IsolationRefused) as refusal:
+        canary.preflight(Faithful(), with_network, IMAGE.shell, [], 60)
+    assert refusal.value.protection == isolate.NETWORK
+
+
+def test_a_preflight_that_reports_nothing_refuses_and_clears_what_it_planted(described, tmp_path):
+    """The stand-in runtime runs nothing, so the script reports nothing: refused. The sentinel
+    files are gone afterwards, and so is the container."""
+    guarded = tmp_path / "guarded"
+    guarded.mkdir()
+    runtime = Faithful()
+    with pytest.raises(IsolationRefused):
+        canary.preflight(runtime, described, IMAGE.shell, [guarded], 60)
+    assert list(guarded.iterdir()) == []
+    assert runtime.containers == {} and len(runtime.started) == 1
+
+
+def test_sentinels_are_planted_exclusively_and_cleared(tmp_path):
+    folders = [tmp_path / "a", tmp_path / "b"]
+    for folder in folders:
+        folder.mkdir()
+    planted = canary.plant(folders, NONCE)
+    assert [p.name for p in planted] == [f"{canary.SENTINEL_PREFIX}{NONCE}"] * 2
+    assert all(p.read_text() == NONCE for p in planted)
+    with pytest.raises(FileExistsError):
+        canary.plant(folders, NONCE)
+    canary.clear(planted)
+    assert all(not p.exists() for p in planted)
+    with pytest.raises(docker.RuntimeRefused, match="is not a folder"):
+        canary.plant([tmp_path / "a", tmp_path / "missing"], NONCE)
+    assert list((tmp_path / "a").iterdir()) == []  # nothing left behind by the failed call
+
+
+def test_the_preflight_script_is_valid_shell_and_names_what_it_tries():
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("needs bash to check the script's syntax")
+    checked = subprocess.run([bash, "-n", "-c", canary.SCRIPT], capture_output=True, text=True)
+    assert checked.returncode == 0, checked.stderr
+    for tried in ("169.254.169.254/80", "/dev/tcp/", "docker.sock", "-writable", "/dev/nvidiactl"):
+        assert tried in canary.SCRIPT
+    command = canary.arguments(
+        described_for_arguments(), IMAGE.shell, NONCE, ["/x/.tbh-sentinel-1"]
+    )
+    assert command[:2] == [IMAGE.shell, "-c"] and command[4:8] == [NONCE, "no", "2", "1"]
+    assert command[8:] == ["/in", "/set", "/box", "/x/.tbh-sentinel-1"]
+
+
+def described_for_arguments():
+    return Container(
+        image=IMAGE.reference,
+        command=("true",),
+        mounts=(Mount("/a", "/in", True), Mount("/b", "/set", True), Mount("/c", "/box", False)),
+        environment=(("PATH", "/bin"),),
+        user="1000:1000",
+        workdir="/box",
+        network=docker.NETWORK_NONE,
+        memory_bytes=2**20,
+        processes=8,
+        gpu=False,
+    )
