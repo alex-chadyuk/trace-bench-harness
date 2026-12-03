@@ -9,6 +9,7 @@ deliberately cheating program in the same container to see every attempt fail.""
 import json
 import shutil
 import stat
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -20,7 +21,7 @@ from tbharness.corpus import inputs
 from tbharness.host import marks
 from tbharness.isolate import build, canary, outputs
 from tbharness.isolate import image as base_image
-from tbharness.isolate.docker import Docker, IsolationRefused, RuntimeRefused
+from tbharness.isolate.docker import Docker, IsolationRefused, RuntimeRefused, created
 
 ROOT = Path(__file__).resolve().parents[1]
 FLOOR = declare.find(ROOT, "floor")
@@ -29,6 +30,8 @@ TOPOLOGY_ENTRY = "floor/topology/none/frozen"
 GIB = 1024**3
 CAPS = launch.Caps(memory_bytes=2 * GIB, processes=512, seconds=300, threads=2)
 CREDENTIAL = "credential-of-the-harness-that-must-not-arrive"
+# The user a replica's job runs as. The hosted runner's own user has another uid.
+REPLICA_USER = "1000:1000"
 
 CHEAT = (Path(__file__).parent / "data" / "cheating_program.py").read_text(encoding="utf-8")
 LINKING = """
@@ -135,6 +138,57 @@ def test_the_host_check_passes_and_shows_the_containers_configuration(tmp_path, 
     assert report["checks"]["network:connect:169.254.169.254/80"] == "no connection"
     assert not report["metadata_service_to_a_container"].startswith("HTTP/1.1 200")
     assert list((tmp_path / "marks").glob(".tbh-*")) == [] and list(ROOT.glob(".tbh-*")) == []
+
+
+def test_the_preflight_passes_as_the_user_a_replicas_job_runs_as(tmp_path, runtime):
+    """A replica's job runs as uid 1000, and the base image has an account of its own with
+    that uid: a name, a home folder and a list of groups. This runner's user has another uid,
+    so the container `tbh host check` describes is described here for uid 1000 by hand, over
+    scratch folders opened to that uid. Every protection must hold for it: the image's home
+    folder is as closed as the rest of the root filesystem, and the process is in no group
+    but its own."""
+    image, _ = base_image.load(ROOT)
+    runtime.ensure_image(image.reference)
+    work = tmp_path / "work"
+    for name in ("inputs", "code", "environment"):
+        (work / name).mkdir(parents=True)
+        (work / name / "stand-in.txt").write_text("a stand-in file\n", encoding="utf-8")
+    (work / "settings.json").write_bytes(canon.canonical({}))
+    box = launch.make_box(work)
+    for path in work.rglob("*"):
+        in_the_box = path == box or box in path.parents
+        path.chmod(0o777 if in_the_box else 0o755 if path.is_dir() else 0o644)
+    described = replace(
+        launch.container(
+            image,
+            [image.shell, "-c", "true"],
+            work / "inputs",
+            work / "settings.json",
+            work / "code",
+            work / "environment",
+            box,
+            CAPS,
+            False,
+        ),
+        user=REPLICA_USER,
+    )
+    (tmp_path / "marks").mkdir()
+    guarded = [ROOT, build.home(), tmp_path / "marks", work]
+
+    report = canary.preflight(runtime, described, image.shell, guarded, CAPS.seconds)
+    assert report.protections == isolate.PROTECTIONS
+    assert report.identity == REPLICA_USER and report.configuration["user"] == REPLICA_USER
+    assert report.checks["closed:everywhere-else"] == "nothing else is writable"
+    assert report.checks["closed:/home"] == "no file could be created in it"
+    assert list(box.rglob(".tbh-*")) == [] and list(work.glob(".tbh-*")) == []
+
+    in_groups = described.with_command(["id", "-G"])
+    identifier, _ = created(runtime, in_groups, ("TBH_PLANTED_TEST", "planted-by-the-test"))
+    try:
+        done = runtime.run(identifier, 60, None, None)
+    finally:
+        runtime.remove(identifier)
+    assert (done.status, (done.stdout or "").split()) == (0, ["1000"]), done.stderr
 
 
 def test_the_floors_environment_is_built_by_its_recipe_and_locked(environments):

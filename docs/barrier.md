@@ -82,7 +82,11 @@ isolation: an adapter's declaration has no field that asks for less.
 
 The process runs as the harness's own unprivileged user, with every capability dropped, no
 new privileges, a process limit, a hard memory cap, and a time cap after which the harness
-stops it. The base image is pinned by digest in `isolation/base-image.toml`.
+stops it. The base image is pinned by digest in `isolation/base-image.toml`. It has an
+account of its own (uid 1000, with a home folder and a list of groups), and a host's user may
+have the same uid. A container is always started as `<uid>:<gid>`, two numbers: the process is
+then in that one group and no other, whatever the image lists, and the image's home folder is
+part of the read-only root filesystem.
 
 **A host that cannot give all five is refused.** Each launch is create, inspect, start:
 
