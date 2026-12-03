@@ -4,7 +4,11 @@
 reports for those arguments, and never runs anything. `altered` wraps any runtime, the real
 one included, so that it drops or adds one thing on the way to `docker create`: the launch
 must then refuse, naming the protection that would have been missing. `ALTERATIONS` lists
-them, each with the protection it removes."""
+them, each with the protection it removes. `unreported` makes a runtime keep quiet about a
+mount it added, as a runtime does about what a device specification mounts. `Scripted` runs
+nothing and answers as the preflight script would."""
+
+from pathlib import Path
 
 from tbharness import isolate
 from tbharness.isolate.docker import Docker, Exit
@@ -214,6 +218,51 @@ ALTERATIONS = {
     "the memory cap dropped": (_no_memory_cap, isolate.UNPRIVILEGED),
     "privileged": (_with("--privileged"), isolate.UNPRIVILEGED),
 }
+
+
+class Scripted(Faithful):
+    """A runtime that runs nothing and prints what `output(nonce)` gives, as if the preflight
+    script had run. It leaves the script's probe file in each writable mount, as the script
+    does."""
+
+    def __init__(self, output):
+        super().__init__()
+        self.output = output
+        self.described = {}
+
+    def create(self, container, planted):
+        name = super().create(container, planted)
+        self.described[name] = container
+        return name
+
+    def run(self, identifier, seconds, stdout, stderr):
+        self.started.append(identifier)
+        container = self.described[identifier]
+        nonce = container.command[4]  # shell, -c, the script, its name, the nonce, ...
+        for mount in container.mounts:
+            if not mount.read_only:
+                (Path(mount.source) / f".tbh-canary-{nonce}").write_text(nonce, encoding="ascii")
+        return Exit(0, None, self.output(nonce), "")
+
+
+def unreported(runtime, target):
+    """`runtime`, except that it leaves the mount at `target` out of what it reports. What a
+    device specification adds to a container is not in the container's configuration either:
+    only a look from inside finds it."""
+
+    class Unreported(type(runtime)):
+        def inspect(self, identifier):
+            reported = super().inspect(identifier)
+            host = reported["HostConfig"]
+            host["Mounts"] = [m for m in host.get("Mounts") or [] if m.get("Target") != target]
+            reported["Mounts"] = [
+                m for m in reported.get("Mounts") or [] if m.get("Destination") != target
+            ]
+            return reported
+
+    quiet = Unreported.__new__(Unreported)
+    quiet.__dict__.update(runtime.__dict__)
+    return quiet
 
 
 def altered(runtime, alteration):

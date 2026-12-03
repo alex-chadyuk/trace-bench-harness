@@ -52,7 +52,10 @@ class RuntimeRefused(Refusal):
 
 class IsolationRefused(Refusal):
     """The host does not give a method process one of its protections. The message names the
-    first fault found and lists the rest."""
+    first fault found and lists the rest. `faults` holds them all. `seen` is what the process
+    saw from inside, where the preflight ran: None for a refusal made before anything ran."""
+
+    seen = None
 
     def __init__(self, protection, detail, *others):
         message = f"the host does not give a method process {protection}: {detail}"
@@ -62,6 +65,14 @@ class IsolationRefused(Refusal):
         super().__init__(message)
         self.protection = protection
         self.detail = detail
+        self.faults = [(protection, detail), *others]
+
+    def as_document(self):
+        """The refusal as a document, for a report: every fault, and what the process saw."""
+        return {
+            "refused": [list(fault) for fault in self.faults],
+            "seen_from_inside": self.seen,
+        }
 
     @classmethod
     def of(cls, found):
