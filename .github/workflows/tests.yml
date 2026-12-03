@@ -40,18 +40,39 @@ jobs:
           ruff check .
           ruff format --check .
 
-      - name: Test
-        # Tests that need a scoring environment are skipped here and say so; the scoring job
-        # below runs them.
+      - name: Host folders
+        # The two folders a host is given once, by its administrator: the marks, and the
+        # adapter environments. The harness never creates either.
+        run: |
+          docker version --format 'server {{.Server.Version}}'
+          sudo install -d -o "$(id -un)" -m 0755 /var/lib/tbharness/marks /opt/tbharness/envs
+
+      - name: Build the floors' environment
+        # By the adapter's own recipe, inside a build container.
         run: |
           source "$CONDA/etc/profile.d/conda.sh"
           conda activate trace-bench-harness
-          pytest -rs
+          tbh env build --root . --adapter floor --memory-gib 6 --processes 4096 --minutes 30
 
-      - name: Container runtime
-        # Not used yet. Method processes will run in containers, and their tests will run
-        # here; this step shows early if the runner stops providing a runtime.
-        run: docker version --format 'server {{.Server.Version}}'
+      - name: Host check
+        # The preflight on its own: this runner must give a method process all five
+        # protections. It has no graphics device, and none is asked for.
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate trace-bench-harness
+          tbh host check --root . --device none --work "$RUNNER_TEMP/host-check" \
+              --memory-gib 1 --processes 256 --seconds 300 --threads 1
+          tbh host marks
+
+      - name: Test
+        # Tests that need a scoring environment are skipped here and say so; the scoring job
+        # below runs them. Tests that need a container runtime run here, for real: the
+        # floors in their container, a cheating adapter, and a runtime that drops one flag
+        # at a time.
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate trace-bench-harness
+          pytest -rs --require-container-runtime
 
   # Scoring, for real: the scoring environment is built from the tracked recipe and a fresh
   # clone of the benchmark at its pinned commit, and landed results are re-scored from public

@@ -17,7 +17,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from .. import canon, coords, hygiene
+from .. import canon, coords, declare, hygiene
 from ..errors import Refusal
 from ..transfer import store as transfer
 from . import formats
@@ -119,6 +119,36 @@ def _write_conditions(root, coordinates, digest, conditions):
     path.write_bytes(written)
 
 
+def check_declared_settings(root, document, what):
+    """An entry this harness ran names exactly the settings its adapter declares: each one
+    fixed in its conditions, chosen in its freeze, or bound by its roster entry.
+
+    Checked against the adapter declarations of the checkout at `root`, for an entry whose
+    adapter version is the declared one. An entry of an earlier version is left alone: its
+    list is the one that version declared, which this checkout no longer holds. A checkout
+    with no `adapters/` folder is not a harness checkout, and nothing is checked there."""
+    if document.get("format") != 1 or not (Path(root) / declare.ADAPTERS).is_dir():
+        return
+    name = document["coordinates"]["entry"]
+    adapter = declare.declaring(root, name)
+    if adapter is None:
+        raise EntryRefused(f"{what}: no adapter of this checkout registers the entry {name!r}")
+    version = document["versions"]["adapter_version"]
+    if version > adapter.version:
+        raise EntryRefused(
+            f"{what}: names version {version} of adapter {adapter.name}, which declares "
+            f"version {adapter.version}"
+        )
+    if version < adapter.version:
+        return
+    freeze = document["freeze"]
+    chosen = freeze["chosen_settings"]["chosen"] if freeze else {}
+    try:
+        declare.check_landed_settings(adapter, name, document["conditions"]["settings"], chosen)
+    except declare.DeclarationRefused as fault:
+        raise EntryRefused(f"{what}: {fault}") from None
+
+
 def land(root, document, staging, rerun, now):
     """Land a proposed entry. Returns `(path relative to the checkout, landed)`; `landed` is
     False when the same result is already in the record, which changes nothing.
@@ -126,7 +156,8 @@ def land(root, document, staging, rerun, now):
     Refused, naming the fault: an entry that states no format or an unknown one; a prediction
     file that is not staged or does not match its hash; a missing field; a broken link between
     steps, or between the freeze and the test read; a step that does not say where it ran; a
-    private identifier; and, by where it would sit: a second current entry at occupied
+    setting its adapter does not declare, or a declared one it does not name; a private
+    identifier; and, by where it would sit: a second current entry at occupied
     coordinates, a second successor of one entry, or a re-run that the plan does not declare.
 
     `rerun` says whether the plan declares a re-run at these coordinates (`RERUN_DECLARED` or
@@ -139,6 +170,7 @@ def land(root, document, staging, rerun, now):
     reader = formats.reader(document, what)
     staged = transfer.stage(document, staging, now)
     entry = reader.read(staged, what)
+    check_declared_settings(root, staged, what)
     private = hygiene.identifier_offences(canon.canonical_text(staged))
     if private:
         _, kind, matched = private[0]
@@ -192,6 +224,7 @@ def problems(root):
             coordinates, digest, stamp, sha8 = coords.parse(relative)
             data, document = _read(Path(root) / relative)
             entry = formats.read(document, str(relative))
+            check_declared_settings(root, document, str(relative))
             if data != canon.canonical(document):
                 raise EntryRefused(f"{relative} is not written in canonical JSON")
             if canon.content_hash(data).removeprefix(canon.PREFIX)[:8] != sha8:

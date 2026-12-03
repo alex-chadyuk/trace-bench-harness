@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from .. import envlock
 from ..bench import envs, pins, summarycheck
 from ..cli import add_group
 
@@ -18,6 +19,12 @@ def _run_env_build(args):
 
 def _run_env_check(args):
     print(json.dumps(envs.check(_pin(args)), sort_keys=True))
+    return 0
+
+
+def _run_env_lock(args):
+    kept = envlock.store(args.root, envs.lock(_pin(args)))
+    print(json.dumps({"environment": _pin(args).environment, "lock": kept}, sort_keys=True))
     return 0
 
 
@@ -69,6 +76,17 @@ def register(commands):
     )
     _common(check)
     check.set_defaults(handler=_run_env_check)
+    lock = env_group.add_parser(
+        "lock",
+        help="keep the scoring environment's lock in the record and print its hash",
+        description=(
+            "Lists what the scoring environment holds, as its own interpreter reports it, and "
+            "keeps the list under record/_env/, named by content hash. A step's manifest "
+            "names its environment by that hash."
+        ),
+    )
+    _common(lock)
+    lock.set_defaults(handler=_run_env_lock)
 
     check_summary = group.add_parser(
         "check-summary",

@@ -1,0 +1,3 @@
+# The floors' libraries, at the versions the earlier harness's floor reads ran under.
+numpy==2.4.6
+pyarrow==25.0.1

@@ -1,0 +1,49 @@
+# The two model-free floors: rows with no method paper behind them, kept in the harness as an
+# ordinary adapter with a version of its own.
+#
+#   floor/bigram     scores a -> b by the share of sequences containing a in which b follows
+#                    a immediately. It reads one view's sequences and nothing else.
+#   floor/topology   scores every token pair of every direct call edge of the shipped
+#                    deployment topology by that edge's call probability. It reads the prior
+#                    and one view's vocabulary; it reads no sequence. The prior is close to
+#                    the answer, so the row is a reference, not a competitor.
+#
+# Both emit scores, uncut. The cut is chosen on validation and applied by the harness in the
+# score step; this adapter never sees it.
+
+name = "floor"
+version = 1
+form = "built-in"
+licence = "MIT"
+environment = "environment"
+program = "program.py"
+needs_gpu = false
+fetch = []
+
+# The settings of the earlier harness's floor read, under its names. The list is provisional
+# until the import's classification of that harness's arguments is reviewed: nothing has
+# landed under version 1, and a changed list after that is a new version.
+[settings]
+ordering = "str"          # which of a corpus's view orderings is read: start | end
+num_sequences = "int"     # sequences the bigram floor reads; 0 is the whole split
+sequence_sample = "str"   # head | uniform
+max_len = "int"           # the cap on tokens read per sequence
+seed = "int"              # the sample's seed, used by the uniform sample only
+
+[[entries]]
+name = "floor/bigram/none/frozen"
+scenario = "structure"
+information_class = "data only"
+emits = "scores"
+reads = ["views/{ordering}-{grain}"]
+prior = false
+bound = {}
+
+[[entries]]
+name = "floor/topology/none/frozen"
+scenario = "structure"
+information_class = "reference"
+emits = "scores"
+reads = ["views/{ordering}-{grain}/model-vocab.json"]
+prior = true
+bound = {}

@@ -61,6 +61,31 @@ def score(root, pin, scenario, call, predictions, truth, arguments, out):
     return _read(out, pin)
 
 
+def method_readable_files(root, pin, scenario, corpus_folder, work):
+    """The files of a corpus folder that a method may read, by the benchmark's own rule
+    (`allowlist.method_readable_files`), asked of the scoring environment. `work` is a folder
+    for the call's own files. The corpus folder holds no truth when this is asked on a method
+    host; the program's `--truth` argument is only the name of its corpus folder."""
+    work = Path(work)
+    (work / "no-predictions").mkdir(parents=True, exist_ok=True)
+    arguments = work / "method-readable-args.json"
+    arguments.write_text("{}", encoding="utf-8")
+    result = score(
+        root,
+        pin,
+        scenario,
+        "method_readable_files",
+        work / "no-predictions",
+        corpus_folder,
+        arguments,
+        work / "method-readable.json",
+    )
+    files = result["output"]["files"]
+    if not isinstance(files, list) or not all(isinstance(name, str) for name in files):
+        raise ScoringFailed(f"{pin.program(scenario)} did not return a list of files")
+    return files
+
+
 def headline(root, pin, vectors, out):
     """Run the benchmark's own five-seed summary on the vectors in the file `vectors`."""
     program = Path(root) / pin.headline

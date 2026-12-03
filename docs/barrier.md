@@ -1,0 +1,164 @@
+# The barrier
+
+No algorithm ever reads a truth file. This page says how the harness keeps that, and what it
+does not claim.
+
+## A host runs methods or holds truth
+
+A host is one machine. For a given corpus it either runs methods or holds truth, never both
+and in neither order. Containers on one machine are not separate hosts.
+
+Two kinds of mark make the rule checkable. A host is marked as **holding truth** for a corpus
+before any of that truth is fetched to it, and as **having run a method** for a corpus when
+its first method process is about to start. Neither mark is ever removed, and the harness has
+no command and no function that removes one.
+
+The marks live in one machine-wide folder: `/var/lib/tbharness/marks` on Linux, and
+`tbharness/marks` under the shared users folder on macOS. The folder is outside every
+checkout and every cache, so deleting either leaves the marks, and it is never given to a
+container. Its path is fixed in code: no argument and no environment variable moves it. An
+administrator creates it once per machine; the harness never does, because a folder that came
+back empty would be a host with no marks.
+
+```
+sudo install -d -o <the harness's user> -m 0755 /var/lib/tbharness/marks /opt/tbharness/envs
+tbh host marks                                   # this host's identifier and its marks
+tbh host declare-truth --corpus <dataset>:instances/<rung>/<variant>/seed=<k>
+```
+
+A corpus is named by its dataset and its path, so a mark covers every revision of the dataset
+and both grains. `tbh host declare-truth` is for a machine that already holds truth the
+harness did not fetch, such as a laptop that has scored a corpus.
+
+The same folder holds a random host identifier, written once. A step's manifest carries it in
+place of a host name, and a result is refused at landing if a method step and a truth-reading
+step of one corpus name the same host.
+
+The harness refuses in three places. Two are built:
+
+- **Launching a method.** Under the marks folder's lock: refuse a host that holds truth for
+  the corpus; run the preflight (below); mark the host as having run a method; start the
+  process. A failed preflight sets no mark.
+- **Fetching truth.** `tbh fetch truth` is the only door to a truth file. Under the same lock:
+  refuse a host that has run a method for the corpus; otherwise set the mark, flush it to
+  disk, and only then ask for the first file.
+
+The third, refusing a run's description that puts both kinds of step on one host, arrives with
+`tbh describe`.
+
+## Fetching a corpus
+
+```
+tbh fetch method --root . --benchmark 0.3.0 --rung xs --variant latent --seed 0 \
+    --cache <folder> --reads views/end-request
+tbh fetch prior  --root . --benchmark 0.3.0 --rung xs --variant latent --seed 0 --cache <folder>
+tbh fetch truth  --root . --benchmark 0.3.0 --rung xs --variant latent --seed 0 --cache <folder>
+```
+
+The **method tier** is the files an adapter's entry declares it reads, with the corpus
+manifest and its completion marker. The manifest is not truth: the harness fetches it to check
+the size and hash of every other file, and it never enters a method's inputs folder. It is
+fetched first and alone, and a declared path that it does not flag as method-readable is
+refused before anything else is asked for. The **prior tier** is the two
+deployment-topology files, for entries whose information class is given the prior; fetching
+them marks nothing. **Truth** is everything else.
+
+A method's inputs folder is then built by explicit file list. Each corpus file is named twice
+before it is copied: by the corpus manifest's flag, and by the benchmark's own rule, asked of
+the scoring environment. The two must agree.
+
+## Five protections for every method process
+
+Every adapter's program runs as a separate process in a container, and there is one level of
+isolation: an adapter's declaration has no field that asks for less.
+
+| Protection | How |
+|---|---|
+| No network access | The container has a loopback interface only. The address that hands a cloud instance its credentials is unreachable too |
+| No credentials | None of the host's environment is passed on: the process has a short, fixed list of variables. No home folder, token file or runtime socket is mounted |
+| Read-only inputs | The inputs folder, the settings file, the adapter's code and its environment are mounted read-only |
+| One writable folder | The root filesystem is read-only. One folder is writable; the process's home, its temporary folder and its shared memory are sub-folders of it. Nothing is memory-backed, and no message queue can be made |
+| Nothing else readable | The container sees a pinned public base image and the mounts above. The harness's checkout, the record, the cache, the marks and every other host path are not there |
+
+The process runs as the harness's own unprivileged user, with every capability dropped, no
+new privileges, a process limit, a hard memory cap, and a time cap after which the harness
+stops it. The base image is pinned by digest in `isolation/base-image.toml`.
+
+**A host that cannot give all five is refused.** Each launch is create, inspect, start:
+
+1. After creating the container the harness reads its configuration back from the runtime and
+   compares it, field by field, with what it asked for. A runtime that dropped a flag, or
+   added a mount or a variable, is refused here, naming the protection.
+2. It then runs a preflight in a container made from the same description, in which the
+   command is a script run by the base image's own shell. The script tries what a cheating
+   method would try: to reach a public address, the instance metadata address and a name
+   server; to find a credential or the runtime's socket; to write to each read-only mount and
+   anywhere else; to read a sentinel file the harness has just planted in its checkout, the
+   home folder, the marks folder and the cache. Writing to the one folder must work, and what
+   is written must arrive in the host folder that was asked for.
+
+There is no flag, variable or parameter that skips either step, and a test asserts it.
+
+```
+tbh host check --root . --device none --work <new folder> \
+    --memory-gib 1 --processes 256 --seconds 300 --threads 1
+```
+
+runs the preflight on its own and prints the container's configuration and what was seen from
+inside. With `--device gpu` the graphics device must be visible too. Containers need Docker
+on Linux; on any other system a launch is refused, and no method runs there.
+
+## The output folder is data
+
+After the process exits, the harness checks that its inputs are unchanged, then walks its
+output folder without following any link. A symbolic link, a hard-linked file, a device, a
+folder or a file the scenario does not declare refuses the step. What remains is hashed and
+sent on; nothing in it is ever imported, unpickled or executed by the harness.
+
+## Adapter environments
+
+```
+tbh env build --root . --adapter floor --memory-gib 6 --processes 4096 --minutes 30
+```
+
+An adapter's environment is built by its own tracked recipe (`<recipe folder>/build.sh
+<prefix>`), inside a build container: the same base image, with the network, without
+credentials, and with one writable folder, the environment's own. The harness adds a pinned
+`micromamba` and a public certificate bundle. The environment lands under
+`/opt/tbharness/envs/<adapter>-<key>/`, where the key is a hash of the recipe, the base image
+and the build tool, and is mounted read-only into the method container at the same path.
+
+Its lock is the list of distributions its own interpreter reports. The lock is kept under
+`record/_env/`, named by content hash, and every step's manifest names its environment by
+that hash.
+
+A build container has the network, and on a cloud instance that includes the address that
+hands out the instance's credentials unless the instance limits that service to one network
+hop. The build asks that address for a token first, from a container, and refuses the host if
+it is given one. `tbh host check` makes the same check.
+
+## An adapter
+
+An adapter is a folder under `adapters/`: a declaration (`adapter.toml`), a program, and an
+environment recipe. The program is run as
+
+```
+<environment's python> <program> --stage train|predict --entry <roster entry> \
+    --grain <grain> --split <split> --inputs DIR --settings FILE --out DIR
+```
+
+The settings file holds the adapter's declared settings and nothing else: no cut, no hash and
+no reference to validation. An adapter that emits scores writes them uncut; the harness
+applies the cut in the score step. The two floors (`adapters/floor/`) are the first adapters.
+
+## What this does not claim
+
+The marks are a check on procedure, not proof. The machine's administrator can delete them,
+truth copied to a host by hand leaves no mark, and a rebuilt machine starts with none. What
+covers that is the host identifier compared at landing, and running every method step for the
+record on a freshly built machine.
+
+An environment build runs third-party install code with the network. The build container
+keeps credentials out of its reach; a recipe that fetched a public truth file into the
+environment would be stopped only by review and by the pinned commit, as for an adapter that
+carried the answer in its own code.

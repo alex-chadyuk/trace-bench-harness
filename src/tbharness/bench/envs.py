@@ -14,6 +14,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from .. import envlock
 from ..errors import Refusal
 
 # Run by the scoring environment's own interpreter; it prints what is installed there.
@@ -148,6 +149,23 @@ def check(pin):
         "python": facts["python"],
         "numpy": facts["numpy"],
     }
+
+
+def lock(pin):
+    """What the scoring environment holds, as its own interpreter lists it: the text of its
+    lock (`tbharness.envlock`)."""
+    listed = subprocess.run(
+        [str(interpreter(pin)), "-E", "-s", "-B", "-c", envlock.PROBE],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if listed.returncode != 0:
+        raise EnvironmentRefused(
+            f"{pin.environment}: its interpreter could not list what is installed:\n"
+            f"{listed.stderr.strip()}"
+        )
+    return envlock.written(listed.stdout)
 
 
 def build(root, pin):

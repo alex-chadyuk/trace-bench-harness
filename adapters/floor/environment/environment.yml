@@ -1,0 +1,7 @@
+# The floors' environment: an interpreter. build.sh, beside this file, adds the libraries.
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - pip
