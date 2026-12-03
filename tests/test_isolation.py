@@ -100,9 +100,10 @@ def test_a_method_container_has_six_mounts_and_one_writable_folder(described):
     assert sorted(t for t, m in by_target.items() if not m.read_only) == ["/dev/shm", "/tbh/box"]
     box = by_target["/tbh/box"].source
     assert by_target["/dev/shm"].source == f"{box}/shm"  # a sub-folder of the one folder
-    read_only = sorted(t for t, m in by_target.items() if m.read_only)
-    environment = next(t for t in read_only if t not in ("/tbh/adapter", "/tbh/inputs"))
-    assert read_only == sorted(["/tbh/adapter", "/tbh/inputs", "/tbh/settings.json", environment])
+    read_only = {t for t, m in by_target.items() if m.read_only}
+    fixed = {"/tbh/adapter", "/tbh/inputs", "/tbh/settings.json"}
+    assert fixed < read_only and len(read_only) == 4
+    (environment,) = read_only - fixed
     assert by_target[environment].source == environment  # at its own path
 
 
