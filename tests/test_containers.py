@@ -336,9 +336,13 @@ def test_a_process_stopped_at_its_memory_cap_leaves_no_result(host, tmp_path):
 
 def test_a_program_that_fails_leaves_no_result_and_says_why(host, tmp_path):
     host["adapter"] = _with_program(tmp_path, _ARGUMENTS + "raise SystemExit('no data today')\n")
-    with pytest.raises(launch.MethodFailed, match="exit status 1:\\nno data today"):
+    with pytest.raises(
+        launch.MethodFailed, match=r"exit status 1 \(.*\):\nno data today"
+    ) as failed:
         launch.launch(**host)
     assert not (host["work"] / "manifest.json").exists()
+    # What a "not run" record carries is the short reason: nothing the process printed.
+    assert failed.value.reason == "test-read ended with exit status 1"
 
 
 def test_a_launch_on_a_truth_marked_host_is_refused_even_with_the_cache_gone(host):

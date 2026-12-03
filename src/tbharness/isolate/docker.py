@@ -25,6 +25,7 @@ import os
 import secrets
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, replace
 
 from ..errors import Refusal
@@ -43,6 +44,8 @@ NETWORK_NONE = "none"  # a method process
 NETWORK_BRIDGE = "bridge"  # an environment build, which downloads
 _NETWORKS = (NETWORK_NONE, NETWORK_BRIDGE)
 _CONTROL_SECONDS = 120  # a call that only talks to the runtime
+_KILLED = 137  # the exit status of a process ended by a kill signal
+_OOM_LOOKS, _OOM_LOOK_SECONDS = 15, 0.2
 _PULL_SECONDS = 900
 
 
@@ -396,6 +399,14 @@ class Docker:
             self._call(["kill", identifier], _CONTROL_SECONDS)
             return Exit(None, "time", None, None)
         state = self.inspect(identifier).get("State") or {}
+        # The runtime learns that a process was killed for memory and that it exited as two
+        # events, in no fixed order. A process that ended by a kill is asked about again
+        # for a moment before its end is called a plain failure.
+        for _ in range(_OOM_LOOKS):
+            if state.get("OOMKilled") or state.get("ExitCode") != _KILLED:
+                break
+            time.sleep(_OOM_LOOK_SECONDS)
+            state = self.inspect(identifier).get("State") or {}
         if state.get("OOMKilled"):
             return Exit(None, "memory", done.stdout, done.stderr)
         return Exit(state.get("ExitCode", done.returncode), None, done.stdout, done.stderr)
