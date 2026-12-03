@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "trace-bench-harness"
 version = "0.1.0.dev0"
 description = "The lab's common benchmarking harness over trace-bench datasets"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
 # The core is light on purpose: the dataset-host client and basic numeric and table
 # libraries. No benchmark version and no deep-learning stack belongs here; each benchmark
@@ -25,9 +26,8 @@ dev = ["pytest>=8", "ruff"]
 [project.scripts]
 tbh = "tbharness.cli:main"
 
-[tool.setuptools]
-packages = ["tbharness"]
-package-dir = { "" = "src" }
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

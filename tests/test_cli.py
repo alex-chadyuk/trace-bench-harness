@@ -3,6 +3,7 @@
 import subprocess
 
 from tbharness import __version__, cli
+from tbharness.errors import Refusal
 
 
 def _repository(tmp_path):
@@ -30,3 +31,14 @@ def test_version(capsys):
     except SystemExit as stop:
         assert stop.code == 0
     assert capsys.readouterr().out == f"tbh {__version__}\n"
+
+
+def test_a_refusal_is_printed_and_exits_1(monkeypatch, capsys):
+    def refuse(args):
+        raise Refusal("the entry is missing 'format'")
+
+    parser = cli.build_parser()
+    monkeypatch.setattr(cli, "build_parser", lambda: parser)
+    monkeypatch.setattr(parser, "parse_args", lambda argv: type("Args", (), {"handler": refuse}))
+    assert cli.main([]) == 1
+    assert capsys.readouterr().err == "tbh: refused: the entry is missing 'format'\n"
