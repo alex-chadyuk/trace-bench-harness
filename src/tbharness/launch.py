@@ -172,9 +172,10 @@ def admit(marks, corpus_name, where, moment, preflight):
 
 def check_host(root, work, gpu, caps, marks, runtime):
     """The preflight on its own, with stand-in folders in place of an adapter's: can this host
-    give a method process its protections? Returns a report, or refuses, naming the first
-    thing the host lacks. It also checks what an environment build needs of the host: that a
-    container on its network is not handed the instance's credentials."""
+    give a method process its protections? Returns a report, or refuses, naming what the host
+    lacks. The report also says what the instance metadata service answers a container on the
+    host's network, which an environment build needs to be nothing: the caller refuses the
+    host on that (`build.refuse_token`) after showing the report."""
     version = runtime.version()
     image, _ = base_image.load(root)
     runtime.ensure_image(image.reference)
@@ -198,7 +199,7 @@ def check_host(root, work, gpu, caps, marks, runtime):
     )
     guarded = [root, build.home(), marks.root, work]
     report = canary.preflight(runtime, described, image.shell, guarded, caps.seconds)
-    answer = build.require_no_metadata_token(runtime, image)
+    answer = build.metadata_answer(runtime, image)
     return {
         "host": {"id": identity.host_id(marks), "marks_folder": str(marks.root)},
         "runtime": {"name": runtime.name, "version": version},

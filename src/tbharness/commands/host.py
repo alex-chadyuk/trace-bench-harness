@@ -7,6 +7,7 @@ from .. import launch
 from ..cli import add_group
 from ..corpus import Corpus, fetch
 from ..host import identity, marks
+from ..isolate import build
 from ..isolate.docker import Docker
 
 GIB = 1024**3
@@ -51,6 +52,7 @@ def _run_check(args):
         args.root, args.work, args.device == "gpu", caps, marks.of_this_host(), Docker()
     )
     print(json.dumps(report, indent=1, sort_keys=True))
+    build.refuse_token(report["metadata_service_to_a_container"])
     return 0
 
 

@@ -224,11 +224,20 @@ def metadata_answer(runtime, image):
     return lines[0].strip() if lines else "no answer"
 
 
+def gives_token(answer):
+    """Whether the metadata service's answer hands over a token."""
+    fields = answer.split()
+    return len(fields) >= 2 and fields[0].startswith("HTTP/") and fields[1] == "200"
+
+
 def require_no_metadata_token(runtime, image):
     """Refuse a host on which a container is handed an instance-credential token."""
-    answer = metadata_answer(runtime, image)
-    fields = answer.split()
-    if len(fields) >= 2 and fields[0].startswith("HTTP/") and fields[1] == "200":
+    return refuse_token(metadata_answer(runtime, image))
+
+
+def refuse_token(answer):
+    """Refuse the host if `answer` hands over a token; otherwise return the answer."""
+    if gives_token(answer):
         raise BuildRefused(
             "the instance metadata service gives a container on this host a credential token "
             f"({answer!r}). An environment build runs third-party install code with the "

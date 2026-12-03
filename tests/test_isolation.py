@@ -361,3 +361,4 @@ def test_a_host_whose_metadata_service_hands_a_container_a_token_is_refused(monk
                 build.require_no_metadata_token(Faithful(), IMAGE)
         else:
             assert build.require_no_metadata_token(Faithful(), IMAGE) == answer
+        assert build.gives_token(answer) is refused
