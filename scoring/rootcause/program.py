@@ -1,0 +1,174 @@
+"""Scoring program: root-cause ranking, on benchmark versions 0.3.x.
+
+    <scoring environment's python> scoring/rootcause/program.py --call score_rca \
+        --predictions DIR --truth DIR --args FILE --out FILE
+
+Run by the interpreter of a scoring environment, which holds exactly one benchmark version.
+It imports the standard library, numpy and the benchmark, never the harness. It writes one
+JSON document: what ran (`program`, `benchmark`, `environment`, `call`) and, under `output`,
+the result of the call, unchanged.
+
+Calls, each with the arguments its `--args` file must hold, no more and no fewer:
+
+    score_rca      prediction, keys, bootstrap_b, bootstrap_seed
+                   The benchmark's `score_rca(truth, prediction, bootstrap_b, bootstrap_seed)`
+                   on one ranking per case.
+    run_averaged   prediction, keys, bootstrap_b, bootstrap_seed
+                   Lab code on benchmark primitives (`run_averaged.py`), for a method that
+                   ranks each case several times: the prediction holds a list of rankings per
+                   case.
+
+`prediction` is a file name inside --predictions, holding `{"cases": {key: ...}}`. `keys`
+says what the cases are keyed by: `case_id` (the labelled identifier) or `position` (the case
+folder a method saw, `case-00`, ...; mapped back here, on the truth side, by the benchmark's
+positional rule).
+
+This file stands alone on purpose, repeating a few helpers the other scoring programs also
+have: a program that has scored landed results is not edited, and a benchmark version whose
+interface differs gets a program of its own.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import platform
+import sys
+from importlib import metadata
+from pathlib import Path
+
+SCENARIO = "rootcause"
+DISTRIBUTION = "trace-bench"
+KEYS = ("case_id", "position")
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def call_arguments(path, names):
+    """The call's arguments: exactly `names`, the first missing one named."""
+    given = read_json(path)
+    if not isinstance(given, dict):
+        raise SystemExit(f"{path}: the arguments are not a JSON object")
+    for name in names:
+        if name not in given:
+            raise SystemExit(f"{path}: argument {name!r} is missing")
+    unknown = sorted(set(given) - set(names))
+    if unknown:
+        raise SystemExit(f"{path}: unknown argument(s) {unknown}")
+    return given
+
+
+def prediction_file(folder, name):
+    if not isinstance(name, str) or Path(name).name != name:
+        raise SystemExit(f"prediction {name!r} is not a file name inside --predictions")
+    return read_json(Path(folder) / name)
+
+
+def benchmark():
+    """The benchmark this environment holds: its version, and the commit it was installed
+    from. Refused if the module is loaded from anywhere but this environment."""
+    import tracebench
+
+    loaded_from = Path(tracebench.__file__).resolve()
+    if Path(sys.prefix).resolve() not in loaded_from.parents:
+        raise SystemExit(f"tracebench is loaded from {loaded_from}, outside this environment")
+    direct = json.loads(metadata.distribution(DISTRIBUTION).read_text("direct_url.json"))
+    return {"version": tracebench.__version__, "commit": direct["vcs_info"]["commit_id"]}
+
+
+def environment():
+    import numpy
+
+    return {"python": platform.python_version(), "numpy": numpy.__version__}
+
+
+def program():
+    """This program, by the content hash of every Python file in its folder."""
+    files = sorted(Path(__file__).resolve().parent.glob("*.py"))
+    return {
+        "scenario": SCENARIO,
+        "files": {f.name: "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest() for f in files},
+    }
+
+
+def rankings_by_case_id(predictions, truth, arguments):
+    """The prediction's cases, keyed by case identifier."""
+    from run_averaged import restore_case_ids
+    from tracebench.score_rca import load_cases
+
+    given = prediction_file(predictions, arguments["prediction"])["cases"]
+    keys = arguments["keys"]
+    if keys not in KEYS:
+        raise SystemExit(f"keys {keys!r} is not one of {KEYS}")
+    return given if keys == "case_id" else restore_case_ids(load_cases(truth), given)
+
+
+def bootstrap_arguments(arguments):
+    for name in ("bootstrap_b", "bootstrap_seed"):
+        if type(arguments[name]) is not int:
+            raise SystemExit(f"argument {name!r} is not an integer: {arguments[name]!r}")
+    return arguments["bootstrap_b"], arguments["bootstrap_seed"]
+
+
+def score_rca(predictions, truth, arguments):
+    from tracebench.score_rca import score_rca as benchmark_score_rca
+
+    b, seed = bootstrap_arguments(arguments)
+    prediction = {"cases": rankings_by_case_id(predictions, truth, arguments)}
+    return benchmark_score_rca(truth, prediction, b, seed)
+
+
+def run_averaged(predictions, truth, arguments):
+    from run_averaged import score_ranking
+
+    b, seed = bootstrap_arguments(arguments)
+    return score_ranking(truth, rankings_by_case_id(predictions, truth, arguments), b, seed)
+
+
+# call name -> (function, the arguments its --args file holds)
+_RANKING_ARGUMENTS = ("prediction", "keys", "bootstrap_b", "bootstrap_seed")
+CALLS = {
+    "score_rca": (score_rca, _RANKING_ARGUMENTS),
+    "run_averaged": (run_averaged, _RANKING_ARGUMENTS),
+}
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
+    )
+    parser.add_argument("--call", required=True, help="what to compute; see above")
+    parser.add_argument("--predictions", required=True, type=Path, help="the prediction folder")
+    parser.add_argument("--truth", required=True, type=Path, help="the corpus folder with truth")
+    parser.add_argument("--args", required=True, type=Path, help="the call's arguments (JSON)")
+    parser.add_argument("--out", required=True, type=Path, help="where to write the result")
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    if args.call not in CALLS:
+        raise SystemExit(f"call {args.call!r} is not one of {sorted(CALLS)}")
+    function, names = CALLS[args.call]
+    arguments = call_arguments(args.args, names)
+    result = {
+        "program": program(),
+        "benchmark": benchmark(),
+        "environment": environment(),
+        "call": {"name": args.call, "args": arguments},
+        "output": function(args.predictions, args.truth, arguments),
+    }
+    text = json.dumps(result, sort_keys=True, indent=1, ensure_ascii=False, allow_nan=False)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(text + "\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

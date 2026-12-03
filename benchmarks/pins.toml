@@ -1,0 +1,24 @@
+# The benchmark versions this harness can score against.
+#
+# Each version has a scoring environment of its own, `benchmarks/<version>/`, that holds
+# exactly one benchmark distribution, installed at the commit named here. The harness's own
+# environment holds none. Adding a version adds a table here and a folder beside this file;
+# it changes no existing table, folder or scoring program.
+
+[versions."0.3.0"]
+distribution = "trace-bench"                  # the installed distribution's name
+module = "tracebench"                         # the module a scoring program imports
+repository = "https://github.com/alex-chadyuk/trace-bench"
+commit = "d86d822a307e612997be0c3412c4f7fc3f8e5277"
+# Commits whose scoring functions are byte-identical to the pin's. A result recorded against
+# one of them is re-scored in this environment.
+equivalent_commits = ["a3eb104ed0dc7d5934da2b4c80e136dbedb23018"]
+environment = "tbh-bench-0.3.0"               # the conda environment's name
+dataset = "chadyuk/trace-bench"               # the dataset this version's corpora are published in
+dataset_revision = "v0.3.0"
+headline = "scoring/headline.py"              # runs the benchmark's own five-seed summary
+
+# One scoring program per scenario. A version whose interface differs gets files of its own.
+[versions."0.3.0".programs]
+structure = "scoring/structure/program.py"
+rootcause = "scoring/rootcause/program.py"

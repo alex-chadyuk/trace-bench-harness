@@ -1,0 +1,207 @@
+"""Tests that run a scoring program for real, in a built scoring environment.
+
+Skipped on a machine that has not built one (`tbh bench env build`); required in the test
+workflow's scoring job. They use a hand-written root-cause corpus of four labelled cases, so
+they need no dataset. Covered: acceptance scenario 37 (the environment holds exactly the pinned
+benchmark; the output carries the benchmark's own result unchanged, with provenance) and
+scenario 38 (the summary check, run against the benchmark's own function)."""
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tbharness.bench import call, envs, summarycheck
+
+ROOT = Path(__file__).resolve().parents[1]
+
+SERVICES = ["svc-a", "svc-b", "svc-c", "svc-d", "svc-e", "svc-f"]
+CASES = [  # written out of time order: case folders are numbered by injection time
+    ("late", "svc-d", "delay", 400.0),
+    ("early", "svc-a", "delay", 100.0),
+    ("third", "svc-c", "loss", 300.0),
+    ("second", "svc-b", "loss", 200.0),
+]
+BY_POSITION = {"case-00": "early", "case-01": "second", "case-02": "third", "case-03": "late"}
+RANKINGS = {  # early: first; second: third; third: not ranked at all; late: absent from its ranking
+    "early": ["svc-a", "svc-b", "svc-c"],
+    "second": ["svc-a", "svc-c", "svc-b"],
+    "late": ["svc-a", "svc-b", "svc-c"],
+}
+ARGUMENTS = {
+    "prediction": "ranking.json",
+    "keys": "case_id",
+    "bootstrap_b": 200,
+    "bootstrap_seed": 0,
+}
+
+
+@pytest.fixture
+def corpus(tmp_path):
+    """A corpus folder holding only what the root-cause scorer reads."""
+    folder = tmp_path / "seed=0"
+    (folder / "labels").mkdir(parents=True)
+    cases = [
+        {
+            "case_id": case_id,
+            "root_cause_component": root,
+            "fault_kind": kind,
+            "inject_time_s": inject,
+            "end_time_s": inject + 60.0,
+        }
+        for case_id, root, kind, inject in CASES
+    ]
+    (folder / "labels" / "cases.json").write_text(json.dumps({"cases": cases}), encoding="utf-8")
+    services = [{"index": i, "name": name, "kind": 1} for i, name in enumerate(SERVICES)]
+    services.append({"index": len(SERVICES), "name": "client", "kind": 2})  # not a candidate
+    (folder / "instantiation.json").write_text(
+        json.dumps({"topology": {"services": services}}), encoding="utf-8"
+    )
+    return folder
+
+
+def _score(pin, tmp_path, corpus, name, cases, call_name, **changed):
+    predictions = tmp_path / f"predictions-{name}"
+    predictions.mkdir()
+    (predictions / "ranking.json").write_text(json.dumps({"cases": cases}), encoding="utf-8")
+    arguments = tmp_path / f"args-{name}.json"
+    arguments.write_text(json.dumps({**ARGUMENTS, **changed}), encoding="utf-8")
+    out = tmp_path / f"out-{name}.json"
+    return call.score(ROOT, pin, "rootcause", call_name, predictions, corpus, arguments, out)
+
+
+def test_the_environment_holds_exactly_the_pinned_benchmark(scoring_pin):
+    facts = envs.check(scoring_pin)
+    assert facts["benchmark"] == {"version": scoring_pin.version, "commit": scoring_pin.commit}
+    assert (
+        envs.problems(envs.inspect(envs.interpreter(scoring_pin), scoring_pin), scoring_pin) == []
+    )
+
+
+def test_score_rca_output_is_the_benchmarks_with_provenance(scoring_pin, tmp_path, corpus):
+    result = _score(scoring_pin, tmp_path, corpus, "a", RANKINGS, "score_rca")
+    assert result["benchmark"] == {"version": scoring_pin.version, "commit": scoring_pin.commit}
+    assert result["call"] == {"name": "score_rca", "args": ARGUMENTS}
+    assert sorted(result["program"]["files"]) == ["program.py", "run_averaged.py"]
+    assert all(h.startswith("sha256:") for h in result["program"]["files"].values())
+    assert set(result["environment"]) == {"python", "numpy"}
+    output = result["output"]
+    assert output["corpus_dir_name"] == "seed=0"
+    assert output["metrics"] == {"ac@1": 0.25, "ac@3": 0.5, "ac@5": 0.5, "avg@5": 0.4, "n_cases": 4}
+    assert output["n_missing"] == 1
+    assert output["random"]["n_candidates"] == len(SERVICES)
+    assert [row["rank"] for row in output["cases"]] == [None, 1, None, 3]  # in label order
+
+
+def test_run_averaged_equals_score_rca_when_every_case_has_one_run(scoring_pin, tmp_path, corpus):
+    """The property the lab's aggregation is built to have: with one run per case it gives the
+    benchmark's own metrics and the benchmark's own bootstrap intervals, to the last bit."""
+    single = _score(scoring_pin, tmp_path, corpus, "single", RANKINGS, "score_rca")["output"]
+    runs = {case: [ranking] for case, ranking in RANKINGS.items()}
+    averaged = _score(scoring_pin, tmp_path, corpus, "runs", runs, "run_averaged")["output"]
+    assert call.first_difference(averaged["metrics"], single["metrics"]) is None
+    assert call.first_difference(averaged["bootstrap"], single["bootstrap"]) is None
+    assert averaged["random"] == single["random"]
+
+
+def test_run_averaged_by_hand(scoring_pin, tmp_path, corpus):
+    runs = {
+        "early": [["svc-a"], ["svc-b", "svc-a"], None, ["svc-a"]],  # ranks 1, 2, failed, 1
+        "second": [["svc-c"], ["svc-c"], ["svc-c"], ["svc-c"]],  # never ranked
+    }
+    output = _score(scoring_pin, tmp_path, corpus, "hand", runs, "run_averaged")["output"]
+    by_case = {row["case_id"]: row for row in output["cases"]}
+    assert by_case["early"]["ranks_per_run"] == [1, 2, None, 1]
+    assert by_case["early"]["n_failed_runs"] == 1
+    assert by_case["early"]["hit_rate"]["ac@1"] == 0.5
+    assert by_case["early"]["hit_rate"]["ac@3"] == 0.75
+    assert by_case["second"]["hit_rate"]["ac@5"] == 0.0
+    assert output["metrics"]["ac@1"] == 0.125  # the mean over the four labelled cases
+    assert output["n_missing"] == 2
+
+
+def test_rankings_keyed_by_position_are_mapped_back_on_the_truth_side(
+    scoring_pin, tmp_path, corpus
+):
+    positional = {
+        position: RANKINGS[case] for position, case in BY_POSITION.items() if case in RANKINGS
+    }
+    by_id = _score(scoring_pin, tmp_path, corpus, "id", RANKINGS, "score_rca")["output"]
+    by_position = _score(
+        scoring_pin, tmp_path, corpus, "position", positional, "score_rca", keys="position"
+    )["output"]
+    assert call.first_difference(by_position, by_id) is None
+
+
+def test_a_ranking_for_an_unknown_case_folder_is_refused(scoring_pin, tmp_path, corpus):
+    with pytest.raises(call.ScoringFailed, match="case-09"):
+        _score(
+            scoring_pin, tmp_path, corpus, "x", {"case-09": ["svc-a"]}, "score_rca", keys="position"
+        )
+
+
+@pytest.mark.parametrize("missing", sorted(ARGUMENTS))
+def test_a_call_argument_left_out_is_refused_naming_it(scoring_pin, tmp_path, corpus, missing):
+    predictions = tmp_path / "predictions"
+    predictions.mkdir()
+    (predictions / "ranking.json").write_text(json.dumps({"cases": RANKINGS}), encoding="utf-8")
+    arguments = tmp_path / "args.json"
+    arguments.write_text(
+        json.dumps({k: v for k, v in ARGUMENTS.items() if k != missing}), encoding="utf-8"
+    )
+    with pytest.raises(call.ScoringFailed, match=f"argument '{missing}' is missing"):
+        call.score(
+            ROOT,
+            scoring_pin,
+            "rootcause",
+            "score_rca",
+            predictions,
+            corpus,
+            arguments,
+            tmp_path / "o",
+        )
+
+
+def test_an_unknown_call_argument_or_call_is_refused(scoring_pin, tmp_path, corpus):
+    with pytest.raises(call.ScoringFailed, match="unknown argument"):
+        _score(scoring_pin, tmp_path, corpus, "a", RANKINGS, "score_rca", floor=0.05)
+    with pytest.raises(call.ScoringFailed, match="'score_corpus' is not one of"):
+        _score(scoring_pin, tmp_path, corpus, "b", RANKINGS, "score_corpus")
+
+
+def test_a_benchmark_on_the_callers_path_does_not_stand_in(
+    scoring_pin, tmp_path, corpus, monkeypatch
+):
+    """A second copy of the benchmark on the caller's path is not the one that scores: the
+    launcher starts the interpreter without PYTHONPATH. And a program started some other way,
+    with the path honoured, refuses a benchmark loaded from outside its environment."""
+    impostor = tmp_path / "impostor" / scoring_pin.module
+    impostor.mkdir(parents=True)
+    (impostor / "__init__.py").write_text(f'__version__ = "{scoring_pin.version}"\n')
+    monkeypatch.setenv("PYTHONPATH", str(impostor.parent))
+    result = _score(scoring_pin, tmp_path, corpus, "a", RANKINGS, "score_rca")
+    assert result["benchmark"]["commit"] == scoring_pin.commit
+    assert result["output"]["metrics"]["n_cases"] == 4
+    command = [
+        str(envs.interpreter(scoring_pin)),
+        "-B",  # but not -E: PYTHONPATH is honoured
+        str(ROOT / scoring_pin.program("rootcause")),
+        *("--call", "score_rca"),
+        *("--predictions", str(tmp_path / "predictions-a")),
+        *("--truth", str(corpus)),
+        *("--args", str(tmp_path / "args-a.json")),
+        *("--out", str(tmp_path / "refused.json")),
+    ]
+    done = subprocess.run(command, capture_output=True, text=True)
+    assert done.returncode != 0
+    assert "outside this environment" in done.stderr
+    assert not (tmp_path / "refused.json").exists()
+
+
+def test_the_summary_check_reproduces_the_kept_file(scoring_pin):
+    """Scenario 38, first half: run against the benchmark's own function, the check finds no
+    differing value, and what it would keep is exactly what the repository keeps."""
+    document, differing = summarycheck.run(ROOT, scoring_pin)
+    assert differing == []
+    assert document == summarycheck.read(summarycheck.kept_path(ROOT, scoring_pin))

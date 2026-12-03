@@ -6,14 +6,21 @@ argument is registered: `StrictParser.add_argument` refuses anything that would
 give a setting a value the caller did not type. Every parser in the package is
 built here, by `build_parser`; `tests/test_no_defaults.py` fails on one built
 anywhere else.
+
+Sub-commands live in `tbharness.commands`, one module each. `build_parser` finds
+them by scanning that package and hands each the registry, so a sub-command's
+parser is still a `StrictParser` made here.
 """
 
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
+import importlib
+import pkgutil
+import sys
 
-from . import __version__, hygiene
+from . import __version__, commands
+from .errors import Refusal
 
 # argparse actions that give an option a value when it is left out
 _IMPLICIT_VALUE_ACTIONS = frozenset(
@@ -62,28 +69,17 @@ class StrictParser(argparse.ArgumentParser):
         super().set_defaults(**kwargs)
 
 
-def _run_hygiene(args):
-    offences = hygiene.check_tree(args.root)
-    for offence in offences:
-        print(offence)
-    return 1 if offences else 0
+def command_modules():
+    """Every module of `tbharness.commands`, in name order."""
+    names = sorted(info.name for info in pkgutil.iter_modules(commands.__path__))
+    return [importlib.import_module(f"{commands.__name__}.{name}") for name in names]
 
 
-def _register_hygiene(commands):
-    parser = commands.add_parser(
-        "hygiene",
-        help="check a repository tree against the public-repository rules",
-        description=(
-            "Report every private identifier, patch file, generated-data file and infrastructure "
-            "definition among the files git tracks or would not ignore. Exit status 1 if any."
-        ),
+def add_group(parser, dest):
+    """A registry of nested sub-commands under `parser`; one of them must be named."""
+    return parser.add_subparsers(
+        dest=dest, required=True, parser_class=StrictParser, metavar="<command>"
     )
-    parser.add_argument("--root", required=True, type=Path, help="the repository to check")
-    parser.set_defaults(handler=_run_hygiene)
-
-
-# One entry per sub-command; each takes the sub-command registry and adds its parser.
-COMMANDS = (_register_hygiene,)
 
 
 def build_parser():
@@ -92,14 +88,16 @@ def build_parser():
         description="trace-bench-harness: benchmark algorithms on trace-bench datasets.",
     )
     parser.add_argument("--version", action="version", version=f"tbh {__version__}")
-    commands = parser.add_subparsers(
-        dest="command", required=True, parser_class=StrictParser, metavar="<command>"
-    )
-    for register in COMMANDS:
-        register(commands)
+    registry = add_group(parser, "command")
+    for module in command_modules():
+        module.register(registry)
     return parser
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    return args.handler(args)
+    try:
+        return args.handler(args)
+    except Refusal as refusal:
+        print(f"tbh: refused: {refusal}", file=sys.stderr)
+        return 1

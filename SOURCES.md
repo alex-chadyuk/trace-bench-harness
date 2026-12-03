@@ -14,6 +14,7 @@ carries both header lines.
 
 | File | Source file | From trace-cmi-bench |
 |---|---|---|
+| `scoring/rootcause/run_averaged.py` | `benchmarks/trace-bench-rca/src/tracebenchrca/scorecausalrca.py` | no |
 | `src/tbharness/hygiene.py` | `benchmarks/trace-bench/tests/test_repo_hygiene.py` | yes |
 | `tests/test_hygiene.py` | `benchmarks/trace-bench/tests/test_repo_hygiene.py` | yes |
 | `tests/test_no_defaults.py` | `benchmarks/trace-bench/tests/test_no_defaults.py` | yes |

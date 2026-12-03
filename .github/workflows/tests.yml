@@ -41,12 +41,63 @@ jobs:
           ruff format --check .
 
       - name: Test
+        # Tests that need a scoring environment are skipped here and say so; the scoring job
+        # below runs them.
         run: |
           source "$CONDA/etc/profile.d/conda.sh"
           conda activate trace-bench-harness
-          pytest
+          pytest -rs
 
       - name: Container runtime
         # Not used yet. Method processes will run in containers, and their tests will run
         # here; this step shows early if the runner stops providing a runtime.
         run: docker version --format 'server {{.Server.Version}}'
+
+  # Scoring, for real: the scoring environment is built from the tracked recipe and a fresh
+  # clone of the benchmark at its pinned commit, and landed results are re-scored from public
+  # files. It reads public repositories and the public dataset; it writes nothing anywhere.
+  scoring:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Find conda
+        run: |
+          if [ -z "${CONDA:-}" ] || [ ! -f "$CONDA/etc/profile.d/conda.sh" ]; then
+            curl --fail --silent --show-error --location --output "$RUNNER_TEMP/miniforge.sh" \
+              https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh
+            bash "$RUNNER_TEMP/miniforge.sh" -b -p "$RUNNER_TEMP/miniforge"
+            echo "CONDA=$RUNNER_TEMP/miniforge" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the core environment
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda env create --file environment.yml
+          conda run --name trace-bench-harness python -m pip install --no-deps --editable .
+
+      - name: Build the scoring environment
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate trace-bench-harness
+          tbh bench env build --root . --benchmark 0.3.0
+
+      - name: Tests that need the scoring environment
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate trace-bench-harness
+          pytest tests/test_scoring_env.py --require-scoring-env
+
+      - name: The five-seed summary against the benchmark's own
+        # The check must find no differing value, and must write exactly the file that is kept.
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate trace-bench-harness
+          tbh bench check-summary --root . --benchmark 0.3.0
+          git diff --exit-code -- benchmarks
+
+      - name: Re-score landed results from public files
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate trace-bench-harness
+          python checks/rescore_public.py --root . --benchmark 0.3.0 --work "$RUNNER_TEMP/rescore"
