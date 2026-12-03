@@ -1,0 +1,33 @@
+{
+ "format": 1,
+ "types": {
+  "amount": {"fields": {"amount": "number", "unit": "str"}},
+  "coordinates": {"fields": {"scenario": "str", "entry": "str", "benchmark": "str", "rung": "str", "variant": "str", "seed": "int", "split": {"enum": ["val", "test"]}}},
+  "share": {"fields": {"unit": "str", "percent": "number", "draw": "str", "seed": "int"}},
+  "conditions": {"fields": {"settings": "object", "grain": "str", "data": {"one_of": [{"const": "whole"}, {"ref": "share"}]}}},
+  "chosen_settings": {"fields": {"coordinates": {"ref": "coordinates"}, "conditions_digest": "hex16", "plan_hash": "hash", "adapter": {"fields": {"name": "str", "version": "int"}}, "chosen": "object"}},
+  "cut": {"fields": {"rule": "str", "value": "number"}},
+  "chosen_on": {"fields": {"sweep_table": {"one_of": ["null", "hash"]}, "predictions": {"list": "hash"}, "scores": {"list": "hash"}}},
+  "freeze": {"fields": {"chosen_settings": {"ref": "chosen_settings"}, "chosen_settings_hash": "hash", "cut": {"one_of": ["null", {"ref": "cut"}]}, "chosen_on": {"ref": "chosen_on"}, "harness_commit": "str", "scorer_commit": "str", "plan_hash": "hash", "time": "time"}},
+  "held": {"fields": {"hash": "hash", "bytes": "int", "receipt": {"fields": {"checked": "time"}}}},
+  "not_held": {"fields": {"held": {"const": false}, "reason": "str"}},
+  "scored": {"fields": {"program": "object", "benchmark": {"fields": {"version": "str", "commit": "str"}}, "environment": "object", "call": {"fields": {"name": "str", "args": "object"}}, "output": "any"}},
+  "not_run": {"fields": {"not_run": "str"}}
+ },
+ "entry": {
+  "format": {"const": 1},
+  "coordinates": {"ref": "coordinates"},
+  "conditions": {"ref": "conditions"},
+  "conditions_digest": "hex16",
+  "versions": {"fields": {"harness_commit": "str", "adapter_version": "int", "algorithm": {"fields": {"repository": "str", "commit": "str"}}, "benchmark_version": "str", "scorer_commit": "str", "dataset_revision": "str", "corpus_manifest_hash": "hash"}},
+  "plan": {"fields": {"path": "str", "hash": "hash"}},
+  "freeze": {"one_of": ["null", {"ref": "freeze"}]},
+  "test_read_started": {"one_of": ["null", "time"]},
+  "budget": {"fields": {"planned": {"one_of": [{"const": "no budget stated"}, {"ref": "amount"}]}, "actual": {"ref": "amount"}}},
+  "compute": "object",
+  "steps": {"list": {"ref": "manifest"}},
+  "predictions": {"map": {"one_of": [{"ref": "held"}, {"ref": "not_held"}]}},
+  "scores": {"map": {"one_of": [{"ref": "scored"}, {"ref": "not_run"}]}},
+  "supersedes": {"one_of": ["null", "hash"]}
+ }
+}

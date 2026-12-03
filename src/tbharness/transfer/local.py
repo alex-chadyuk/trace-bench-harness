@@ -1,0 +1,45 @@
+"""The folder backend of the transfer store.
+
+    <root>/sha256/<first two hex characters>/<64 hex characters>
+
+Used by the tests, by a third party who copies the folder between two machines, and as the
+staging area of a result that is landed from one machine.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+from pathlib import Path
+
+from .. import canon
+from .store import StagingRefused
+
+
+class FolderStore:
+    def __init__(self, root):
+        self.root = Path(root)
+        if not self.root.is_dir():
+            raise StagingRefused(f"{self.root} is not a folder")
+
+    def _path(self, content_hash):
+        if not canon.is_hash(content_hash):
+            raise StagingRefused(f"{content_hash!r} is not a content hash")
+        digest = content_hash.removeprefix(canon.PREFIX)
+        return self.root / "sha256" / digest[:2] / digest
+
+    def put(self, path):
+        """Keep a copy of the file at `path`; return `(content hash, size)`."""
+        content_hash, size = canon.file_hash(path)
+        kept = self._path(content_hash)
+        if not kept.exists():
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            partial = kept.with_name(kept.name + ".partial")
+            shutil.copyfile(path, partial)
+            os.replace(partial, kept)
+        return content_hash, size
+
+    def fetch(self, content_hash):
+        """The path of the file kept under `content_hash`, or None. The caller verifies it."""
+        kept = self._path(content_hash)
+        return kept if kept.is_file() and not kept.is_symlink() else None
