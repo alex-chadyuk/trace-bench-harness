@@ -12,7 +12,10 @@ permissions:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    # Pinned to the release of the base image and of the hosts (isolation/base-image.toml),
+    # because this job runs the container tests. `ubuntu-latest` moves by itself, and had
+    # moved to a newer release than the base image. A test keeps the two in step.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
@@ -43,7 +46,7 @@ jobs:
       - name: Host folders
         # The two folders a host is given once, by its administrator: the marks, and the
         # adapter environments. The harness never creates either. The first lines record
-        # what this runner is, to compare with the base image further down.
+        # what this runner is: the same release as the base image shown further down.
         run: |
           . /etc/os-release
           echo "this runner: $PRETTY_NAME, $(ldd --version | head -n 1), user $(id -u):$(id -g)"
