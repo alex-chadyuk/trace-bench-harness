@@ -41,6 +41,17 @@ out = Path(parser.parse_args().out)
 (out / "scores.json").write_text('{"directed": [], "bidirected": []}')
 os.symlink("/tbh/inputs", out / "the-inputs")
 """
+_ARGUMENTS = """
+import argparse
+parser = argparse.ArgumentParser()
+for name in ("stage", "entry", "grain", "split", "inputs", "settings", "out"):
+    parser.add_argument(f"--{name}", required=True)
+args = parser.parse_args()
+"""
+SLEEPING = _ARGUMENTS + "import time\ntime.sleep(600)\n"
+HUNGRY = _ARGUMENTS + (
+    "held = bytearray(1024 ** 3)\nfor index in range(0, len(held), 4096):\n    held[index] = 1\n"
+)
 
 
 @pytest.fixture(scope="session")
@@ -239,6 +250,30 @@ def test_an_output_folder_holding_a_symbolic_link_refuses_the_step(host, tmp_pat
         launch.launch(**host)
     assert not (host["work"] / "manifest.json").exists()
     assert stat.S_ISLNK((host["work"] / "box" / "out" / "the-inputs").lstat().st_mode)
+
+
+def test_a_process_stopped_at_its_time_cap_leaves_no_result(host, tmp_path):
+    host["adapter"] = _with_program(tmp_path, SLEEPING)
+    host["caps"] = launch.Caps(CAPS.memory_bytes, CAPS.processes, 5, CAPS.threads)
+    with pytest.raises(launch.MethodFailed, match="not run: .*stopped at its time cap"):
+        launch.launch(**host)
+    assert not (host["work"] / "manifest.json").exists()
+    assert host["marks"].ran_method(CORPUS.name)  # it did start
+
+
+def test_a_process_stopped_at_its_memory_cap_leaves_no_result(host, tmp_path):
+    host["adapter"] = _with_program(tmp_path, HUNGRY)
+    host["caps"] = launch.Caps(256 * 1024**2, CAPS.processes, CAPS.seconds, CAPS.threads)
+    with pytest.raises(launch.MethodFailed, match="not run: .*stopped at its memory cap"):
+        launch.launch(**host)
+    assert not (host["work"] / "manifest.json").exists()
+
+
+def test_a_program_that_fails_leaves_no_result_and_says_why(host, tmp_path):
+    host["adapter"] = _with_program(tmp_path, _ARGUMENTS + "raise SystemExit('no data today')\n")
+    with pytest.raises(launch.MethodFailed, match="exit status 1:\\nno data today"):
+        launch.launch(**host)
+    assert not (host["work"] / "manifest.json").exists()
 
 
 def test_a_launch_on_a_truth_marked_host_is_refused_even_with_the_cache_gone(host):
