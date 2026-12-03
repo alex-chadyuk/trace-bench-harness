@@ -1,0 +1,429 @@
+{
+ "note": "Golden vectors for the written forms (tbharness.canon, tbharness.conditions). The harness must reproduce every text, hash and digest here byte for byte. This file does not change: tests/test_canon.py pins its own SHA-256.",
+ "hashes": [
+  {
+   "utf8": "",
+   "hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "utf8": "abc",
+   "hash": "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+  },
+  {
+   "utf8": "é\n",
+   "hash": "sha256:edd3a863872a04239eb29ad4bc12fc892b3d4ae57cc7e786a3697816f8e141c2"
+  }
+ ],
+ "canonical": [
+  {
+   "value": null,
+   "text": "null",
+   "hash": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+  },
+  {
+   "value": true,
+   "text": "true",
+   "hash": "sha256:b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+  },
+  {
+   "value": false,
+   "text": "false",
+   "hash": "sha256:fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+  },
+  {
+   "value": 0,
+   "text": "0",
+   "hash": "sha256:5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+  },
+  {
+   "value": -1,
+   "text": "-1",
+   "hash": "sha256:1bad6b8cf97131fceab8543e81f7757195fbb1d36b376ee994ad1cf17699c464"
+  },
+  {
+   "value": 9223372036854775808,
+   "text": "9223372036854775808",
+   "hash": "sha256:c5c29af0c2b1ba23907ca40686689919361601e7740335050476b290f2f87ee8"
+  },
+  {
+   "value": 1.0,
+   "text": "1.0",
+   "hash": "sha256:d0ff5974b6aa52cf562bea5921840c032a860a91a3512f7fe8f768f6bbe005f6"
+  },
+  {
+   "value": -0.0,
+   "text": "-0.0",
+   "hash": "sha256:c26617c7ccbcaa6631b45d851b8cf56e21d2ca624bdb1193afdbd4b560702cec"
+  },
+  {
+   "value": 0.1,
+   "text": "0.1",
+   "hash": "sha256:14be4b45f18e0d8c67b4f719b5144eee88497e413709d11d85b096d8e2346310"
+  },
+  {
+   "value": 1e-07,
+   "text": "1e-07",
+   "hash": "sha256:e485fac25775a7da830698e7daac582737fc8b43ba4b351467a16cf8ed83122a"
+  },
+  {
+   "value": 1e+22,
+   "text": "1e+22",
+   "hash": "sha256:814a97daeb45416e24befc0ae9a6414ac2f41f269a9f2f019fc65a0d03725f34"
+  },
+  {
+   "value": 5e-324,
+   "text": "5e-324",
+   "hash": "sha256:c46e7ca1be4c8734f373a56530787288fa2058d73d07855e9247e949f811a42a"
+  },
+  {
+   "value": 1.7976931348623157e+308,
+   "text": "1.7976931348623157e+308",
+   "hash": "sha256:c2784e1abd6317452708f3fbf9641c16b959561bc621a1d408c23a20aa2cb585"
+  },
+  {
+   "value": 123456789.125,
+   "text": "123456789.125",
+   "hash": "sha256:72d79d7af2f7e26d6e45629ca31068ce056c1ddb9bd27677ed2ca99499232098"
+  },
+  {
+   "value": "",
+   "text": "\"\"",
+   "hash": "sha256:12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126"
+  },
+  {
+   "value": "plain",
+   "text": "\"plain\"",
+   "hash": "sha256:945603a8f587786b463c3f94fce115c0fae88fac2728cc96ddf5981cf7f61741"
+  },
+  {
+   "value": "é ü 日本 🙂",
+   "text": "\"é ü 日本 🙂\"",
+   "hash": "sha256:6425aab9f4dee218675ab1677cdad132e600d8cfc89780c67d9d14e09033753a"
+  },
+  {
+   "value": "quote \" backslash \\ slash / tab \t newline \n bell \u0007",
+   "text": "\"quote \\\" backslash \\\\ slash / tab \\t newline \\n bell \\u0007\"",
+   "hash": "sha256:4dbbfb9b912c18ef5d2c3ad371fea3f4c5a1086bb960f9c07e9dc61ac70e7ad4"
+  },
+  {
+   "value": [],
+   "text": "[]",
+   "hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+   "value": {},
+   "text": "{}",
+   "hash": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+  },
+  {
+   "value": [
+    1,
+    [
+     2,
+     [
+      3,
+      {
+       "k": null
+      }
+     ]
+    ]
+   ],
+   "text": "[1,[2,[3,{\"k\":null}]]]",
+   "hash": "sha256:8214925bd46b51dbf8365bdad7d7cda54d6c0700cdb9798488f8ad5ad91877d0"
+  },
+  {
+   "value": {
+    "b": 1,
+    "a": 2,
+    "B": 3,
+    "A": 4,
+    "é": 5,
+    "z": 6,
+    "10": 7,
+    "9": 8,
+    "": 9
+   },
+   "text": "{\"\":9,\"10\":7,\"9\":8,\"A\":4,\"B\":3,\"a\":2,\"b\":1,\"z\":6,\"é\":5}",
+   "hash": "sha256:9ab92022461cb7aeb356b6af66f42fa5fad2f45a13370690da177398b82c8d11"
+  },
+  {
+   "value": {
+    "settings": {
+     "tau": 0.05,
+     "context": 2,
+     "path": "none"
+    },
+    "grain": "request",
+    "data": "whole"
+   },
+   "text": "{\"data\":\"whole\",\"grain\":\"request\",\"settings\":{\"context\":2,\"path\":\"none\",\"tau\":0.05}}",
+   "hash": "sha256:f1dba81c597bc48c91a19c1d2be9fa9c885fedcf87c68850728db45c82531a77"
+  },
+  {
+   "value": {
+    "nested": {
+     "z": [
+      1.5,
+      2,
+      "3"
+     ],
+     "a": {
+      "y": false,
+      "x": null
+     }
+    }
+   },
+   "text": "{\"nested\":{\"a\":{\"x\":null,\"y\":false},\"z\":[1.5,2,\"3\"]}}",
+   "hash": "sha256:99709b1e28b76affb6cde1f6e16818c847dd42f585acd9b0cdabaa7b2f38e514"
+  }
+ ],
+ "coercion": [
+  {
+   "value": 1,
+   "kind": "float",
+   "text": "1.0"
+  },
+  {
+   "value": 1.0,
+   "kind": "float",
+   "text": "1.0"
+  },
+  {
+   "value": -0.0,
+   "kind": "float",
+   "text": "0.0"
+  },
+  {
+   "value": 0,
+   "kind": "float",
+   "text": "0.0"
+  },
+  {
+   "value": 9007199254740992,
+   "kind": "float",
+   "text": "9007199254740992.0"
+  },
+  {
+   "value": 0.1,
+   "kind": "float",
+   "text": "0.1"
+  },
+  {
+   "value": 3,
+   "kind": "int",
+   "text": "3"
+  },
+  {
+   "value": "3",
+   "kind": "str",
+   "text": "\"3\""
+  },
+  {
+   "value": true,
+   "kind": "bool",
+   "text": "true"
+  },
+  {
+   "value": [
+    1,
+    2.5
+   ],
+   "kind": "list[float]",
+   "text": "[1.0,2.5]"
+  },
+  {
+   "value": [],
+   "kind": "list[int]",
+   "text": "[]"
+  },
+  {
+   "value": [
+    "a"
+   ],
+   "kind": "list[str]",
+   "text": "[\"a\"]"
+  }
+ ],
+ "conditions": [
+  {
+   "settings": {},
+   "declared": {},
+   "grain": "request",
+   "data": "whole",
+   "conditions": {
+    "settings": {},
+    "grain": "request",
+    "data": "whole"
+   },
+   "text": "{\"data\":\"whole\",\"grain\":\"request\",\"settings\":{}}",
+   "digest": "9e630c321eca1ca5"
+  },
+  {
+   "settings": {
+    "tau": 1,
+    "context": 2,
+    "path": "none"
+   },
+   "declared": {
+    "tau": "float",
+    "context": "int",
+    "path": "str"
+   },
+   "grain": "session",
+   "data": "whole",
+   "conditions": {
+    "settings": {
+     "context": 2,
+     "path": "none",
+     "tau": 1.0
+    },
+    "grain": "session",
+    "data": "whole"
+   },
+   "text": "{\"data\":\"whole\",\"grain\":\"session\",\"settings\":{\"context\":2,\"path\":\"none\",\"tau\":1.0}}",
+   "digest": "e8392552af5577a3"
+  },
+  {
+   "settings": {
+    "tau": 1.0,
+    "context": 2,
+    "path": "none"
+   },
+   "declared": {
+    "tau": "float",
+    "context": "int",
+    "path": "str"
+   },
+   "grain": "session",
+   "data": "whole",
+   "conditions": {
+    "settings": {
+     "context": 2,
+     "path": "none",
+     "tau": 1.0
+    },
+    "grain": "session",
+    "data": "whole"
+   },
+   "text": "{\"data\":\"whole\",\"grain\":\"session\",\"settings\":{\"context\":2,\"path\":\"none\",\"tau\":1.0}}",
+   "digest": "e8392552af5577a3"
+  },
+  {
+   "settings": {
+    "tau": 1.0,
+    "context": 2,
+    "path": "none"
+   },
+   "declared": {
+    "tau": "float",
+    "context": "int",
+    "path": "str"
+   },
+   "grain": "request",
+   "data": "whole",
+   "conditions": {
+    "settings": {
+     "context": 2,
+     "path": "none",
+     "tau": 1.0
+    },
+    "grain": "request",
+    "data": "whole"
+   },
+   "text": "{\"data\":\"whole\",\"grain\":\"request\",\"settings\":{\"context\":2,\"path\":\"none\",\"tau\":1.0}}",
+   "digest": "351b8b8fb3b6df8e"
+  },
+  {
+   "settings": {
+    "tau": 1.0
+   },
+   "declared": {
+    "tau": "float"
+   },
+   "grain": "request",
+   "data": {
+    "unit": "sequences",
+    "percent": 25,
+    "draw": "lowest-hash",
+    "seed": 0
+   },
+   "conditions": {
+    "settings": {
+     "tau": 1.0
+    },
+    "grain": "request",
+    "data": {
+     "unit": "sequences",
+     "percent": 25.0,
+     "draw": "lowest-hash",
+     "seed": 0
+    }
+   },
+   "text": "{\"data\":{\"draw\":\"lowest-hash\",\"percent\":25.0,\"seed\":0,\"unit\":\"sequences\"},\"grain\":\"request\",\"settings\":{\"tau\":1.0}}",
+   "digest": "09cc3793b605fe91"
+  }
+ ],
+ "folders": [
+  {
+   "files": {},
+   "listing": [],
+   "hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+   "files": {
+    "a.txt": "alpha\n"
+   },
+   "listing": [
+    [
+     "a.txt",
+     "sha256:b6a98d9ce9a2d9149288fa3df42d377c3e42737afdcdaf714e33c0a100b51060",
+     6
+    ]
+   ],
+   "hash": "sha256:d83a6fe6169f52a60c00793ec74d8e3603ee7d10e3d28a3afd38ce397f2882f4"
+  },
+  {
+   "files": {
+    "b/c.txt": "c",
+    "a.txt": "alpha\n",
+    "b.txt": "",
+    "C.txt": "upper",
+    "b/a/deep.json": "{}",
+    "b-1.txt": "dash"
+   },
+   "listing": [
+    [
+     "C.txt",
+     "sha256:aee610558292023758a4229ddcf75f167c9904313a83cf795232ed7f7e2131c9",
+     5
+    ],
+    [
+     "a.txt",
+     "sha256:b6a98d9ce9a2d9149288fa3df42d377c3e42737afdcdaf714e33c0a100b51060",
+     6
+    ],
+    [
+     "b-1.txt",
+     "sha256:af9d2c92ddc38ca77b3cd29e944c9b61928032808d3a3cb6c3a3c8965067291e",
+     4
+    ],
+    [
+     "b.txt",
+     "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     0
+    ],
+    [
+     "b/a/deep.json",
+     "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+     2
+    ],
+    [
+     "b/c.txt",
+     "sha256:2e7d2c03a9507ae265ecf5b5356885a53393a2029d241394997265a1a25aefc6",
+     1
+    ]
+   ],
+   "hash": "sha256:fb5a01c0b8539be1a20ca4b53d805e4d7efd6c015820b3cc4c520ebe07052449"
+  }
+ ]
+}

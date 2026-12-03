@@ -1,0 +1,344 @@
+"""Entry formats 0 and 1 and their readers (Non-Negotiable 13; acceptance scenarios 7, 11, 14,
+33, 34, 35).
+
+Every field of a format is required, and the check names the first one missing. A field an
+older format did not carry reads back as *not recorded*; no reader supplies a value."""
+
+import copy
+import json
+import tempfile
+from pathlib import Path
+
+import pytest
+from fixture_entries import format_0, format_1
+
+from tbharness import canon
+from tbharness.record import formats
+from tbharness.record.entry import NOT_RECORDED, Entry
+from tbharness.record.formats import f0, f1
+from tbharness.record.schema import EntryRefused
+from tbharness.transfer import store as transfer
+
+NOW = "2026-12-02T00:00:00Z"
+
+
+@pytest.fixture
+def one(tmp_path):
+    """A complete format-1 entry as landed: staged, with receipts."""
+    document, store = format_1(tmp_path)
+    return transfer.stage(document, store, NOW)
+
+
+def _paths(value, kind, types, prefix):
+    """Every field path the schema requires of this document, as (path, keys to reach it)."""
+    if isinstance(kind, dict) and "ref" in kind:
+        yield from _paths(value, types[kind["ref"]], types, prefix)
+    elif isinstance(kind, dict) and "fields" in kind and isinstance(value, dict):
+        for name, field_kind in kind["fields"].items():
+            yield (*prefix, name)
+            yield from _paths(value[name], field_kind, types, (*prefix, name))
+    elif isinstance(kind, dict) and "list" in kind and isinstance(value, list):
+        for index, item in enumerate(value[:1]):
+            yield from _paths(item, kind["list"], types, (*prefix, index))
+    elif isinstance(kind, dict) and "map" in kind and isinstance(value, dict):
+        for name in sorted(value):
+            yield from _paths(value[name], kind["map"], types, (*prefix, name))
+    elif isinstance(kind, dict) and "one_of" in kind:
+        for option in kind["one_of"]:
+            resolved = (
+                types[option["ref"]] if isinstance(option, dict) and "ref" in option else option
+            )
+            if isinstance(resolved, dict) and "fields" in resolved and isinstance(value, dict):
+                if set(value) == set(resolved["fields"]):
+                    yield from _paths(value, resolved, types, prefix)
+
+
+def _dotted(path):
+    text = "the entry"
+    for key in path:
+        text += f"[{key}]" if isinstance(key, int) else f".{key}"
+    return text
+
+
+def _without(document, path):
+    changed = copy.deepcopy(document)
+    target = changed
+    for key in path[:-1]:
+        target = target[key]
+    del target[path[-1]]
+    return changed
+
+
+def _only_field(document, path):
+    """Whether the field at `path` is the only one of its object: with it removed, nothing is
+    left to tell which of a field's alternative forms was meant."""
+    target = document
+    for key in path[:-1]:
+        target = target[key]
+    return len(target) == 1
+
+
+def _field_cases(reader, document):
+    """Every required field but `format` itself, whose absence has a test and a wording of its
+    own."""
+    kind = {"fields": reader.SCHEMA["entry"]}
+    return [
+        pytest.param(path, id=_dotted(path))
+        for path in _paths(document, kind, reader.SCHEMA["types"], ())
+        if path != ("format",)
+    ]
+
+
+def _complete_format_1():
+    with tempfile.TemporaryDirectory() as folder:
+        document, store = format_1(Path(folder))
+        return transfer.stage(document, store, NOW)
+
+
+_ONE = _complete_format_1()  # read at collection, to list every field the format requires
+_ZERO = format_0()
+
+
+def test_the_fixture_entries_are_complete(one):
+    assert f1.check(one, "the entry") is one
+    assert f0.check(format_0(), "the entry")
+    assert len(_field_cases(f1, _ONE)) > 80
+    assert len(_field_cases(f0, _ZERO)) > 40
+
+
+@pytest.mark.parametrize("path", _field_cases(f1, _ONE))
+def test_a_format_1_entry_missing_any_field_is_refused_naming_it(one, path):
+    """Acceptance scenario 7, for every field of the format, nested ones included."""
+    with pytest.raises(EntryRefused) as refusal:
+        formats.read(_without(one, path), "the entry")
+    expected = "is missing" if _only_field(one, path) else f"{_dotted(path)} is missing"
+    assert expected in str(refusal.value)
+
+
+@pytest.mark.parametrize("path", _field_cases(f0, _ZERO))
+def test_a_format_0_entry_missing_any_field_is_refused_naming_it(path):
+    with pytest.raises(EntryRefused) as refusal:
+        formats.read(_without(format_0(), path), "the entry")
+    assert f"{_dotted(path)} is missing" in str(refusal.value)
+
+
+def test_a_field_that_is_not_of_the_format_is_refused_naming_it(one):
+    one["notes"] = "an extra"
+    with pytest.raises(EntryRefused, match="the entry.notes is not a field of this format"):
+        formats.read(one, "the entry")
+
+
+def test_an_entry_that_states_no_format_is_refused(one):
+    del one["format"]
+    with pytest.raises(EntryRefused, match="the entry states no format"):
+        formats.read(one, "the entry")
+
+
+@pytest.mark.parametrize("stated", [2, "1", 1.0, None, True])
+def test_an_entry_of_an_unknown_format_is_refused(one, stated):
+    one["format"] = stated
+    with pytest.raises(EntryRefused, match="format"):
+        formats.read(one, "the entry")
+
+
+def test_a_budget_may_be_stated_or_not_and_an_overrun_is_not_a_fault(one):
+    """Scenarios 7 and 14: "no budget stated" is not a missing field; overrunning a stated
+    budget does not stop a result from landing; both amounts are recorded."""
+    one["budget"] = {
+        "planned": {"amount": 1.0, "unit": "hours"},
+        "actual": {"amount": 3.0, "unit": "hours"},
+    }
+    assert formats.read(one, "the entry").budget["actual"]["amount"] == 3.0
+    one["budget"]["planned"] = "no budget stated"
+    assert formats.read(one, "the entry").budget["planned"] == "no budget stated"
+    one["budget"]["planned"] = "none"
+    with pytest.raises(EntryRefused, match="the entry.budget.planned"):
+        formats.read(one, "the entry")
+
+
+def test_the_digest_an_entry_states_is_its_conditions_own(one):
+    one["conditions"] = {**one["conditions"], "grain": "session"}
+    with pytest.raises(EntryRefused, match="conditions_digest"):
+        formats.read(one, "the entry")
+
+
+def test_the_freeze_names_the_chosen_settings_the_entry_embeds(one):
+    """Scenario 11: the freeze's hash, the embedded chosen settings and the test read's
+    manifest agree, or the entry is refused."""
+    one["freeze"]["chosen_settings"]["chosen"] = {"context": 4}
+    with pytest.raises(EntryRefused, match="chosen settings embedded in the entry hash to"):
+        formats.read(one, "the entry")
+
+
+def test_the_test_reads_manifest_names_the_same_chosen_settings(one):
+    other = canon.content_hash(b"settings chosen some other way")
+    one["steps"][2]["wrote"][0]["hash"] = other  # the freeze step publishes other settings,
+    one["steps"][3]["read"][1]["hash"] = other  # and the test read fetches those
+    with pytest.raises(EntryRefused, match="a step read chosen settings"):
+        formats.read(one, "the entry")
+
+
+def test_a_freeze_that_no_step_read_is_refused(one):
+    one["steps"][3]["read"][1]["role"] = "settings"
+    with pytest.raises(EntryRefused, match="the freeze is not linked to the test read"):
+        formats.read(one, "the entry")
+
+
+def test_the_recorded_times_are_kept_and_not_compared(one):
+    """For a result this harness ran the link by content is the check: a freeze whose recorded
+    time is later than the test read's start is not refused (two hosts, two clocks)."""
+    one["freeze"]["time"] = "2026-12-01T23:59:59Z"
+    assert formats.read(one, "the entry").freeze["time"] == "2026-12-01T23:59:59Z"
+
+
+def test_a_test_read_carries_a_freeze_and_a_validation_read_none(one):
+    one["freeze"] = None
+    with pytest.raises(EntryRefused, match="the entry.freeze is missing: a test read records it"):
+        formats.read(one, "the entry")
+
+
+def test_a_broken_link_between_steps_is_refused_naming_the_step(one):
+    one["steps"][4]["read"][0]["hash"] = canon.content_hash(b"some other ranking")
+    with pytest.raises(
+        EntryRefused, match=r"step 4 \(test-score\): read prediction:type-level-ranking"
+    ):
+        formats.read(one, "the entry")
+
+
+def test_a_prediction_file_no_step_wrote_is_refused(one):
+    one["predictions"]["type-level"]["hash"] = canon.content_hash(b"a file from nowhere")
+    with pytest.raises(EntryRefused, match="the entry.predictions.type-level: no step wrote"):
+        formats.read(one, "the entry")
+
+
+def test_a_score_the_last_step_did_not_write_is_refused(one):
+    """Scenario 34: the chain runs to the scores. A score edited after scoring no longer has
+    the hash the scoring step's manifest names."""
+    one["scores"]["type-level"]["output"]["directed"]["f1"] = 0.99
+    with pytest.raises(EntryRefused, match="the entry.scores.type-level: the last step"):
+        formats.read(one, "the entry")
+
+
+def test_a_scored_object_may_be_recorded_as_not_run_with_its_reason(one):
+    entry = formats.read(one, "the entry")
+    assert entry.scores["per-sequence"] == {
+        "not_run": "the reference adapter's test read does not exist yet"
+    }
+    one["scores"] = {name: {"not_run": "nothing ran"} for name in one["scores"]}
+    with pytest.raises(EntryRefused, match="the entry.scores holds no score"):
+        formats.read(one, "the entry")
+
+
+def test_format_1_reads_back_with_every_field_recorded(one):
+    entry = formats.read(one, "the entry")
+    assert isinstance(entry, Entry) and entry.format == 1
+    assert entry.hash == canon.hash_of(one)
+    assert entry.stamp == "20261201T102100Z"  # when its last step ended
+    assert entry.freeze["chosen"] == {} and entry.freeze["cut"]["value"] == 0.0
+    assert [step["place"] for step in entry.steps] == [
+        "replica:method-1",
+        "off cloud",
+        "off cloud",
+        "replica:method-1",
+        "off cloud",
+    ]
+    assert entry.predictions["type-level"]["held"] is True
+    assert entry.predictions["per-sequence"] == {"held": False, "reason": "not run"}
+
+    def leaves(value):
+        if isinstance(value, dict):
+            for item in value.values():
+                yield from leaves(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from leaves(item)
+        else:
+            yield value
+
+    for field in ("versions", "plan", "freeze", "budget", "steps", "predictions", "scores"):
+        assert NOT_RECORDED not in list(leaves(getattr(entry, field))), field
+
+
+def test_format_0_reads_back_with_what_it_did_not_carry_as_not_recorded():
+    """Scenario 35: every earlier entry is read, and a field its format did not carry is not
+    recorded, never a supplied value."""
+    document = format_0()
+    before = canon.canonical(document)
+    entry = formats.read(document, "the entry")
+    assert canon.canonical(document) == before  # reading converts; it does not rewrite
+    assert entry.format == 0 and entry.stamp == "v0"
+    assert entry.plan is NOT_RECORDED
+    assert entry.versions["adapter_version"] == 0
+    assert entry.versions["benchmark_version"] == "0.3.0"
+    for field in (
+        "harness_commit",
+        "algorithm",
+        "scorer_commit",
+        "dataset_revision",
+        "corpus_manifest_hash",
+    ):
+        assert entry.versions[field] is NOT_RECORDED, field
+    assert entry.freeze["chosen"] == {} and entry.freeze["time"] == "2026-10-10T01:54:21Z"
+    for field in (
+        "chosen_settings_hash",
+        "chosen_on",
+        "harness_commit",
+        "scorer_commit",
+        "plan_hash",
+    ):
+        assert entry.freeze[field] is NOT_RECORDED, field
+    assert [step["manifest"] for step in entry.steps] == [NOT_RECORDED, NOT_RECORDED]
+    assert [step["side"] for step in entry.steps] == [NOT_RECORDED, NOT_RECORDED]
+    assert entry.scores["type-level"]["output"]["directed"]["f1"] == 0.36
+    assert entry.scores["type-level"]["benchmark"] is NOT_RECORDED
+    assert entry.budget["planned"] == "no budget stated"
+    assert entry.extra["unscored"] == {"coverage": {"scoreable_fraction": 0.5}}
+    assert entry.extra["imported_from"]["commit"] == "9" * 40
+
+
+def test_not_recorded_is_shown_as_such_and_cannot_be_written():
+    assert repr(NOT_RECORDED) == "not recorded" and not NOT_RECORDED
+    assert type(NOT_RECORDED)() is NOT_RECORDED
+    with pytest.raises(TypeError):
+        json.dumps({"plan": NOT_RECORDED})
+    with pytest.raises(canon.CanonRefused, match="no canonical form"):
+        canon.canonical({"plan": NOT_RECORDED})
+
+
+def test_an_imported_step_with_no_replica_named_says_so_and_is_not_refused():
+    """Scenarios 7 and 33."""
+    document = format_0()
+    assert document["steps"][0]["place"] == "no replica named"
+    assert formats.read(document, "the entry").steps[0]["place"] == "no replica named"
+    document["steps"][0]["place"] = ""
+    with pytest.raises(EntryRefused, match=r"steps\[0\] \(test-read\): states neither"):
+        formats.read(document, "the entry")
+
+
+def test_an_imported_freeze_is_earlier_than_its_test_read():
+    """Scenario 11, imported half: with no content link, the order is checked on the two times
+    the earlier harness recorded."""
+    document = format_0()
+    document["freeze"]["time"] = document["test_read_started"]
+    with pytest.raises(EntryRefused, match="is not earlier than the start of the test read"):
+        formats.read(document, "the entry")
+
+
+def test_an_imported_entry_supersedes_nothing_and_is_adapter_version_0():
+    document = format_0()
+    document["supersedes"] = canon.content_hash(b"x")
+    with pytest.raises(EntryRefused, match="the entry.supersedes"):
+        formats.read(document, "the entry")
+    document = format_0()
+    document["versions"]["adapter_version"] = 1
+    with pytest.raises(EntryRefused, match="the entry.versions.adapter_version"):
+        formats.read(document, "the entry")
+
+
+def test_each_format_has_a_reader_and_its_schema_states_its_number():
+    readers = formats.readers()
+    assert sorted(readers) == [0, 1]
+    for number, reader in readers.items():
+        assert reader.FORMAT == number
+        assert json.loads(reader.SCHEMA_FILE.read_text())["format"] == number
+        assert reader.SCHEMA_FILE in reader.SCHEMA_FILES

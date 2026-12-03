@@ -1,0 +1,33 @@
+{
+ "format": 0,
+ "types": {
+  "amount": {"fields": {"amount": "number", "unit": "str"}},
+  "coordinates": {"fields": {"scenario": "str", "entry": "str", "benchmark": "str", "rung": "str", "variant": "str", "seed": "int", "split": {"enum": ["val", "test"]}}},
+  "share": {"fields": {"unit": "str", "percent": "number", "draw": "str", "seed": "int"}},
+  "conditions": {"fields": {"settings": "object", "grain": "str", "data": {"one_of": [{"const": "whole"}, {"ref": "share"}]}}},
+  "source_file": {"fields": {"path": "str", "sha256": "hex64"}},
+  "cut": {"fields": {"rule": "str", "value": "number"}},
+  "freeze": {"fields": {"path": "str", "commit": "str", "time": "time", "cut": {"one_of": ["null", {"ref": "cut"}]}, "chosen": "object"}},
+  "step": {"fields": {"step": "str", "command": "str", "place": "str", "started": "time", "finished": "time", "harness_commit": "str", "hashes": {"map": "hex64"}}},
+  "held": {"fields": {"hash": "hash", "bytes": "int", "hashed": {"enum": ["by the predecessor", "at import"]}, "receipt": {"fields": {"checked": "time"}}}},
+  "not_held": {"fields": {"held": {"const": false}, "reason": "str"}},
+  "scored": {"fields": {"source": {"ref": "source_file"}, "output": "any"}}
+ },
+ "entry": {
+  "format": {"const": 0},
+  "coordinates": {"ref": "coordinates"},
+  "conditions": {"ref": "conditions"},
+  "conditions_digest": "hex16",
+  "imported_from": {"fields": {"repository": "str", "commit": "str", "records": {"list": {"ref": "source_file"}}}},
+  "versions": {"fields": {"adapter_version": {"const": 0}, "harness": {"fields": {"name": "str", "version": "str", "commit": "str", "dirty": "bool"}}, "benchmark_version": "str", "dataset_revision": {"one_of": ["null", "str"]}}},
+  "freeze": {"one_of": ["null", {"ref": "freeze"}]},
+  "test_read_started": {"one_of": ["null", "time"]},
+  "budget": {"fields": {"planned": {"one_of": [{"const": "no budget stated"}, {"ref": "amount"}]}, "actual": {"ref": "amount"}}},
+  "compute": "object",
+  "steps": {"list": {"ref": "step"}},
+  "predictions": {"map": {"one_of": [{"ref": "held"}, {"ref": "not_held"}]}},
+  "scores": {"map": {"ref": "scored"}},
+  "unscored": "object",
+  "supersedes": {"const": null}
+ }
+}

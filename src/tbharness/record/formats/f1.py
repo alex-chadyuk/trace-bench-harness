@@ -1,0 +1,164 @@
+"""Entry format 1: a result this harness ran.
+
+Every field is required (`schema-1.json`); the check names the first one missing. Beyond the
+field list, an entry of this format is refused unless:
+
+- its steps form an unbroken chain and keep the host rules (`manifest.check_steps`);
+- its freeze names its chosen settings by a content hash that is the hash of the chosen
+  settings embedded in the entry, and the hash the test read's manifest names (acceptance
+  scenario 11); the two recorded times are kept and not compared;
+- every prediction file it holds and every score it carries was written by one of its steps,
+  under the same content hash, and its last step is a truth-side step that wrote its scores
+  (scenario 34: the chain runs from the first step to the scores).
+
+Roles that link an entry to its steps' manifests: a step that reads the chosen settings names
+them with role `chosen-settings`; a step that writes the prediction file of a scored object
+names it `prediction:<object>`; the scoring step names each score `score:<object>`, by the
+content hash of the canonical JSON of the scoring program's output document.
+
+This format can change until the first entry of it lands.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from ... import canon, coords, manifest
+from .. import schema
+from ..entry import Entry, entry_hash
+from ..schema import EntryRefused
+from . import common
+
+FORMAT = 1
+SCHEMA_FILE = Path(__file__).with_name("schema-1.json")
+SCHEMA_FILES = (SCHEMA_FILE, Path(manifest.__file__).with_name("manifest-1.json"))
+SCHEMA = schema.load(SCHEMA_FILE)
+SCHEMA["types"] = {
+    **manifest.SCHEMA["types"],
+    **SCHEMA["types"],
+    "manifest": {"fields": manifest.SCHEMA["entry"]},
+}
+CHOSEN_SETTINGS_ROLE = "chosen-settings"
+PREDICTION_ROLE = "prediction:{object}"
+SCORE_ROLE = "score:{object}"
+
+
+def _wrote(steps, role):
+    return {(w["hash"], w["bytes"]) for step in steps for w in step["wrote"] if w["role"] == role}
+
+
+def _check_freeze(document, what):
+    freeze = document["freeze"]
+    if freeze is None:
+        return
+    settings = freeze["chosen_settings"]
+    embedded = canon.hash_of(settings)
+    if embedded != freeze["chosen_settings_hash"]:
+        raise EntryRefused(
+            f"{what}.freeze.chosen_settings_hash is {freeze['chosen_settings_hash']}, but the "
+            f"chosen settings embedded in the entry hash to {embedded}"
+        )
+    for field in ("coordinates", "conditions_digest"):
+        if settings[field] != document[field]:
+            raise EntryRefused(f"{what}.freeze.chosen_settings.{field} is not the entry's own")
+    plan_hash = document["plan"]["hash"]
+    if settings["plan_hash"] != plan_hash or freeze["plan_hash"] != plan_hash:
+        raise EntryRefused(f"{what}.freeze: plan_hash is not the hash of the entry's plan")
+    named = [
+        item["hash"]
+        for step in document["steps"]
+        for item in step["read"]
+        if item["role"] == CHOSEN_SETTINGS_ROLE
+    ]
+    if not named:
+        raise EntryRefused(
+            f"{what}.steps: no step's manifest names the chosen settings it was given "
+            f"(a read with role {CHOSEN_SETTINGS_ROLE!r}); the freeze is not linked to the test read"
+        )
+    for found in named:
+        if found != freeze["chosen_settings_hash"]:
+            raise EntryRefused(
+                f"{what}.steps: a step read chosen settings {found}, but the freeze names "
+                f"{freeze['chosen_settings_hash']}"
+            )
+
+
+def _check_outputs(document, what):
+    steps = document["steps"]
+    for name in sorted(document["predictions"]):
+        prediction = document["predictions"][name]
+        if "hash" not in prediction:
+            continue
+        role = PREDICTION_ROLE.format(object=name)
+        if (prediction["hash"], prediction["bytes"]) not in _wrote(steps, role):
+            raise EntryRefused(
+                f"{what}.predictions.{name}: no step wrote a file with role {role!r}, hash "
+                f"{prediction['hash']} and that size"
+            )
+    last = steps[-1]
+    if last["side"] != "truth":
+        raise EntryRefused(f"{what}.steps: the last step ({last['step']}) is not a scoring step")
+    scored = {name for name, score in document["scores"].items() if "not_run" not in score}
+    if not scored:
+        raise EntryRefused(f"{what}.scores holds no score")
+    for name in sorted(scored):
+        role = SCORE_ROLE.format(object=name)
+        found = canon.hash_of(document["scores"][name])
+        if found not in {h for h, _ in _wrote([last], role)}:
+            raise EntryRefused(
+                f"{what}.scores.{name}: the last step ({last['step']}) wrote no file with role "
+                f"{role!r} and this score's hash {found}"
+            )
+
+
+def check(document, what):
+    schema.check(document, SCHEMA, what)
+    common.check_address(document, what)
+    common.check_split(document, what)
+    manifest.check_steps(document["steps"], f"{what}.steps")
+    _check_freeze(document, what)
+    _check_outputs(document, what)
+    return document
+
+
+def read(document, what):
+    check(document, what)
+    freeze = document["freeze"]
+    if freeze is not None:
+        freeze = {
+            "chosen": freeze["chosen_settings"]["chosen"],
+            **{key: value for key, value in freeze.items() if key != "chosen_settings"},
+        }
+    steps = [
+        {
+            "step": step["step"],
+            "side": step["side"],
+            "place": step["host"]["place"],
+            "started": step["started"],
+            "finished": step["finished"],
+            "manifest": step,
+        }
+        for step in document["steps"]
+    ]
+    predictions = {
+        name: {"held": True, **value} if "hash" in value else dict(value)
+        for name, value in document["predictions"].items()
+    }
+    return Entry(
+        format=FORMAT,
+        hash=entry_hash(document),
+        coordinates=coords.Coordinates.of(document["coordinates"]),
+        conditions=document["conditions"],
+        conditions_digest=document["conditions_digest"],
+        versions=document["versions"],
+        plan=document["plan"],
+        freeze=freeze,
+        test_read_started=document["test_read_started"],
+        budget=document["budget"],
+        compute=document["compute"],
+        steps=steps,
+        predictions=predictions,
+        scores=document["scores"],
+        supersedes=document["supersedes"],
+        extra={"stamp": coords.stamp_of(document["steps"][-1]["finished"])},
+    )

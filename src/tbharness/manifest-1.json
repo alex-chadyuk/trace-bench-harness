@@ -1,0 +1,25 @@
+{
+ "format": 1,
+ "types": {
+  "amount": {"fields": {"amount": "number", "unit": "str"}},
+  "wrote": {"fields": {"role": "str", "hash": "hash", "bytes": "int"}},
+  "read": {"fields": {"role": "str", "from_step": {"one_of": ["null", "str"]}, "hash": "hash", "bytes": "int"}},
+  "isolation": {"fields": {"runtime": "str", "version": "str", "image": "str", "checks": {"list": "str"}}}
+ },
+ "entry": {
+  "format": {"const": 1},
+  "step": "str",
+  "side": {"enum": ["method", "truth"]},
+  "corpus": "str",
+  "command": {"list": "str"},
+  "program": {"fields": {"name": "str", "version": "str"}},
+  "environment": "hash",
+  "isolation": {"one_of": ["null", {"ref": "isolation"}]},
+  "host": {"fields": {"id": "str", "place": "str", "holds_truth": "bool", "ran_method": "bool"}},
+  "read": {"list": {"ref": "read"}},
+  "wrote": {"list": {"ref": "wrote"}},
+  "started": "time",
+  "finished": "time",
+  "spend": {"ref": "amount"}
+ }
+}
