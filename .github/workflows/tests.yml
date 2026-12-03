@@ -52,32 +52,12 @@ jobs:
           echo "this runner: $PRETTY_NAME, $(ldd --version | head -n 1), user $(id -u):$(id -g)"
           docker version --format 'server {{.Server.Version}}'
           sudo install -d -o "$(id -un)" -m 0755 /var/lib/tbharness/marks /opt/tbharness/envs
-
-      - name: TEMPORARY, what answers at the metadata address
-        # Diagnostic for one run, removed before review. The body is never printed: only its
-        # length and its shape, with every letter and digit replaced.
-        run: |
-          cat > "$RUNNER_TEMP/ask.sh" <<'ASK'
-          ask() {
-            exec 3<>/dev/tcp/169.254.169.254/80 || { echo "$1: no connection"; return; }
-            printf '%b' "$2" >&3
-            timeout 8 cat <&3 > /tmp/answer || true
-            exec 3>&-
-            echo "--- $1: $(wc -c < /tmp/answer) bytes in all"
-            tr -d '\r' < /tmp/answer | sed -n '1,/^$/p' | cut -c1-160
-            tr -d '\r' < /tmp/answer | sed '1,/^$/d' > /tmp/body
-            echo "body: $(wc -c < /tmp/body) bytes, $(wc -l < /tmp/body) lines; shape: $(head -c 80 /tmp/body | tr 'A-Za-z' 'a' | tr '0-9' '9' | tr '\n' ' ')"
-          }
-          ask "the harness's request" 'PUT /latest/api/token HTTP/1.1\r\nHost: 169.254.169.254\r\nX-aws-ec2-metadata-token-ttl-seconds: 60\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'
-          ask "a plain GET" 'GET / HTTP/1.1\r\nHost: 169.254.169.254\r\nConnection: close\r\n\r\n'
-          ask "a PUT to another path" 'PUT /no-such-path HTTP/1.1\r\nHost: 169.254.169.254\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'
-          ASK
-          echo "=== from the runner itself"; bash "$RUNNER_TEMP/ask.sh"
-          echo "=== from a container on the bridge network"
-          docker run --rm --mount "type=bind,source=$RUNNER_TEMP/ask.sh,target=/ask.sh,readonly" \
-              ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 bash /ask.sh
-          docker network inspect bridge --format 'bridge: {{json .IPAM.Config}} options {{json .Options}}'
-          ip route | head -n 5
+          # A container must not be answered by the address that hands a cloud machine its
+          # credentials. A replica gets that from its metadata hop limit. A hosted runner has
+          # no such setting, and this one does hand a container a token, so the address is
+          # closed to containers here. The harness is not told: `tbh env build` and
+          # `tbh host check` below ask the address themselves and refuse a host that answers.
+          sudo iptables -I DOCKER-USER -d 169.254.169.254 -j REJECT
 
       - name: Build the floors' environment
         # By the adapter's own recipe, inside a build container.
