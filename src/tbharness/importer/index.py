@@ -42,9 +42,9 @@ def read(folder):
 def build(trees):
     """The index of exported trees (`{scenario: folder}`, as `source.export` returns):
 
-        {scenario: {command: {"records": n,
-                              "arguments": {name: {"records": n, "distinct": n,
-                                                   "values": [a few, as JSON text]}}}}}
+    {scenario: {command: {"records": n,
+                          "arguments": {name: {"records": n, "distinct": n,
+                                               "values": [a few, as JSON text]}}}}}
     """
     index = {}
     for scenario in sorted(trees):

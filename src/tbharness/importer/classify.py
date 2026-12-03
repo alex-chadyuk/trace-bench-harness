@@ -57,8 +57,8 @@ CLASSES = (
 KEPT = ("setting", "chosen")  # classes whose values an entry carries as they were given
 FIELDS = ("arguments", "commands", "review")
 # A value kept in an entry is a number, a name or a list of them. Something that reads as a
-# place on a disk is not: an absolute path, a path that climbs, a home folder, or a file.
-_PATH = re.compile(r"^(/|~|\.\.?/)|/\.\./|\.(json|npz|pt|safetensors|toml|ya?ml|parquet|py)$")
+# place on a disk is not: anything with a path separator in it, a home folder, or a file.
+_PATH = re.compile(r"[/\\]|^~|\.(json|npz|pt|safetensors|toml|ya?ml|parquet|py)$")
 
 
 def load(root, name):
