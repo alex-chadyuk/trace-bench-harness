@@ -1,0 +1,16 @@
+# The scoring environment for benchmark version 0.3.0. Build it with the script beside this
+# file, which also installs the benchmark itself:
+#
+#     bash benchmarks/0.3.0/build.sh
+#
+# This recipe installs only the benchmark's dependencies, at exact versions. numpy is at the
+# minor every 0.3.0 corpus manifest names (2.4).
+name: tbh-bench-0.3.0
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - -r environment.lock

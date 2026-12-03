@@ -1,0 +1,14 @@
+# The scoring environment's exact versions, installed by environment.yml.
+# Resolved 2026-12-02 on Python 3.11 from the benchmark's own ranges at the pinned commit
+# (numpy>=2.0,<3 held at the corpus manifests' minor; pyarrow>=25.0,<26; pydantic>=2.9,<3;
+# pyyaml>=6.0,<7; gadjid>=0.1.0 for the intervention-distance axes).
+# The benchmark itself is not listed: build.sh installs it, alone, at its pinned commit.
+annotated-types==0.8.0
+gadjid==0.1.0
+numpy==2.4.6
+pyarrow==25.0.1
+pydantic==2.14.4
+pydantic_core==2.50.5
+PyYAML==6.0.4
+typing-inspection==0.4.5
+typing_extensions==4.16.0
