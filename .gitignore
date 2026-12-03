@@ -228,3 +228,17 @@ __marimo__/
 .idea/
 .vscode/
 .claude/
+
+# --- generated data and infrastructure -------------------------------------------
+# Never tracked (tests/test_hygiene.py). Corpora, trained models, score matrices and run
+# outputs stay out of version control; infrastructure is defined outside the repository.
+corpora/
+out/
+checkpoints/
+*.parquet
+*.npz
+*.npy
+*.safetensors
+*.pt
+*.gz
+*.tfvars

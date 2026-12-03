@@ -1,0 +1,52 @@
+# The test suite, on every proposed change. It runs tests only: it never starts a benchmark
+# run and never writes to the record.
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the record tests compare against the merge base
+
+      - name: Find conda
+        run: |
+          if [ -z "${CONDA:-}" ] || [ ! -f "$CONDA/etc/profile.d/conda.sh" ]; then
+            curl --fail --silent --show-error --location --output "$RUNNER_TEMP/miniforge.sh" \
+              https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh
+            bash "$RUNNER_TEMP/miniforge.sh" -b -p "$RUNNER_TEMP/miniforge"
+            echo "CONDA=$RUNNER_TEMP/miniforge" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the core environment
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda env create --file environment.yml
+          conda run --name trace-bench-harness python -m pip install --no-deps --editable .
+
+      - name: Lint
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate trace-bench-harness
+          ruff check .
+          ruff format --check .
+
+      - name: Test
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate trace-bench-harness
+          pytest
+
+      - name: Container runtime
+        # Not used yet. Method processes will run in containers, and their tests will run
+        # here; this step shows early if the runner stops providing a runtime.
+        run: docker version --format 'server {{.Server.Version}}'
