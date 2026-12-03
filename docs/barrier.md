@@ -75,7 +75,7 @@ isolation: an adapter's declaration has no field that asks for less.
 | No network access | The container has a loopback interface only. The address that hands a cloud instance its credentials is unreachable too |
 | No credentials | None of the host's environment is passed on: the process has a short, fixed list of variables. No home folder, token file or runtime socket is mounted |
 | Read-only inputs | The inputs folder, the settings file, the adapter's code and its environment are mounted read-only |
-| One writable folder | The root filesystem is read-only. One folder is writable; the process's home, its temporary folder and its shared memory are sub-folders of it. Nothing is memory-backed |
+| One writable folder | The root filesystem is read-only. One folder is writable; the process's home, its temporary folder and its shared memory are sub-folders of it. Nothing is memory-backed, and no message queue can be made |
 | Nothing else readable | The container sees a pinned public base image and the mounts above. The harness's checkout, the record, the cache, the marks and every other host path are not there |
 
 The process runs as the harness's own unprivileged user, with every capability dropped, no

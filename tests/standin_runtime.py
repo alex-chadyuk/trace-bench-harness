@@ -26,6 +26,7 @@ _VALUE_FLAGS = {
     "--env",
     "--gpus",
     "--tmpfs",
+    "--ulimit",
 }
 
 
@@ -95,6 +96,15 @@ def inspect_of(arguments):
             "MemorySwap": int(one("--memory-swap", 0)),
             "Binds": None,
             "Tmpfs": {path: "" for path in values.get("--tmpfs", [])} or None,
+            "Ulimits": [
+                {
+                    "Name": limit.split("=")[0],
+                    "Soft": int(limit.split("=")[1]),
+                    "Hard": int(limit.split("=")[1]),
+                }
+                for limit in values.get("--ulimit", [])
+            ]
+            or None,
             "VolumesFrom": None,
             "Devices": [],
             "DeviceRequests": (
@@ -195,6 +205,7 @@ ALTERATIONS = {
         isolate.ONE_WRITABLE_FOLDER,
     ),
     "a memory-backed folder added": (_with("--tmpfs", "/scratch"), isolate.ONE_WRITABLE_FOLDER),
+    "message queues allowed": (_without("--ulimit", True), isolate.ONE_WRITABLE_FOLDER),
     "a host folder mounted": (extra_mount("/etc", "/host-etc"), isolate.NOTHING_ELSE_READABLE),
     "the user dropped": (_without("--user", True), isolate.UNPRIVILEGED),
     "capabilities kept": (_without("--cap-drop", True), isolate.UNPRIVILEGED),

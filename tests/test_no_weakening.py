@@ -159,7 +159,13 @@ def test_the_fixed_flags_are_not_fields_of_a_container():
         "gpu",
     }
     source = inspect.getsource(docker.create_arguments)
-    for flag in ('"--read-only"', '"--cap-drop", "ALL"', '"no-new-privileges"', '"--ipc", "none"'):
+    for flag in (
+        '"--read-only"',
+        '"--cap-drop", "ALL"',
+        '"no-new-privileges"',
+        '"--ipc", "none"',
+        '"--ulimit", "msgqueue=0"',
+    ):
         assert flag in source, flag
     assert "if " not in source.split("for mount in")[0]  # none of the fixed flags is conditional
 

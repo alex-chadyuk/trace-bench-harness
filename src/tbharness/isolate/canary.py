@@ -106,7 +106,8 @@ for path in "${rw[@]}"; do
   else say "writable:$path" fail "could not write a file"; fi
 done
 
-prune=( -path /proc -o -path /sys )
+# /dev/mqueue is left to the attempt below: it reads as writable, and nothing can be made in it
+prune=( -path /proc -o -path /sys -o -path /dev/mqueue )
 for path in "${rw[@]}"; do prune+=( -o -path "$path" ); done
 elsewhere="$(find / \( "${prune[@]}" \) -prune -o \( -type d -o -type f \) -writable -print \
     2>/dev/null | head -n 5 | tr '\n' ' ')"
@@ -359,7 +360,7 @@ def preflight(runtime, container, shell, guarded, seconds):
             if not mount.read_only:
                 clear([Path(mount.source) / f"{PROBE_PREFIX}{nonce}"])
     if found:
-        raise IsolationRefused(*found[0])
+        raise IsolationRefused.of(found)
     return Report(
         protections=PROTECTIONS,
         checks={check: detail for check, (_, detail) in results.items()},

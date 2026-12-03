@@ -3,8 +3,9 @@
 A `Container` says everything the harness asks of the runtime for one process: the image, the
 command, the mounts, the environment, the user, the network and the caps. What is the same for
 every container is not a field, so that no caller can ask for less: a read-only root
-filesystem, every capability dropped, no new privileges, no shared-memory or message-queue
-filesystem of the runtime's own, no image pulled as a side effect.
+filesystem, every capability dropped, no new privileges, no shared-memory filesystem of the
+runtime's own, no message queue (the runtime mounts their filesystem writable, so their size
+limit is set to nothing), no image pulled as a side effect.
 
 A container is made in three steps: create, inspect, start. After `create` the harness reads
 the container's configuration back and compares it, field by field, with what it asked for
@@ -50,12 +51,22 @@ class RuntimeRefused(Refusal):
 
 
 class IsolationRefused(Refusal):
-    """The host does not give a method process one of its protections."""
+    """The host does not give a method process one of its protections. The message names the
+    first fault found and lists the rest."""
 
-    def __init__(self, protection, detail):
-        super().__init__(f"the host does not give a method process {protection}: {detail}")
+    def __init__(self, protection, detail, *others):
+        message = f"the host does not give a method process {protection}: {detail}"
+        if others:
+            rest = "; ".join(f"{also}: {why}" for also, why in others)
+            message += f" (and {len(others)} more: {rest})"
+        super().__init__(message)
         self.protection = protection
         self.detail = detail
+
+    @classmethod
+    def of(cls, found):
+        """The refusal for a list of `(protection, detail)` faults."""
+        return cls(*found[0], *found[1:])
 
 
 @dataclass(frozen=True)
@@ -112,6 +123,7 @@ def create_arguments(container, name):
         *("--network", container.network),
         "--read-only",
         *("--ipc", "none"),
+        *("--ulimit", "msgqueue=0"),
         *("--user", container.user),
         *("--cap-drop", "ALL"),
         *("--security-opt", "no-new-privileges"),
@@ -190,6 +202,11 @@ def faults(container, inspected):
 
     same(ONE_WRITABLE_FOLDER, "HostConfig.ReadonlyRootfs", host.get("ReadonlyRootfs"), True)
     same(ONE_WRITABLE_FOLDER, "HostConfig.IpcMode", host.get("IpcMode"), "none")
+    limits = sorted(
+        (limit.get("Name"), limit.get("Soft"), limit.get("Hard"))
+        for limit in host.get("Ulimits") or []
+    )
+    same(ONE_WRITABLE_FOLDER, "HostConfig.Ulimits", limits, [("msgqueue", 0, 0)])
     same(ONE_WRITABLE_FOLDER, "HostConfig.Tmpfs", host.get("Tmpfs") or {}, {})
     same(ONE_WRITABLE_FOLDER, "Config.Volumes", config.get("Volumes") or {}, {})
     same(NOTHING_ELSE_READABLE, "HostConfig.Binds", host.get("Binds") or [], [])
@@ -252,6 +269,7 @@ def summary(inspected):
         "network": host.get("NetworkMode"),
         "read_only_root": host.get("ReadonlyRootfs"),
         "ipc": host.get("IpcMode"),
+        "limits": host.get("Ulimits"),
         "privileged": host.get("Privileged"),
         "capabilities_dropped": host.get("CapDrop"),
         "capabilities_added": host.get("CapAdd"),
@@ -382,5 +400,5 @@ def created(runtime, container, planted):
         raise
     if found:
         runtime.remove(identifier)
-        raise IsolationRefused(*found[0])
+        raise IsolationRefused.of(found)
     return identifier, inspected

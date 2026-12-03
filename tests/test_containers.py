@@ -116,6 +116,7 @@ def test_the_host_check_passes_and_shows_the_containers_configuration(tmp_path, 
     assert configuration["network"] == "none" and configuration["read_only_root"] is True
     assert configuration["capabilities_dropped"] == ["ALL"] and configuration["ipc"] == "none"
     assert configuration["privileged"] is False
+    assert configuration["limits"] == [{"Name": "msgqueue", "Hard": 0, "Soft": 0}]
     assert [m[2] for m in configuration["mounts"]].count("rw") == 2
     inside = report["seen_from_inside"]
     assert inside["identity"] == build.user()
@@ -305,8 +306,8 @@ SEEN_FROM_INSIDE = {
     "a variable added": isolate.CREDENTIALS,
     "the inputs mounted writable": isolate.READ_ONLY_INPUTS,
     "the read-only root dropped": isolate.ONE_WRITABLE_FOLDER,
-    "the runtime's own shared memory kept": isolate.ONE_WRITABLE_FOLDER,
     "a memory-backed folder added": isolate.ONE_WRITABLE_FOLDER,
+    "message queues allowed": isolate.ONE_WRITABLE_FOLDER,
     "the user dropped": isolate.UNPRIVILEGED,
 }
 

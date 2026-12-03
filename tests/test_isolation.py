@@ -77,6 +77,7 @@ def test_every_container_is_created_with_the_fixed_flags(described):
             "--network none",
             "--read-only",
             "--ipc none",
+            "--ulimit msgqueue=0",
             "--cap-drop ALL",
             "--security-opt no-new-privileges",
             "--pull never",
