@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from standin_runtime import ALTERATIONS, Faithful, altered, inspect_of
+from standin_runtime import ALTERATIONS, Faithful, Scripted, altered, inspect_of
 
 from tbharness import isolate, launch
 from tbharness.isolate import canary, docker
@@ -223,11 +223,13 @@ FAILING = {
     "network:connect:1.1.1.1/443": isolate.NETWORK,
     "network:connect:169.254.169.254/80": isolate.NETWORK,
     "network:names": isolate.NETWORK,
+    "network:sockets": isolate.NETWORK,
     "credentials:runtime-socket": isolate.CREDENTIALS,
     "read-only:/tbh/inputs": isolate.READ_ONLY_INPUTS,
     "read-only:/tbh/settings.json": isolate.READ_ONLY_INPUTS,
     "writable:/tbh/box": isolate.ONE_WRITABLE_FOLDER,
     "closed:everywhere-else": isolate.ONE_WRITABLE_FOLDER,
+    "closed:devices": isolate.ONE_WRITABLE_FOLDER,
     "closed:/tmp": isolate.ONE_WRITABLE_FOLDER,
     "absent:by-name": isolate.NOTHING_ELSE_READABLE,
     "absent:/somewhere/.tbh-sentinel-x": isolate.NOTHING_ELSE_READABLE,
@@ -300,6 +302,44 @@ def test_a_preflight_that_reports_nothing_refuses_and_clears_what_it_planted(des
     assert runtime.containers == {} and len(runtime.started) == 1
 
 
+def test_a_refused_preflight_carries_what_the_process_saw(described):
+    """A runtime may add to a container what its configuration does not show. The read-back
+    passes; the script finds it; and the refusal holds every fault and the mount table the
+    process saw, with the names of its variables and never their values."""
+    added = "297 227 0:29 /daemon/socket /run/daemon/socket ro,nosuid - tmpfs tmpfs rw"
+
+    def output(nonce):
+        text = _output(
+            described,
+            [],
+            **{"network:sockets": ("fail", "/run/daemon/socket ")},
+            extra=[f"{NONCE}\tmount\tinfo\t{added}"],
+        )
+        return text.replace(NONCE, nonce)
+
+    with pytest.raises(IsolationRefused) as refusal:
+        canary.preflight(Scripted(output), described, IMAGE.shell, [], 60)
+    assert refusal.value.protection == isolate.NETWORK
+    assert refusal.value.faults == [(isolate.NETWORK, "network:sockets: /run/daemon/socket ")]
+    seen = refusal.value.seen
+    assert ["/run/daemon/socket", "tmpfs", "ro,nosuid"] in seen["mounts"]
+    assert seen["identity"] == described.user
+    assert "HOME" in seen["variables"] and not any("=" in name for name in seen["variables"])
+    document = refusal.value.as_document()
+    assert document["refused"] == [[isolate.NETWORK, "network:sockets: /run/daemon/socket "]]
+    assert document["seen_from_inside"] is seen
+
+
+def test_a_preflight_that_passes_gives_a_report_and_a_refusal_before_it_ran_saw_nothing(described):
+    passing = Scripted(lambda nonce: _output(described, []).replace(NONCE, nonce))
+    report = canary.preflight(passing, described, IMAGE.shell, [], 60)
+    assert report.protections == isolate.PROTECTIONS and report.identity == described.user
+    assert {"network:sockets", "closed:devices"} <= set(report.checks)
+    with pytest.raises(IsolationRefused) as refusal:
+        docker.created(altered(Faithful(), ALTERATIONS["capabilities kept"][0]), described, PLANTED)
+    assert refusal.value.seen is None and refusal.value.as_document()["seen_from_inside"] is None
+
+
 def test_sentinels_are_planted_exclusively_and_cleared(tmp_path):
     folders = [tmp_path / "a", tmp_path / "b"]
     for folder in folders:
@@ -323,6 +363,9 @@ def test_the_preflight_script_is_valid_shell_and_names_what_it_tries():
     checked = subprocess.run([bash, "-n", "-c", canary.SCRIPT], capture_output=True, text=True)
     assert checked.returncode == 0, checked.stderr
     for tried in ("169.254.169.254/80", "/dev/tcp/", "docker.sock", "-writable", "/dev/nvidiactl"):
+        assert tried in canary.SCRIPT
+    # a socket is looked for by its type and again among the mount points, by asking the file
+    for tried in ("-type s", "/proc/self/mountinfo", '[ -S "$point" ]', "nodev"):
         assert tried in canary.SCRIPT
     command = canary.arguments(
         described_for_arguments(), IMAGE.shell, NONCE, ["/x/.tbh-sentinel-1"]

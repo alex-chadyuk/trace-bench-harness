@@ -8,7 +8,7 @@ from ..cli import add_group
 from ..corpus import Corpus, fetch
 from ..host import identity, marks
 from ..isolate import build
-from ..isolate.docker import Docker
+from ..isolate.docker import Docker, IsolationRefused
 
 GIB = 1024**3
 
@@ -48,9 +48,16 @@ def _run_declare_truth(args):
 
 def _run_check(args):
     caps = launch.Caps(int(args.memory_gib * GIB), args.processes, args.seconds, args.threads)
-    report = launch.check_host(
-        args.root, args.work, args.device == "gpu", caps, marks.of_this_host(), Docker()
-    )
+    try:
+        report = launch.check_host(
+            args.root, args.work, args.device == "gpu", caps, marks.of_this_host(), Docker()
+        )
+    except IsolationRefused as refusal:
+        # What the process saw is shown before the refusal: a runtime can add to a container
+        # what its configuration does not show, and the mount table is where that appears.
+        if refusal.seen is not None:
+            print(json.dumps(refusal.as_document(), indent=1, sort_keys=True))
+        raise
     print(json.dumps(report, indent=1, sort_keys=True))
     build.refuse_token(report["metadata_service_to_a_container"])
     return 0
@@ -94,9 +101,10 @@ def register(commands):
             "Runs, in a container made exactly as a method's is, a script that tries what a "
             "cheating method would try: the network, the instance metadata address, a "
             "credential, a write outside its one folder, a read of files planted in the "
-            "checkout, the home folder and the marks folder. Prints the container's "
-            "configuration and what was seen from inside, or refuses, naming the protection "
-            "the host does not give. Linux only."
+            "checkout, the home folder and the marks folder; a socket or a device of "
+            "the host. Prints the container's configuration and what was seen from inside. "
+            "On a host that does not give a protection it prints every fault and what the "
+            "process saw, its mount table included, and refuses. Linux only."
         ),
     )
     check.add_argument("--root", required=True, type=Path, help="the harness checkout")

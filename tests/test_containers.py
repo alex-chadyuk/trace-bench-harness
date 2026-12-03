@@ -8,13 +8,14 @@ deliberately cheating program in the same container to see every attempt fail.""
 
 import json
 import shutil
+import socket
 import stat
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from fixture_corpus import BIGRAM, CORPUS, SETTINGS, TRUTH_MARKER, VIEW, publish, readable_files
-from standin_runtime import ALTERATIONS, altered, extra_mount
+from standin_runtime import ALTERATIONS, altered, extra_mount, unreported
 
 from tbharness import canon, declare, isolate, launch, manifest
 from tbharness.corpus import inputs
@@ -357,9 +358,8 @@ def test_a_runtime_that_drops_one_thing_is_refused_naming_the_protection(host, w
     assert not (host["work"] / "manifest.json").exists()
 
 
-def _preflight_without_read_back(host, tmp_path, alteration, guarded):
-    """Run the preflight script in a container made by an altered runtime, skipping the
-    read-back, to see what the script finds on its own. Returns the faults it reports."""
+def _described(host, tmp_path):
+    """A method container over the floors' environment and a scratch box, as `launch` makes it."""
     image, tool = base_image.load(ROOT)
     built = host["environments"].built(FLOOR, image, tool)
     (tmp_path / "pf").mkdir()
@@ -375,6 +375,13 @@ def _preflight_without_read_back(host, tmp_path, alteration, guarded):
         CAPS,
         False,
     )
+    return image, described
+
+
+def _preflight_without_read_back(host, tmp_path, alteration, guarded):
+    """Run the preflight script in a container made by an altered runtime, skipping the
+    read-back, to see what the script finds on its own. Returns the faults it reports."""
+    image, described = _described(host, tmp_path)
     runtime = altered(host["runtime"], alteration)
     nonce, planted = "feedfacecafe0123", ("TBH_PLANTED_TEST", "planted-by-the-test")
     sentinels = canary.plant(guarded, nonce)
@@ -417,6 +424,39 @@ def test_the_preflight_script_finds_a_host_folder_that_was_mounted(host, tmp_pat
     )
     assert {protection for protection, _ in found} == {isolate.NOTHING_ELSE_READABLE}
     assert any("absent:by-name" in detail for _, detail in found)
+
+
+def test_a_socket_the_runtime_adds_without_saying_is_refused_by_name_and_shown(host, tmp_path):
+    """What a device specification mounts is not in a container's configuration, so the
+    read-back passes. Here the runtime binds a listening socket of the host over an empty
+    file and keeps quiet about it. `find` calls it a regular file; the script asks the file
+    itself, refuses under "no network access", and the refusal shows the mount."""
+    listening = socket.socket(socket.AF_UNIX)
+    try:
+        listening.bind(str(tmp_path / "s"))
+        listening.listen(1)
+        image, described = _described(host, tmp_path)
+        runtime = unreported(
+            altered(host["runtime"], extra_mount(str(tmp_path / "s"), "/run/host.sock")),
+            "/run/host.sock",
+        )
+        with pytest.raises(IsolationRefused) as refusal:
+            canary.preflight(runtime, described, image.shell, [host["cache"]], 300)
+    finally:
+        listening.close()
+    assert refusal.value.faults == [(isolate.NETWORK, "network:sockets: /run/host.sock ")]
+    assert "/run/host.sock" in [mount[0] for mount in refusal.value.seen["mounts"]]
+    assert refusal.value.seen["identity"] == build.user()
+
+
+def test_a_device_of_the_host_that_can_be_opened_is_refused(host, tmp_path):
+    """A device node bound into the container outside /dev, on a mount that lets it be
+    opened. `find` calls it a writable regular file; the script calls it a device."""
+    found = _preflight_without_read_back(
+        host, tmp_path, extra_mount("/dev/null", "/host-device"), []
+    )
+    assert [protection for protection, _ in found] == [isolate.ONE_WRITABLE_FOLDER]
+    assert found[0][1] == "closed:devices: /host-device "
 
 
 def test_the_preflight_script_passes_in_a_container_made_as_asked(host, tmp_path):

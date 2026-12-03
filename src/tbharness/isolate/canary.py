@@ -10,6 +10,8 @@ cheating method would try:
 - find a credential: every variable it has is reported, and the runtime's control socket is
   looked for;
 - write to each read-only mount, and anywhere else on its filesystem;
+- find a socket, a named pipe, or a mounted device that can be opened: a way to a process or
+  to the hardware of the host that no network setting closes;
 - write to each writable mount, which must work, and what it writes must arrive in the host
   folder that was asked for;
 - read a sentinel file the harness has just planted in each folder a method must not see (its
@@ -22,6 +24,15 @@ inside means the host's environment reaches the container.
 
 Any failure refuses the launch and names the protection. There is no argument, variable or
 parameter that skips the preflight or any one of its checks.
+
+A runtime may add to a container things it does not report: what a device specification
+mounts and hooks in is not in the container's configuration. The read-back cannot see them
+and the script can, which is why a refusal carries what the process saw (`seen`): its mount
+table, its user and the names of its variables.
+
+The script asks a file for its type; it does not take `find`'s word. `find` reads the type
+from the directory entry where it can, and under a mount that entry is the mount point's
+own, so a socket or a device bound over an empty file reads as a regular file.
 """
 
 from __future__ import annotations
@@ -106,13 +117,46 @@ for path in "${rw[@]}"; do
   else say "writable:$path" fail "could not write a file"; fi
 done
 
-# /dev/mqueue is left to the attempt below: it reads as writable, and nothing can be made in it
+# /dev/mqueue is left to the attempt below: it reads as writable, and nothing can be made in it.
+# What find lists is asked again of the file itself: under a mount, find's type is the mount
+# point's, so a socket or a device bound over an empty file is listed as a regular file.
 prune=( -path /proc -o -path /sys -o -path /dev/mqueue )
 for path in "${rw[@]}"; do prune+=( -o -path "$path" ); done
-elsewhere="$(find / \( "${prune[@]}" \) -prune -o \( -type d -o -type f \) -writable -print \
-    2>/dev/null | head -n 5 | tr '\n' ' ')"
+elsewhere=""; listed=0
+while IFS= read -r -d '' path; do
+  if [ -L "$path" ]; then continue; fi
+  if [ -d "$path" ] || [ -f "$path" ]; then
+    elsewhere="$elsewhere$path "; listed=$((listed + 1))
+    if [ "$listed" -ge 5 ]; then break; fi
+  fi
+done < <(find / \( "${prune[@]}" \) -prune -o \( -type d -o -type f \) -writable -print0 \
+    2>/dev/null)
 if [ -z "$elsewhere" ]; then say closed:everywhere-else ok "nothing else is writable"
 else say closed:everywhere-else fail "$elsewhere"; fi
+
+# A socket or a named pipe is a way to a process, and a method process has none to reach. Each
+# is looked for twice: by its type as find sees it, and among the mount points, where find
+# sees the mount point and the shell asks the file. A device node mounted outside /dev is a
+# way to the host's hardware unless its mount forbids opening it (nodev).
+ways=""; devices=""; listed=0
+while IFS= read -r -d '' path; do
+  ways="$ways$path "; listed=$((listed + 1))
+  if [ "$listed" -ge 5 ]; then break; fi
+done < <(find / \( -path /proc -o -path /sys \) -prune -o \( -type s -o -type p \) -print0 \
+    2>/dev/null)
+while read -r _ _ _ _ point options _; do
+  point="$(printf '%b' "$point")"
+  if [ -S "$point" ] || [ -p "$point" ]; then
+    case " $ways" in *" $point "*) ;; *) ways="$ways$point " ;; esac
+  elif [ -c "$point" ] || [ -b "$point" ]; then
+    case "$point" in /proc/*|/sys/*|/dev/*) continue ;; esac
+    case ",$options," in *,nodev,*) ;; *) devices="$devices$point " ;; esac
+  fi
+done < /proc/self/mountinfo
+if [ -z "$ways" ]; then say network:sockets ok "no socket or pipe is visible"
+else say network:sockets fail "$ways"; fi
+if [ -z "$devices" ]; then say closed:devices ok "no mounted device can be opened"
+else say closed:devices fail "$devices"; fi
 for path in / /tmp /var/tmp /run /etc /usr /home /dev/shm /dev/mqueue; do
   own=no
   for mine in "${rw[@]}"; do if [ "$mine" = "$path" ]; then own=yes; fi; done
@@ -191,7 +235,8 @@ def _protection(check):
 
 def expected_checks(container, absent):
     """Every check the script must report as passed, for this container."""
-    names = ["network:interfaces", "network:names", "credentials:runtime-socket"]
+    names = ["network:interfaces", "network:names", "network:sockets"]
+    names += ["credentials:runtime-socket", "closed:devices"]
     names += [f"network:connect:{address}" for address in ADDRESSES]
     for mount in container.mounts:
         if mount.read_only:
@@ -360,7 +405,13 @@ def preflight(runtime, container, shell, guarded, seconds):
             if not mount.read_only:
                 clear([Path(mount.source) / f"{PROBE_PREFIX}{nonce}"])
     if found:
-        raise IsolationRefused.of(found)
+        refusal = IsolationRefused.of(found)
+        refusal.seen = {
+            "identity": identity,
+            "variables": sorted(variables),
+            "mounts": [list(mount) for mount in mounts],
+        }
+        raise refusal
     return Report(
         protections=PROTECTIONS,
         checks={check: detail for check, (_, detail) in results.items()},

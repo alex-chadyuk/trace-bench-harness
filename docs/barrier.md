@@ -74,10 +74,10 @@ isolation: an adapter's declaration has no field that asks for less.
 
 | Protection | How |
 |---|---|
-| No network access | The container has a loopback interface only. The address that hands a cloud instance its credentials is unreachable too |
+| No network access | The container has a loopback interface only. The address that hands a cloud instance its credentials is unreachable too. No socket or named pipe is visible in it: those reach a process of the host whatever the network setting |
 | No credentials | None of the host's environment is passed on: the process has a short, fixed list of variables. No home folder, token file or runtime socket is mounted |
 | Read-only inputs | The inputs folder, the settings file, the adapter's code and its environment are mounted read-only |
-| One writable folder | The root filesystem is read-only. One folder is writable; the process's home, its temporary folder and its shared memory are sub-folders of it. Nothing is memory-backed, and no message queue can be made |
+| One writable folder | The root filesystem is read-only. One folder is writable; the process's home, its temporary folder and its shared memory are sub-folders of it. Nothing is memory-backed, no message queue can be made, and no device of the host is mounted so that it can be opened |
 | Nothing else readable | The container sees a pinned public base image and the mounts above. The harness's checkout, the record, the cache, the marks and every other host path are not there |
 
 The process runs as the harness's own unprivileged user, with every capability dropped, no
@@ -97,9 +97,14 @@ part of the read-only root filesystem.
    command is a script run by the base image's own shell. The script tries what a cheating
    method would try: to reach a public address, the instance metadata address and a name
    server; to find a credential or the runtime's socket; to write to each read-only mount and
-   anywhere else; to read a sentinel file the harness has just planted in its checkout, the
-   home folder, the marks folder and the cache. Writing to the one folder must work, and what
-   is written must arrive in the host folder that was asked for.
+   anywhere else; to find a socket, a named pipe, or a mounted device that can be opened; to
+   read a sentinel file the harness has just planted in its checkout, the home folder, the
+   marks folder and the cache. Writing to the one folder must work, and what is written must
+   arrive in the host folder that was asked for.
+
+The second step is not a repeat of the first. A runtime can add to a container things its
+configuration does not show, and what a graphics device brings with it is added that way (see
+below). The read-back cannot see them. The script can.
 
 There is no flag, variable or parameter that skips either step, and a test asserts it.
 
@@ -109,8 +114,43 @@ tbh host check --root . --device none --work <new folder> \
 ```
 
 runs the preflight on its own and prints the container's configuration and what was seen from
-inside. With `--device gpu` the graphics device must be visible too. Containers need Docker
-on Linux; on any other system a launch is refused, and no method runs there.
+inside. With `--device gpu` the graphics device must be visible too. On a host that does not
+give a protection it prints every fault and what the process saw, its mount table included,
+and then refuses. Containers need Docker on Linux; on any other system a launch is refused,
+and no method runs there.
+
+### A host with a graphics device
+
+Docker gives a container its graphics device through the NVIDIA container toolkit's device
+specification, a file the toolkit generates on the host. With the device, that specification
+can also bring into the container things that are not the device. Seen with toolkit 1.20.2:
+
+| What | Why it is refused |
+|---|---|
+| A small memory-backed filesystem under `/run/nvidia-ctk-hook/`, made by the hook `disable-device-node-modification` | A file can be created in it: a second writable place, and a memory-backed one |
+| The socket of the host's driver daemon, `/run/nvidia-persistenced/socket` | A process in a container with no network connected through it to the daemon on the host |
+| A marker, `/run/nvidia-container-devices/void` | Not refused: a device node on a mount that forbids opening it. The toolkit release after 1.20.2 no longer adds it |
+
+Whether the socket is there depends on what was running when the specification was generated,
+so one boot of a host may have it and the next not. The harness checks every launch.
+
+A host is made fit by its administrator, in the toolkit's own settings, and the harness then
+finds nothing to refuse:
+
+```
+# leave the hook out of every specification the toolkit generates from now on
+echo 'NVIDIA_CTK_CDI_GENERATE_DISABLED_HOOKS=disable-device-node-modification' \
+    | sudo tee -a /etc/nvidia-container-toolkit/nvidia-cdi-refresh.env
+sudo systemctl restart nvidia-cdi-refresh.service
+# then keep the specification as it is, and take the daemon's socket out of it
+sudo systemctl disable --now nvidia-cdi-refresh.path nvidia-cdi-refresh.service
+#   remove the mount whose containerPath ends in /nvidia-persistenced/socket
+#   from /var/run/cdi/nvidia.yaml
+tbh host check --root . --device gpu --work <new folder> ...
+```
+
+With that done, a container with the device has the same writable places as one without, and
+everything the toolkit mounts is read-only. No setting of the harness stands in for it.
 
 ## The output folder is data
 
