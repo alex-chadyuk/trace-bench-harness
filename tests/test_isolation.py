@@ -6,6 +6,7 @@ Three things are tested here: the one description of a container; the read-back 
 a stand-in runtime that drops or adds one thing at a time; and the judgement of what the
 preflight script reports. `tests/test_containers.py` runs the same against a real runtime."""
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -49,6 +50,14 @@ def test_the_base_image_is_pinned_by_digest():
     assert IMAGE.digest.startswith("sha256:") and len(IMAGE.digest) == 71
     assert IMAGE.release == "24.04"
     assert len(TOOL.sha256) == 64 and TOOL.url.startswith("https://")
+
+
+def test_the_container_tests_run_on_the_base_images_release():
+    """The workflow's tests job runs the container tests, so its runner is the release of the
+    base image and of the hosts, by name: a label that moves by itself is not a pin."""
+    workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    job = workflow.split("\n  tests:\n", 1)[1].split("\n  scoring:\n", 1)[0]
+    assert re.findall(r"^    runs-on: (\S+)$", job, flags=re.M) == [f"ubuntu-{IMAGE.release}"]
 
 
 def test_a_container_is_never_described_by_tag_as_root_or_without_caps(described):

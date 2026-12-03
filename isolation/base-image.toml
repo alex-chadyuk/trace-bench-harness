@@ -5,7 +5,7 @@
 # inside it meets the same C library when a host's driver libraries are added at run time.
 # On a host with a graphics device the image is never the older of the two: a driver library
 # taken from a host may need that host's C library. Where no device is asked for, nothing is
-# taken from the host and its release does not matter (the test workflow's runner is newer).
+# taken from the host. The test workflow's runner is pinned to this release too.
 # The digest is the image index, which covers every architecture the image is published for.
 # This release ships a user of its own with uid 1000, a home folder and group memberships;
 # a container is always started as `<uid>:<gid>`, which gives it that one group and no other.
