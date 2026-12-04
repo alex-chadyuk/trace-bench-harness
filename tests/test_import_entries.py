@@ -774,6 +774,19 @@ def test_an_entry_that_holds_a_path_a_device_or_a_host_name_is_counted(earlier, 
     assert kind in report["checks"]["places"]["examples"][0]
 
 
+def test_a_validation_read_at_another_grain_than_the_test_read_is_not_imported(earlier):
+    """An entry's grain is the grain of its test read (owner's ruling, 2026-12-04), and the
+    cut it was read under was chosen at that grain."""
+    record = earlier.corpus(1) / "floors-val-sweep" / "floors-val-request" / "run"
+    _edit(record / "arguments.json", lambda d: d["arguments"].update(grain="session"))
+    report = earlier.dry_run("a")
+    assert _counts(report)["not walked"] == 2 and report["entries"] == 8
+    assert "the validation read's grain" in report["checks"]["not walked"]["examples"][0]
+    # a read that covers both grains covers the entry's
+    _edit(record / "arguments.json", lambda d: d["arguments"].update(grain=["session", "request"]))
+    assert set(_counts(earlier.dry_run("b")).values()) == {0}
+
+
 def test_a_cut_the_records_disagree_on_is_not_imported(earlier):
     _edit(
         earlier.freeze(0), lambda d: d["cells"]["floor/bigram/none/frozen/request"].update(tau=0.5)
