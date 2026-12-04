@@ -309,10 +309,24 @@ class Earlier:
             source.load(self.root, NAME), classify.load(self.root, NAME), self.folder, self.held
         )
 
-    def dry_run(self, name):
+    def dry_run(self, name, rescore=None):
         staging = self.tmp / f"staging-{name}"
         staging.mkdir()
-        return dryrun.run(self.importing(), self.tmp / f"out-{name}", FolderStore(staging), NOW)
+        return dryrun.run(
+            self.importing(),
+            self.tmp / f"out-{name}",
+            FolderStore(staging),
+            NOW,
+            rescore or landed_again,
+        )
+
+
+def landed_again(document, scored_object, file):
+    """A scorer that gives every held file its landed score back, for the corpora of seeds
+    0 to 3; seed 4's truth is not held."""
+    if document["coordinates"]["seed"] == 4:
+        return None
+    return json.loads(json.dumps(document["scores"][scored_object]["output"]))
 
 
 @pytest.fixture
@@ -335,6 +349,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "not walked",
         "one conditions",
         "places",
+        "re-scoring",
         "table parity",
         "timing",
         "two reads",
@@ -347,6 +362,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     }
     assert report["checks"]["cut parity"]["of"] == 10
     assert report["checks"]["table parity"]["of"] == 2 * 9  # the scorer's numbers of two cells
+    assert report["checks"]["re-scoring"]["of"] == 16  # two files of eight entries with truth
     # checks that are not built yet keep the dry run from passing
     assert report["not_run_yet"] and report["passes"] is False
     out = earlier.tmp / "out-a"
@@ -499,6 +515,34 @@ def test_a_count_the_table_holds_as_a_float_is_the_scorers_integer(earlier):
     assert _counts(earlier.dry_run("a"))["table parity"] == 0
 
 
+def test_a_held_prediction_that_does_not_re_score_to_its_landed_score_is_counted(earlier):
+    def one_differs(document, scored_object, file):
+        output = landed_again(document, scored_object, file)
+        where = document["coordinates"]
+        if (where["seed"], where["entry"], scored_object) == (
+            2,
+            "floor/bigram/none/frozen",
+            structure.TYPE_LEVEL,
+        ):
+            output["directed"]["f1"] += 1e-15
+        return output
+
+    report = earlier.dry_run("a", one_differs)
+    counts = _counts(report)
+    assert counts.pop("re-scoring") == 1 and set(counts.values()) == {0}
+    assert report["checks"]["re-scoring"]["examples"][0].endswith(
+        "seed=2/floor/bigram/none/frozen/request: type-level"
+    )
+
+    # an integer the scorer wrote as a float is a different output: scores are compared as written
+    def as_float(document, scored_object, file):
+        text = json.dumps(landed_again(document, scored_object, file))
+        return json.loads(text.replace('"shd": 100}', '"shd": 100.0}'))
+
+    # seed 0's directed distance, for both floors
+    assert _counts(earlier.dry_run("b", as_float))["re-scoring"] == 2
+
+
 def test_a_score_file_nothing_accounts_for_is_counted(earlier):
     _write(earlier.corpus(0) / "stray" / "score.json", {})
     counts = _counts(earlier.dry_run("a"))
@@ -555,7 +599,9 @@ def test_the_dry_run_writes_to_a_new_folder_and_the_same_bytes_twice(earlier):
     }
     assert first == second and len(first) == 14
     with pytest.raises(ImportRefused, match="already exists"):
-        dryrun.run(earlier.importing(), earlier.tmp / "out-a", FolderStore(earlier.tmp), NOW)
+        dryrun.run(
+            earlier.importing(), earlier.tmp / "out-a", FolderStore(earlier.tmp), NOW, landed_again
+        )
 
 
 def test_the_command_prints_one_count_per_check(earlier, capsys):
@@ -563,6 +609,7 @@ def test_the_command_prints_one_count_per_check(earlier, capsys):
     staging.mkdir()
     common = ["--root", str(earlier.root), "--name", NAME, "--tree", str(earlier.folder)]
     common += ["--held", str(earlier.held), "--staging", str(staging)]
+    common += ["--truth", str(earlier.tmp / "no-truth-here")]
     out = str(earlier.tmp / "out")
     assert cli.main(["import", "dry-run", *common, "--out", out, "--now", "yesterday"]) == 1
     assert "is not a UTC time" in capsys.readouterr().err
@@ -571,5 +618,6 @@ def test_the_command_prints_one_count_per_check(earlier, capsys):
     printed = capsys.readouterr().out
     assert "11 landed cells; 10 entries written" in printed
     assert "     0  closure (of 27)" in printed and "not run yet: " in printed
+    assert "     0  re-scoring (of 0)" in printed  # no corpus's truth is held there
     report = json.loads((Path(out) / dryrun.REPORT).read_text())
     assert report["entries"] == 10

@@ -121,7 +121,8 @@ it is settled how version 1 produces per-sequence predictions.
 
 ```
 tbh import dry-run --root . --name predecessor-2026-11-14 --tree <folder> \
-    --held <work folders> --staging <folder store> --out <new folder> --now <time>
+    --held <work folders> --truth <corpora> --staging <folder store> \
+    --out <new folder> --now <time>
 ```
 
 The whole import is written under `--out`, never into the repository: every entry through
@@ -141,18 +142,24 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `places` | an entry that holds a local path, a device or a host name |
 | `cut parity` | an entry whose saved ranking, cut at the imported cut by this harness, is not its saved prediction |
 | `table parity` | a number of the earlier harness's tables that the entries do not give back, bit for bit: a seed's value, or the five-seed mean, spread or a quantile this harness computes |
+| `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly |
+
+`re-scoring` is asked only where `--truth` holds the corpus (`<rung>/<variant>/seed=<k>` with
+its `graphs` folder), so the dry run is run on a host that holds truth and has the scoring
+environment built. A score is compared as it is written, so an integer is not a float.
 
 On the tag, with the floors' prediction files held on the laptop (2026-12-03): 1,110 landed
 cells, 100 floor entries, 6,365 landed score files of which 200 are in an entry and 6,165
 are listed. Every count is zero except `two reads`, which is 80: the floors of the four
-larger rungs. `cut parity` compared 60 entries (the three smallest rungs) and `table parity`
-280 numbers. An entry is 18 to 86 kB, 36 kB on average.
+larger rungs. `cut parity` compared 60 entries (the three smallest rungs), `table parity`
+280 numbers and `re-scoring` 120 files (the same 60 entries, both scored objects; six and a
+half minutes). An entry is 18 to 86 kB, 36 kB on average.
 
 The command's exit status is 1 until every count is zero and every check is built.
 
 ## Not built yet
 
-Exact re-scoring of held predictions where truth is held; the inventory of saved predictions
+The inventory of saved predictions
 by content hash and the staging copy to the private store; the first benchmarking
 conditions; the four study families; the other families (the external methods, the
 reference method with its baselines, root cause). No entry is proposed, and nothing is

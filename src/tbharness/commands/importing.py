@@ -4,8 +4,10 @@ import json
 from pathlib import Path
 
 from .. import coords
+from ..bench import call, pins
 from ..cli import add_group
 from ..importer import classify, dryrun, entries, index, source
+from ..scenarios import structure
 from ..transfer import local
 
 
@@ -51,6 +53,37 @@ def _run_classify(args):
     return 0
 
 
+def _rescorer(args):
+    """Scores a held prediction file again, in the scoring environment of the entry's
+    benchmark version, against the corpus's truth under `--truth`. None where that corpus is
+    not there with its truth."""
+    work = args.out / "rescored"
+
+    def rescore(document, scored_object, file):
+        where = document["coordinates"]
+        truth = args.truth / where["rung"] / where["variant"] / f"seed={where['seed']}"
+        if not (truth / "graphs").is_dir():
+            return None
+        name, arguments = structure.call(scored_object, file.name, document["conditions"]["grain"])
+        folder = work / file.parent.name / where["rung"] / f"seed={where['seed']}"
+        folder.mkdir(parents=True, exist_ok=True)
+        given = folder / f"{file.stem}.args.json"
+        given.write_text(json.dumps(arguments, sort_keys=True), encoding="utf-8")
+        result = call.score(
+            args.root,
+            pins.pin(args.root, where["benchmark"]),
+            where["scenario"],
+            name,
+            file.parent,
+            truth,
+            given,
+            folder / f"{file.stem}.score.json",
+        )
+        return result["output"]
+
+    return rescore
+
+
 def _run_dry_run(args):
     _exported(args)
     if not coords.is_time(args.now):
@@ -63,7 +96,9 @@ def _run_dry_run(args):
         args.tree,
         args.held,
     )
-    report = dryrun.run(importing, args.out, local.FolderStore(args.staging), args.now)
+    report = dryrun.run(
+        importing, args.out, local.FolderStore(args.staging), args.now, _rescorer(args)
+    )
     print(
         f"{report['cells']} landed cells; {report['entries']} entries written to {args.out}; "
         f"{report['score_files']['listed as not imported']} of "
@@ -143,7 +178,9 @@ def register(commands):
             "Writes every entry the import would propose under --out, through the record's "
             "own landing, with not-imported.json and report.json beside them, and prints one "
             "count per check. Every count must be zero before an entry is proposed; the "
-            "exit status is 1 until then. Nothing is written into the repository."
+            "exit status is 1 until then. Nothing is written into the repository. Held "
+            "prediction files are scored again where --truth holds their corpus, so the "
+            "host that runs this holds truth and the scoring environment must be built."
         ),
     )
     _common(dry)
@@ -155,6 +192,12 @@ def register(commands):
     )
     dry.add_argument(
         "--staging", required=True, type=Path, help="a folder store the held files are put in"
+    )
+    dry.add_argument(
+        "--truth",
+        required=True,
+        type=Path,
+        help="corpora with their truth, as <rung>/<variant>/seed=<k>; others are not re-scored",
     )
     dry.add_argument("--out", required=True, type=Path, help="a new folder for the dry run")
     dry.add_argument(

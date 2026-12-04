@@ -23,6 +23,9 @@ a count that must be zero:
     table parity     a number of the earlier harness's own tables that the entries do not
                      give back: a seed's value, or the five-seed mean, spread or a quantile
                      this harness computes from them, compared bit for bit
+    re-scoring       a held prediction file that, scored again by the benchmark's scorer in
+                     the scoring environment, does not give the landed score exactly; it is
+                     asked only where the corpus's truth is held
 
 No entry is proposed, and nothing is written under the repository's `record/`, before every
 count is zero and the checks listed as not run yet have been built and are zero too.
@@ -44,10 +47,7 @@ from .source import ImportRefused
 NOT_IMPORTED = "not-imported.json"
 REPORT = "report.json"
 EXAMPLES = 5
-NOT_RUN_YET = (
-    "exact re-scoring of held predictions where truth is held",
-    "the inventory of saved predictions by content hash",
-)
+NOT_RUN_YET = ("the inventory of saved predictions by content hash",)
 TABLES = "tables"
 # The axes of an earlier table that the benchmark's scorer computed, and the scored object
 # each was read from. The table's other columns are the lab's own diagnostics, which an
@@ -207,8 +207,28 @@ def _reason(path, scenario, importing, cell_reasons, imported_cells):
     return None
 
 
-def run(importing, out, staging, now):
-    """Write the whole import under the new folder `out` and check it. Returns the report."""
+def rescoring_differences(written, rescore):
+    """`(differing, compared)` over every held prediction file: `rescore(document, scored
+    object, file)` gives the scorer's output for it, or None where the corpus's truth is
+    not held, and that output must be the entry's landed score as written."""
+    differing, compared = [], 0
+    for document, facts in written:
+        for scored_object, file in sorted(facts["held"].items()):
+            if file is None:
+                continue
+            output = rescore(document, scored_object, file)
+            if output is None:
+                continue
+            compared += 1
+            landed = document["scores"][scored_object]["output"]
+            if canon.canonical(output) != canon.canonical(landed):
+                differing.append(f"{facts['cell']}: {scored_object}")
+    return differing, compared
+
+
+def run(importing, out, staging, now, rescore):
+    """Write the whole import under the new folder `out` and check it. Returns the report.
+    `rescore` scores a held prediction file again (see `rescoring_differences`)."""
     out = Path(out)
     if out.exists():
         raise ImportRefused(f"{out} already exists; a dry run writes to a new folder")
@@ -316,6 +336,8 @@ def run(importing, out, staging, now):
     check("cut parity", [cell for cell, differs in compared if differs], len(compared))
     differing, numbers = table_differences(importing, written)
     check("table parity", differing, numbers)
+    differing, files = rescoring_differences(written, rescore)
+    check("re-scoring", differing, files)
 
     not_imported = {
         "import": importing.source.name,
