@@ -545,6 +545,7 @@ def entry(importing, cell_folder):
     facts = {
         "cell": reading.path(cell_folder),
         "family": family,
+        "main_results": True,  # an entry of a study family sets no benchmarking conditions
         "held": {scored_object: file for scored_object, (_, file) in held.items()},
         "wrote": {
             scored_object: f"{str(wrote).rstrip('/')}/{HELD_FILES[scored_object].format(**names)}"

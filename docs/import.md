@@ -168,6 +168,7 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `timing` | an entry whose freeze is not earlier than the start of its test read |
 | `digest` | an entry not under the digest of its own conditions, or not reproduced byte for byte by a second writing |
 | `one conditions` | a roster entry under more than one conditions digest at one rung and grain |
+| `benchmarking conditions` | a roster entry in a block of a table whose imported entries are not at one set of conditions, or whose first declaration the record refused |
 | `two reads` | an entry whose validation and test reads were given different values of a setting the table does not list as one that may differ |
 | `places` | an entry that holds a local path, a device or a host name |
 | `cut parity` | an entry whose saved ranking, cut at the imported cut by this harness, is not its saved prediction |
@@ -178,6 +179,12 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 `re-scoring` is asked only where `--truth` holds the corpus (`<rung>/<variant>/seed=<k>` with
 its `graphs` folder), so the dry run is run on a host that holds truth and has the scoring
 environment built. A score is compared as it is written, so an integer is not a float.
+
+The import sets each roster entry's first benchmarking conditions: the conditions of its
+imported main results, one declaration per entry and block of a table (a rung, a variant and
+a grain), written through the record's own door under `--out`, with the import named as what
+declared them. A later benchmarking plan that names other conditions for the entry and block
+must say that it replaces them. Results of a study family declare none.
 
 Two things are printed that are not checks: how many entries hold a setting whose value at
 the validation read was another one, by setting; and the saved predictions, by where their
@@ -199,6 +206,8 @@ listed. Every count is zero, and the command exits with status 0.
   harness recorded (rungs l and xl) and 120 were hashed at the import (rungs xs, s and m,
   which ran on the laptop and were never pushed). None is not held.
 - `cut parity` compared all 100 entries and `table parity` 280 numbers.
+- 20 first benchmarking conditions were declared: the two floors, at both grains, on the five
+  rungs. `tbh record check` on the scratch record then finds 100 entries and no problem.
 - `re-scoring` compared 120 files: both scored objects of the 60 entries of the three smallest
   rungs.
 - 80 entries, the floors of the four larger rungs, hold a validation value of `num_sequences`
@@ -209,7 +218,7 @@ listed. Every count is zero, and the command exits with status 0.
 
 ## Not built yet
 
-The first benchmarking conditions; the four study families; the other families (the external
-methods, the reference method with its baselines, root cause). No entry is proposed, and
+The four study families; the other families (the external methods, the reference method
+with its baselines, root cause). No entry is proposed, and
 nothing is written under `record/`, before every check passes and the owner has ruled on the
 rows of the classification that the entries depend on.
