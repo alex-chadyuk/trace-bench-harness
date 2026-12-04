@@ -36,9 +36,10 @@ with a declaration (`adapter.toml`), a program, an environment recipe and a list
 deviations. One adapter may hold several roster entries.
 
 **adapter contract** (this harness). How the harness runs every adapter's program: as a
-separate process, given a stage, a roster entry, a grain, a split, an inputs folder, a
-settings file and an output folder, all required. The program never imports the harness or the
-benchmark and never sees truth, a cut or a validation score.
+separate process, given a stage, a roster entry, a grain, a split, the seed of its corpus, an
+inputs folder, a settings file and an output folder, all required. The grain, the split and
+the seed are told to the program and are not settings. The program never imports the harness
+or the benchmark and never sees truth, a cut or a validation score.
 
 **adapter version** (this harness). The version a result carries. It changes when the
 algorithm's pinned code or the adapter changes. Version 0 is reserved for imported results;
@@ -1022,7 +1023,8 @@ projection of the mechanism over tokens, one per grain (`graphs/scoring-target.j
 `graphs/scoring-target-session.json`). Every edge has a strength.
 
 **seed** (benchmark). The integer a corpus is generated with. Every rung has seeds 0 to 4. In
-this harness it is a coordinate of an entry.
+this harness it is a coordinate of an entry, never a setting: the harness tells every method
+program the seed of its corpus, and a method that draws random numbers draws them from it.
 
 **select** (method: reference). Which traces of a case are read: `window` (the trace starts
 inside the fault window; used on the ranking axis) or `post-nonok` (rule R; used on the trace
