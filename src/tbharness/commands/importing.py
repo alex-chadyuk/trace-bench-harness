@@ -1,0 +1,206 @@
+"""`tbh import`: the import of the earlier harness's landed results."""
+
+import json
+from pathlib import Path
+
+from .. import coords
+from ..bench import call, pins
+from ..cli import add_group
+from ..importer import classify, dryrun, entries, index, source
+from ..scenarios import structure
+from ..transfer import local
+
+
+def _exported(args):
+    """The exported trees of the import's source, under `--tree`."""
+    found = source.load(args.root, args.name)
+    trees = {scenario: args.tree / folder for scenario, folder in found.trees.items()}
+    for scenario, folder in trees.items():
+        if not folder.is_dir():
+            raise source.ImportRefused(
+                f"{args.tree} holds no {scenario} tree ({folder.relative_to(args.tree)}); "
+                "export the tag first: tbh import export"
+            )
+    return trees
+
+
+def _run_export(args):
+    found = source.load(args.root, args.name)
+    trees = source.export(found, args.clone, args.tree)
+    print(f"exported {found.tag} ({found.commit[:16]}) to {args.tree}: {sorted(trees)}")
+    return 0
+
+
+def _run_index(args):
+    built = index.build(_exported(args))
+    if args.out.exists():
+        raise source.ImportRefused(f"{args.out} already exists")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(built, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    for scenario, commands in built.items():
+        records = sum(entry["records"] for entry in commands.values())
+        print(f"{scenario}: {records} run records of {len(commands)} commands")
+    print(f"{len(index.arguments(built))} pairs of command and argument; written to {args.out}")
+    return 0
+
+
+def _run_classify(args):
+    trees = _exported(args)
+    table = classify.load(args.root, args.name)
+    counts = classify.check(table, index.build(trees), trees)
+    print(json.dumps({"classified": sum(counts.values()), "by_class": counts}, sort_keys=True))
+    print(f"{len(table['review'])} rows are marked for the owner's review")
+    return 0
+
+
+def _rescorer(args):
+    """Scores a held prediction file again, in the scoring environment of the entry's
+    benchmark version, against the corpus's truth under `--truth`. None where that corpus is
+    not there with its truth."""
+    work = args.out / "rescored"
+
+    def rescore(document, scored_object, file):
+        where = document["coordinates"]
+        truth = args.truth / where["rung"] / where["variant"] / f"seed={where['seed']}"
+        if not (truth / "graphs").is_dir():
+            return None
+        name, arguments = structure.call(scored_object, file.name, document["conditions"]["grain"])
+        folder = work / file.parent.name / where["rung"] / f"seed={where['seed']}"
+        folder.mkdir(parents=True, exist_ok=True)
+        given = folder / f"{file.stem}.args.json"
+        given.write_text(json.dumps(arguments, sort_keys=True), encoding="utf-8")
+        result = call.score(
+            args.root,
+            pins.pin(args.root, where["benchmark"]),
+            where["scenario"],
+            name,
+            file.parent,
+            truth,
+            given,
+            folder / f"{file.stem}.score.json",
+        )
+        return result["output"]
+
+    return rescore
+
+
+def _run_dry_run(args):
+    _exported(args)
+    if not coords.is_time(args.now):
+        raise source.ImportRefused(f"--now {args.now!r} is not a UTC time, YYYY-MM-DDTHH:MM:SSZ")
+    if not args.held.is_dir():
+        raise source.ImportRefused(f"{args.held} is not a folder")
+    importing = entries.Import(
+        source.load(args.root, args.name),
+        classify.load(args.root, args.name),
+        args.tree,
+        args.held,
+    )
+    report = dryrun.run(
+        importing, args.out, local.FolderStore(args.staging), args.now, _rescorer(args)
+    )
+    print(
+        f"{report['cells']} landed cells; {report['entries']} entries written to {args.out}; "
+        f"{report['score_files']['listed as not imported']} of "
+        f"{report['score_files']['in the tag']} score files listed as not imported"
+    )
+    for name, found in report["checks"].items():
+        print(f"{found['count']:6d}  {name} (of {found['of']})")
+        for example in found["examples"]:
+            print(f"        {example}")
+    for name in report["not_run_yet"]:
+        print(f"not run yet: {name}")
+    return 0 if report["passes"] else 1
+
+
+def _common(parser):
+    parser.add_argument("--root", required=True, type=Path, help="the harness checkout")
+    parser.add_argument("--name", required=True, help="the import, a folder under imports/")
+    parser.add_argument(
+        "--tree", required=True, type=Path, help="the folder the tag is exported to"
+    )
+
+
+def register(commands):
+    parser = commands.add_parser(
+        "import",
+        help="the import of the earlier harness's landed results",
+        description=(
+            "The earlier harness's results are imported from one tagged commit of its "
+            "repository, as entries at adapter version 0. The import reads tracked files of "
+            "that commit only, and stops at anything its classification does not name."
+        ),
+    )
+    group = add_group(parser, "import_command")
+
+    export = group.add_parser(
+        "export",
+        help="write the tag's tracked result files to a new folder",
+        description=(
+            "Exports the result trees of the import's source commit from a local clone that "
+            "holds it. The clone's working tree is not read."
+        ),
+    )
+    _common(export)
+    export.add_argument(
+        "--clone", required=True, type=Path, help="a local clone that holds the commit"
+    )
+    export.set_defaults(handler=_run_export)
+
+    indexed = group.add_parser(
+        "index",
+        help="list every run record of the exported tag, by command and argument",
+        description=(
+            "Writes the index to --out, outside the repository: it holds values of the "
+            "earlier harness's arguments, local paths among them, and is never tracked."
+        ),
+    )
+    _common(indexed)
+    indexed.add_argument("--out", required=True, type=Path, help="where to write the index")
+    indexed.set_defaults(handler=_run_index)
+
+    classified = group.add_parser(
+        "classify",
+        help="check the classification against the exported tag; refuse what it does not cover",
+        description=(
+            "Refuses, naming it: an argument of the tag's records that the classification "
+            "does not name; a row of the classification that no record matches; and a value "
+            "that would be kept in an entry and holds a path or a private identifier."
+        ),
+    )
+    _common(classified)
+    classified.set_defaults(handler=_run_classify)
+
+    dry = group.add_parser(
+        "dry-run",
+        help="write the whole import to a new scratch folder and check it",
+        description=(
+            "Writes every entry the import would propose under --out, through the record's "
+            "own landing, with not-imported.json and report.json beside them, and prints one "
+            "count per check. Every count must be zero before an entry is proposed; the "
+            "exit status is 1 until then. Nothing is written into the repository. Held "
+            "prediction files are scored again where --truth holds their corpus, so the "
+            "host that runs this holds truth and the scoring environment must be built."
+        ),
+    )
+    _common(dry)
+    dry.add_argument(
+        "--held",
+        required=True,
+        type=Path,
+        help="the folder that holds prediction files, laid out as the earlier work folders",
+    )
+    dry.add_argument(
+        "--staging", required=True, type=Path, help="a folder store the held files are put in"
+    )
+    dry.add_argument(
+        "--truth",
+        required=True,
+        type=Path,
+        help="corpora with their truth, as <rung>/<variant>/seed=<k>; others are not re-scored",
+    )
+    dry.add_argument("--out", required=True, type=Path, help="a new folder for the dry run")
+    dry.add_argument(
+        "--now", required=True, help="the time the staged files' receipts carry (UTC, ...Z)"
+    )
+    dry.set_defaults(handler=_run_dry_run)

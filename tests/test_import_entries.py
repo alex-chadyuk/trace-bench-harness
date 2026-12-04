@@ -1,0 +1,623 @@
+"""The import's entry writer and its dry run (plan D7; Verification, M4).
+
+"The import fails closed": nothing reaches an entry that the classification does not name,
+and no entry is proposed before the dry run of the whole import and every check on it pass.
+Each check prints a count that must be zero; each test below breaks the earlier harness's
+records in one way and reads the count that moves.
+
+The earlier harness's repository is not needed: `Earlier` builds an exported tag in its
+form, with the floors of five seeds, their freezes, validation steps and table, one cell of
+another family, a per-sequence score and a root-cause score."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from tbharness import cli, conditions, manifest, summary
+from tbharness.importer import classify, dryrun, entries, source
+from tbharness.importer.source import ImportRefused
+from tbharness.record import formats
+from tbharness.scenarios import structure
+from tbharness.transfer.local import FolderStore
+
+NAME = "earlier-2026"
+NOW = "2026-12-04T05:00:00Z"
+COMMIT = "9" * 40
+STRUCTURE, ROOTCAUSE = "bench/structure", "bench/rootcause"
+SOURCE = f"""
+repository = "https://example.org/earlier-harness"
+commit = "{COMMIT}"
+tag = "submitted"
+exported = ["results", "freezes", "tables"]
+
+[trees]
+structure = "{STRUCTURE}"
+rootcause = "{ROOTCAUSE}"
+"""
+TABLE = """
+review = []
+
+[arguments]
+ordering = "setting"
+num_sequences = "setting"
+sequence_sample = "setting"
+max_len = "setting"
+cells = "cut"
+freeze = "freeze"
+corpus = "coordinate"
+rung = "coordinate"
+variant = "coordinate"
+seed = "coordinate"
+split = "coordinate"
+repo = "coordinate"
+revision = "coordinate"
+grain = "grain"
+grains = "grain"
+arms = "entry"
+cell = "entry"
+floor_taus = "sweep"
+val_tables = "provenance"
+replica = "place"
+output_folder = "mechanics"
+run_dir = "mechanics"
+sweep_dir = "mechanics"
+
+[commands]
+"""
+ARMS = ("floor/bigram", "floor/topology")
+CUTS = {"floor/bigram": 0.0, "floor/topology": 0.07}
+SETTINGS = {"max_len": 64, "num_sequences": 0, "ordering": "end", "sequence_sample": "head"}
+SEEDS = range(5)
+
+
+def _write(path, document):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(document, sort_keys=True), encoding="utf-8")
+
+
+def _edit(path, change):
+    document = json.loads(path.read_text(encoding="utf-8"))
+    change(document)
+    path.write_text(json.dumps(document, sort_keys=True), encoding="utf-8")
+
+
+def _meta(command, minute, replica=None):
+    meta = {
+        "command": command,
+        "started": f"2026-10-10T02:{minute:02d}:00Z",
+        "finished": f"2026-10-10T02:{minute:02d}:30Z",
+        "git_commit": {"sha": "8" * 40, "dirty": False},
+        "tool": "earlier-harness",
+        "tool_version": "0.1.0",
+        "tracebench": "0.3.0",
+        "wall_clock_s": 30.0,
+        "platform": "Linux x86_64",
+        "n_cpu": 4,
+        "host_ram_gb": 15.0,
+        "gpu_name": "none",
+        "peak_rss_bytes": 1000,
+        "peak_device_bytes": 0,
+        "environment_export": ["packaging @ file:///srv/build/work"],
+    }
+    if replica is not None:
+        meta["replica"] = replica
+    return meta
+
+
+def _score(seed, arm):
+    base = 0.3 + 0.01 * seed + (0.2 if arm == "floor/topology" else 0.0)
+    return {
+        "directed": {"f1": base, "shd": 100 + seed},
+        "skeleton": {"f1": base + 0.05, "shd": 90 + seed},
+        "bidirected": {"recall": 0.0},
+        "orientation": {"accuracy": 0.8},
+        "shd_mixed": 110 + seed,
+    }
+
+
+def _ranking_score(seed):
+    return {"auroc": {"directed": 0.6 + 0.01 * seed}, "average_precision": {"directed": 0.2}}
+
+
+class Earlier:
+    """An exported tag in the earlier harness's form, under `folder`, and the work folders
+    that hold its prediction files, under `held`."""
+
+    def __init__(self, tmp_path):
+        self.folder = tmp_path / "tree"
+        self.held = tmp_path / "held"
+        self.root = tmp_path / "checkout"
+        self.tmp = tmp_path
+        (self.root / "imports" / NAME).mkdir(parents=True)
+        (self.root / "imports" / NAME / "source.toml").write_text(SOURCE)
+        (self.root / "imports" / NAME / "classification.toml").write_text(TABLE)
+        for seed in SEEDS:
+            self._corpus(seed)
+        self._table()
+        # a cell of a family that is not written, and a root-cause score
+        other = self.corpus(0) / "trace/core/shipped/frozen/request"
+        _write(other / "annotate.json", {"arm_class": "reference"})
+        _write(other / "score.json", {})
+        _write(self.folder / ROOTCAUSE / "results/xs/latent/seed=0/rca-x/score-rca.json", {})
+
+    def corpus(self, seed):
+        return self.folder / STRUCTURE / "results" / "xs" / "latent" / f"seed={seed}"
+
+    def cell(self, seed, arm):
+        return self.corpus(seed) / arm / "none" / "frozen" / "request"
+
+    def work(self, seed, step):
+        return f"out/floors-xs-s{seed}/{step}"
+
+    def freeze(self, seed):
+        return self.folder / STRUCTURE / f"freezes/2026-10-10-xs-latent-s{seed}-floors.json"
+
+    def _run(self, folder, command, arguments, results, meta):
+        _write(folder / "run" / "arguments.json", {"command": command, "arguments": arguments})
+        _write(folder / "run" / "results.json", {"status": "ok", **results})
+        _write(folder / "run" / "run_meta.json", meta)
+
+    def _corpus(self, seed):
+        corpus_id = f"xs/latent/seed={seed}"
+        instance = f"corpora/instances/{corpus_id}"
+        freeze_path = f"freezes/2026-10-10-xs-latent-s{seed}-floors.json"
+        frozen = {"path": freeze_path, "sha": "7" * 40, "committed_at": "2026-10-09T22:05:00-04:00"}
+        replica = "local-floors" if seed else "bench-26-10-10-floors.tfvars"
+        read = {**SETTINGS, "arms": list(ARMS), "corpus": instance, "grain": "request"}
+        read |= {"replica": replica, "rung": "xs", "seed": seed}
+        sweep = self.corpus(seed) / "floors-val-sweep"
+        self._run(
+            sweep / "floors-val-request",
+            "floors",
+            {**read, "split": "val", "cells": ["none"], "freeze": None}
+            | {"output_folder": self.work(seed, "val-request")},
+            {},
+            _meta("floors", 1, replica),
+        )
+        self._run(
+            sweep / "pull-score",
+            "pull",
+            {"repo": "lab/bench", "revision": "v0.3.0", "rung": "xs", "seed": seed}
+            | {"variant": "latent", "output_folder": self.work(seed, "pull-score")},
+            {},
+            _meta("pull", 0),
+        )
+        self._run(
+            sweep / "scoresweep-request",
+            "scoresweep",
+            {"corpus": instance, "floor_taus": [0.0, 0.07], "grains": ["request"]}
+            | {"sweep_dir": self.work(seed, "val-request")}
+            | {"output_folder": self.work(seed, "scoresweep-request")},
+            {},
+            _meta("scoresweep", 2),
+        )
+        self._run(
+            self.corpus(seed) / "floors-freeze",
+            "freeze",
+            {"rung": "xs", "seed": seed, "variant": "latent"}
+            | {"val_tables": [self.work(seed, "scoresweep-request") + "/val-table.json"]}
+            | {"output_folder": f"results/{corpus_id}/floors-freeze"},
+            {"freeze": freeze_path},
+            _meta("freeze", 3),
+        )
+        _write(
+            self.freeze(seed),
+            {
+                "corpus_id": corpus_id,
+                "frozen_at": "2026-10-10T02:03:30Z",
+                "val_tables": [{"name": "val-table.json", "sha256": "a" * 64}],
+                "cells": {
+                    f"{arm}/none/frozen/request": {"tau": CUTS[arm], "val_directed_f1": 0.3}
+                    for arm in ARMS
+                },
+            },
+        )
+        self._run(
+            self.corpus(seed) / "test-read" / "floors-request",
+            "floors",
+            {**read, "split": "test", "freeze": freeze_path}
+            | {"cells": [f"{arm}/none/frozen/request={CUTS[arm]}" for arm in ARMS]}
+            | {"output_folder": self.work(seed, "test-request")},
+            {
+                "freeze": frozen,
+                "facts": {arm: {"n_pairs": 3} for arm in ARMS},
+                "inputs": {arm: ["views/end-request"] for arm in ARMS},
+            },
+            _meta("floors", 10, replica),
+        )
+        for arm in ARMS:
+            cell = f"{arm}/none/frozen/request"
+            folder = self.cell(seed, arm)
+            score = _score(seed, arm)
+            _write(folder / "score.json", score)
+            _write(folder / "score-ranking.json", _ranking_score(seed))
+            _write(
+                folder / "annotate.json",
+                {
+                    "arm": arm,
+                    "arm_class": "floor",
+                    "budget": None,
+                    "cell": cell,
+                    "corpus_id": corpus_id,
+                    "coverage": {"reachable_recall_ceiling": 0.5},
+                    "cut": "frozen",
+                    "frozen": {"N": 0, "c": 0, "g": 0, "tau": CUTS[arm], "freeze": frozen},
+                    "grain": "request",
+                    "path": "none",
+                    "probe": arm.split("/")[1],
+                    "rung": "xs",
+                    "score": score,
+                    "score_ranking": _ranking_score(seed),
+                    "seed": seed,
+                    "split": "test",
+                    "tool_version": "0.3.0",
+                    "variant": "latent",
+                },
+            )
+            self._run(
+                folder,
+                "annotate",
+                {"cell": cell, "corpus": instance, "run_dir": self.work(seed, "test-request")}
+                | {"output_folder": f"results/{corpus_id}/{cell}"},
+                {},
+                _meta("annotate", 12),
+            )
+            slug = arm.replace("/", "-")
+            ranking = {
+                "directed": [
+                    {"src": "1:ok", "dst": "2:ok", "score": 0.5},
+                    {"src": "2:ok", "dst": "3:ok", "score": 0.07},
+                    {"src": "3:ok", "dst": "1:ok", "score": 0.01 * (seed + 1)},
+                ],
+                "bidirected": [],
+                "meta": {"arm": arm},
+            }
+            work = self.held / self.work(seed, "test-request")
+            _write(work / f"ranking-request-{slug}-none.json", ranking)
+            _write(
+                work / f"prediction-request-{slug}-none-frozen.json",
+                {**structure.cut(ranking, CUTS[arm]), "meta": {"arm": arm}},
+            )
+        _write(self.cell(seed, ARMS[0]) / "seqscore-adjacent" / "seqscore.json", {"f1": 0.1})
+
+    def table(self):
+        return self.folder / STRUCTURE / "tables" / "xs-latent" / "xs-latent.json"
+
+    def _table(self):
+        cells = {}
+        for arm in ARMS:
+            flat = {}
+            for seed in SEEDS:
+                score = _score(seed, arm) | _ranking_score(seed)
+                for axis, value in score.items():
+                    for key, number in value.items() if isinstance(value, dict) else [("", value)]:
+                        flat.setdefault(f"{axis}.{key}".rstrip("."), []).append(float(number))
+            metrics = {
+                metric: {"metric": metric, "values": values, **summary.five_seed_summary(values)}
+                for metric, values in flat.items()
+            }
+            metrics["coverage.reachable_recall_ceiling"] = {"mean": 0.5, "values": [0.5] * 5}
+            cells[f"{arm}/none/frozen/request"] = {
+                "corpus_ids": [f"xs/latent/seed={seed}" for seed in SEEDS],
+                "metrics": metrics,
+            }
+        _write(self.table(), {"cells": cells})
+
+    def importing(self):
+        return entries.Import(
+            source.load(self.root, NAME), classify.load(self.root, NAME), self.folder, self.held
+        )
+
+    def dry_run(self, name, rescore=None):
+        staging = self.tmp / f"staging-{name}"
+        staging.mkdir()
+        return dryrun.run(
+            self.importing(),
+            self.tmp / f"out-{name}",
+            FolderStore(staging),
+            NOW,
+            rescore or landed_again,
+        )
+
+
+def landed_again(document, scored_object, file):
+    """A scorer that gives every held file its landed score back, for the corpora of seeds
+    0 to 3; seed 4's truth is not held."""
+    if document["coordinates"]["seed"] == 4:
+        return None
+    return json.loads(json.dumps(document["scores"][scored_object]["output"]))
+
+
+@pytest.fixture
+def earlier(tmp_path):
+    return Earlier(tmp_path)
+
+
+def _counts(report):
+    return {name: found["count"] for name, found in report["checks"].items()}
+
+
+def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
+    report = earlier.dry_run("a")
+    assert _counts(report) == dict.fromkeys(report["checks"], 0)
+    assert sorted(report["checks"]) == [
+        "closure",
+        "cut parity",
+        "digest",
+        "landing",
+        "not walked",
+        "one conditions",
+        "places",
+        "re-scoring",
+        "table parity",
+        "timing",
+        "two reads",
+    ]
+    assert (report["cells"], report["entries"]) == (11, 10)
+    assert report["score_files"] == {
+        "in the tag": 27,
+        "in an entry": 20,
+        "listed as not imported": 7,
+    }
+    assert report["checks"]["cut parity"]["of"] == 10
+    assert report["checks"]["table parity"]["of"] == 2 * 9  # the scorer's numbers of two cells
+    assert report["checks"]["re-scoring"]["of"] == 16  # two files of eight entries with truth
+    # checks that are not built yet keep the dry run from passing
+    assert report["not_run_yet"] and report["passes"] is False
+    out = earlier.tmp / "out-a"
+    listed = json.loads((out / dryrun.NOT_IMPORTED).read_text())["not_imported"]
+    assert [(item["reason"], item["count"]) for item in listed] == [
+        (dryrun.PER_SEQUENCE, 5),
+        ("family not imported yet: reference", 1),
+        (dryrun.ROOT_CAUSE, 1),
+    ]
+    assert len(list((out / "record").rglob("v0-*.json"))) == 10
+    # one conditions digest for the five seeds of a roster entry
+    assert len(list((out / "record").rglob("conditions.json"))) == 2
+
+
+def test_an_entry_holds_what_the_classification_names_and_reads_back(earlier):
+    importing = earlier.importing()
+    document, facts = entries.entry(importing, earlier.cell(0, "floor/topology"))
+    assert document["conditions"] == {"settings": SETTINGS, "grain": "request", "data": "whole"}
+    assert document["conditions_digest"] == conditions.digest(document["conditions"])
+    assert document["coordinates"] == {
+        "scenario": "structure",
+        "entry": "floor/topology/none/frozen",
+        "benchmark": "0.3.0",
+        "rung": "xs",
+        "variant": "latent",
+        "seed": 0,
+        "split": "test",
+    }
+    freeze = document["freeze"]
+    assert freeze["cut"] == {"rule": entries.CUT_RULE, "value": 0.07} and freeze["chosen"] == {}
+    assert (freeze["time"], document["test_read_started"]) == (
+        "2026-10-10T02:03:30Z",
+        "2026-10-10T02:10:00Z",
+    )
+    assert [(step["step"], step["place"]) for step in document["steps"]] == [
+        ("validation-pull", manifest.NO_REPLICA_NAMED),
+        ("validation-read", "replica:bench-26-10-10-floors"),
+        ("validation-scoring", manifest.NO_REPLICA_NAMED),
+        ("freeze", manifest.NO_REPLICA_NAMED),
+        ("test-read", "replica:bench-26-10-10-floors"),
+        ("score", manifest.NO_REPLICA_NAMED),
+    ]
+    assert document["steps"][3]["hashes"] == {"val_tables[0]": "a" * 64}
+    assert document["versions"]["dataset_revision"] == "v0.3.0"
+    assert document["budget"]["actual"] == {"amount": 180.0, "unit": "seconds"}
+    assert set(document["predictions"]) == {structure.TYPE_LEVEL, structure.RANKING}
+    assert document["predictions"][structure.RANKING]["hashed"] == "at import"
+    assert document["scores"][structure.TYPE_LEVEL]["output"] == _score(0, "floor/topology")
+    # every tracked file it was built from is named, and nothing of a build path came along
+    paths = [record["path"] for record in document["imported_from"]["records"]]
+    assert len(paths) == 22 and all(path.startswith(STRUCTURE) for path in paths)
+    assert "environment_export" not in json.dumps(document)
+    assert document["unscored"]["annotate"]["coverage"] == {"reachable_recall_ceiling": 0.5}
+    assert facts["validation_settings"] == SETTINGS
+    # a run off the cloud, by the earlier harness's word for it
+    local, _ = entries.entry(importing, earlier.cell(1, "floor/bigram"))
+    assert local["steps"][4]["place"] == manifest.OFF_CLOUD
+    # the reader of its format takes it once its prediction files carry their receipts
+    for item in document["predictions"].values():
+        item["receipt"] = {"checked": NOW}
+    read = formats.reader(document, "the entry").read(document, "the entry")
+    assert read.format == 0 and read.stamp == "v0"
+
+
+def test_an_argument_the_table_does_not_name_stops_the_import(earlier):
+    record = earlier.corpus(2) / "test-read" / "floors-request" / "run" / "arguments.json"
+    _edit(record, lambda d: d["arguments"].update(brand_new_argument=1))
+    with pytest.raises(ImportRefused, match="'brand_new_argument' .* is not classified"):
+        earlier.dry_run("a")
+
+
+def test_a_kept_value_that_reads_as_a_path_stops_the_import(earlier):
+    record = earlier.corpus(2) / "test-read" / "floors-request" / "run" / "arguments.json"
+    _edit(record, lambda d: d["arguments"].update(ordering="views/end"))
+    with pytest.raises(ImportRefused, match="'ordering' .* reads as a path"):
+        earlier.dry_run("a")
+
+
+def test_a_field_of_the_score_record_the_import_does_not_know_stops_it(earlier):
+    _edit(earlier.cell(2, "floor/bigram") / "annotate.json", lambda d: d.update(new_field=1))
+    with pytest.raises(ImportRefused, match=r"\['new_field'\], which the import does not know"):
+        earlier.dry_run("a")
+
+
+def test_two_reads_given_different_settings_are_counted(earlier):
+    record = earlier.corpus(3) / "floors-val-sweep" / "floors-val-request" / "run"
+    _edit(record / "arguments.json", lambda d: d["arguments"].update(num_sequences=5000))
+    counts = _counts(earlier.dry_run("a"))
+    assert counts.pop("two reads") == 2 and set(counts.values()) == {0}
+
+
+def test_seeds_under_two_conditions_are_counted(earlier):
+    for step in ("floors-val-sweep/floors-val-request", "test-read/floors-request"):
+        record = earlier.corpus(3) / step / "run" / "arguments.json"
+        _edit(record, lambda d: d["arguments"].update(num_sequences=5000))
+    counts = _counts(earlier.dry_run("a"))
+    assert counts.pop("one conditions") == 2 and set(counts.values()) == {0}
+
+
+def test_a_freeze_that_is_not_earlier_than_its_test_read_is_counted_and_does_not_land(earlier):
+    _edit(earlier.freeze(4), lambda d: d.update(frozen_at="2026-10-10T02:10:00Z"))
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    assert (counts["timing"], counts["landing"], report["entries"]) == (2, 2, 8)
+    assert "is not earlier than the start of the test" in report["checks"]["landing"]["examples"][0]
+    # its score files are then in no entry and in no list: the import is not closed
+    assert counts["closure"] == 4
+
+
+def test_a_saved_prediction_that_is_not_the_cut_of_its_ranking_is_counted(earlier):
+    file = earlier.held / earlier.work(1, "test-request")
+    _edit(file / "prediction-request-floor-bigram-none-frozen.json", lambda d: d["directed"].pop())
+    counts = _counts(earlier.dry_run("a"))
+    assert counts.pop("cut parity") == 1 and set(counts.values()) == {0}
+
+
+def test_a_prediction_file_that_is_not_held_is_said_so_and_not_compared(earlier):
+    file = earlier.held / earlier.work(1, "test-request")
+    (file / "ranking-request-floor-bigram-none.json").unlink()
+    report = earlier.dry_run("a")
+    assert set(_counts(report).values()) == {0}
+    assert report["checks"]["cut parity"]["of"] == 9
+    document, _ = entries.entry(earlier.importing(), earlier.cell(1, "floor/bigram"))
+    assert document["predictions"][structure.RANKING] == {
+        "held": False,
+        "reason": "not among the files held at the import",
+    }
+
+
+@pytest.mark.parametrize("field", ["mean", "p90", "values"])
+def test_a_table_number_the_entries_do_not_give_back_is_counted(earlier, field):
+    def change(table):
+        stated = table["cells"]["floor/bigram/none/frozen/request"]["metrics"]["directed.f1"]
+        stated[field] = [0.0] * 5 if field == "values" else stated[field] + 1e-12
+
+    _edit(earlier.table(), change)
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    assert counts.pop("table parity") == 1 and set(counts.values()) == {0}
+    assert report["checks"]["table parity"]["examples"] == [
+        "xs-latent: floor/bigram/none/frozen/request: directed.f1"
+    ]
+
+
+def test_a_count_the_table_holds_as_a_float_is_the_scorers_integer(earlier):
+    """`directed.shd` is an integer in a score file and a float in the earlier table."""
+    table = json.loads(earlier.table().read_text())
+    stated = table["cells"]["floor/bigram/none/frozen/request"]["metrics"]["directed.shd"]
+    assert stated["values"] == [100.0, 101.0, 102.0, 103.0, 104.0]
+    assert _counts(earlier.dry_run("a"))["table parity"] == 0
+
+
+def test_a_held_prediction_that_does_not_re_score_to_its_landed_score_is_counted(earlier):
+    def one_differs(document, scored_object, file):
+        output = landed_again(document, scored_object, file)
+        where = document["coordinates"]
+        if (where["seed"], where["entry"], scored_object) == (
+            2,
+            "floor/bigram/none/frozen",
+            structure.TYPE_LEVEL,
+        ):
+            output["directed"]["f1"] += 1e-15
+        return output
+
+    report = earlier.dry_run("a", one_differs)
+    counts = _counts(report)
+    assert counts.pop("re-scoring") == 1 and set(counts.values()) == {0}
+    assert report["checks"]["re-scoring"]["examples"][0].endswith(
+        "seed=2/floor/bigram/none/frozen/request: type-level"
+    )
+
+    # an integer the scorer wrote as a float is a different output: scores are compared as written
+    def as_float(document, scored_object, file):
+        text = json.dumps(landed_again(document, scored_object, file))
+        return json.loads(text.replace('"shd": 100}', '"shd": 100.0}'))
+
+    # seed 0's directed distance, for both floors
+    assert _counts(earlier.dry_run("b", as_float))["re-scoring"] == 2
+
+
+def test_a_score_file_nothing_accounts_for_is_counted(earlier):
+    _write(earlier.corpus(0) / "stray" / "score.json", {})
+    counts = _counts(earlier.dry_run("a"))
+    assert counts.pop("closure") == 1 and set(counts.values()) == {0}
+
+
+def test_a_cell_whose_test_read_cannot_be_found_is_counted_and_listed(earlier):
+    record = earlier.corpus(2) / "test-read" / "floors-request" / "run" / "arguments.json"
+    _edit(record, lambda d: d["arguments"].update(output_folder="out/elsewhere"))
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    assert counts.pop("not walked") == 2 and report["entries"] == 8
+    assert (
+        "0 run records of the corpus wrote to the folder it names"
+        in (report["checks"]["not walked"]["examples"][0])
+    )
+    # table parity then finds a table row whose seeds the entries do not cover
+    assert counts.pop("table parity") == 2 and set(counts.values()) == {0}
+
+
+@pytest.mark.parametrize(
+    ("value", "kind"),
+    [("/opt/models/a", "a local path"), ("cuda:0", "a device"), ("ip-10-0-0-7", "a host name")],
+)
+def test_an_entry_that_holds_a_path_a_device_or_a_host_name_is_counted(earlier, value, kind):
+    _edit(earlier.cell(0, "floor/bigram") / "annotate.json", lambda d: d.update(probe=value))
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    assert counts.pop("places") == 1 and set(counts.values()) == {0}
+    assert kind in report["checks"]["places"]["examples"][0]
+
+
+def test_a_cut_the_records_disagree_on_is_not_imported(earlier):
+    _edit(
+        earlier.freeze(0), lambda d: d["cells"]["floor/bigram/none/frozen/request"].update(tau=0.5)
+    )
+    report = earlier.dry_run("a")
+    assert _counts(report)["not walked"] == 1
+    assert "the cut in the freeze" in report["checks"]["not walked"]["examples"][0]
+
+
+def test_the_dry_run_writes_to_a_new_folder_and_the_same_bytes_twice(earlier):
+    earlier.dry_run("a")
+    earlier.dry_run("b")
+    first = {
+        p.relative_to(earlier.tmp / "out-a"): p.read_bytes()
+        for p in (earlier.tmp / "out-a").rglob("*")
+        if p.is_file()
+    }
+    second = {
+        p.relative_to(earlier.tmp / "out-b"): p.read_bytes()
+        for p in (earlier.tmp / "out-b").rglob("*")
+        if p.is_file()
+    }
+    assert first == second and len(first) == 14
+    with pytest.raises(ImportRefused, match="already exists"):
+        dryrun.run(
+            earlier.importing(), earlier.tmp / "out-a", FolderStore(earlier.tmp), NOW, landed_again
+        )
+
+
+def test_the_command_prints_one_count_per_check(earlier, capsys):
+    staging = earlier.tmp / "staging"
+    staging.mkdir()
+    common = ["--root", str(earlier.root), "--name", NAME, "--tree", str(earlier.folder)]
+    common += ["--held", str(earlier.held), "--staging", str(staging)]
+    common += ["--truth", str(earlier.tmp / "no-truth-here")]
+    out = str(earlier.tmp / "out")
+    assert cli.main(["import", "dry-run", *common, "--out", out, "--now", "yesterday"]) == 1
+    assert "is not a UTC time" in capsys.readouterr().err
+    # exit status 1 while checks remain that are not built
+    assert cli.main(["import", "dry-run", *common, "--out", out, "--now", NOW]) == 1
+    printed = capsys.readouterr().out
+    assert "11 landed cells; 10 entries written" in printed
+    assert "     0  closure (of 27)" in printed and "not run yet: " in printed
+    assert "     0  re-scoring (of 0)" in printed  # no corpus's truth is held there
+    report = json.loads((Path(out) / dryrun.REPORT).read_text())
+    assert report["entries"] == 10

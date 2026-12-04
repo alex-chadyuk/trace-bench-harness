@@ -1,0 +1,22 @@
+# What this import reads: the results the earlier harness had landed when the benchmark
+# paper was submitted. Tracked files of this one commit, and nothing else of that repository.
+
+repository = "https://github.com/Mathugo/seq2cause"
+commit = "9d1f66767bc634b14df2e94002ad78afe1cc5af0"
+tag = "paper-submission-2026-11-14"
+# The folders of each tree that hold what is imported: the main results, the freezes, the
+# four study families of the structure tree (start view, context, view order, sensitivity),
+# and the earlier harness's own tables, which the imported entries must reproduce.
+exported = [
+    "results",
+    "freezes",
+    "tables",
+    "results-start",
+    "results-context",
+    "results-vieworder",
+    "results-sensitivity",
+]
+
+[trees]                               # scenario -> its result tree in that repository
+structure = "benchmarks/trace-bench"
+rootcause = "benchmarks/trace-bench-rca"

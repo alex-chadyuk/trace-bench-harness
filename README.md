@@ -107,6 +107,14 @@ tbh roster --root .
 and compares the result with the earlier harness's landed numbers exactly. The test workflow
 runs it on every pull request.
 
+## The import
+
+The results of the lab's earlier harness are imported as entries at adapter version 0. So
+far the import has its source, an index of the earlier run records, a draft of the table
+that says what each earlier argument is to this harness, the writer of the floors' entries,
+and a dry run that writes the whole import to a scratch folder and checks it. No entry has
+landed. `docs/import.md` describes them and what is still to build.
+
 ## Tests
 
 ```

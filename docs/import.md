@@ -1,0 +1,166 @@
+# The import of the earlier harness's results
+
+The lab's earlier harness lives in another repository. The results it had landed when the
+benchmark paper was submitted are imported into this record as entries at adapter version 0,
+in entry format 0 ([the results record](record.md)). Version 0 is never run by this harness:
+it is defined by the import, and its settings are exactly the ones the imported results
+carry, under the earlier names.
+
+`imports/predecessor-2026-11-14/` holds what defines the import:
+
+- `source.toml`: the repository, the one commit that is read, where its two result trees sit,
+  and which folders of each are read: the main results, the freezes, the four study families
+  and the earlier harness's own tables. The import reads tracked files of that commit and
+  nothing else.
+- `classification.toml`: what each argument of the earlier harness is to this one. **A draft,
+  for the owner's review.**
+
+## The classification
+
+The earlier harness recorded every run as a command with its arguments. The classification
+gives each argument of each command one class:
+
+| Class | What becomes of it |
+|---|---|
+| `setting` | Kept, under its earlier name, in an entry's conditions |
+| `chosen` | Kept, under its earlier name, among the freeze's chosen values |
+| `cut`, `freeze` | Kept in the entry's freeze |
+| `coordinate`, `grain`, `entry` | Say where the entry sits: its corpus, its grain, its roster entry |
+| `place` | Where a step ran |
+| `provenance` | Names an earlier record; carried as a source record where that file is tracked |
+| `sweep`, `scoring` | Not carried by an entry |
+| `mechanics` | Dropped: folders, interpreters, devices, workers, profiles |
+
+The table decides what version 0 calls a setting. With the written form of conditions and
+the schema of format 0, it fixes the address of every imported entry for good, so the import
+fails closed. It stops, naming the fault, at:
+
+- an argument found in the tag's records that the table does not classify;
+- a row of the table that no record matches;
+- a value that would be kept in an entry and reads as a path or holds a private identifier.
+
+## Checking it against the tag
+
+The tools need a local clone of the earlier harness's repository that holds the commit.
+
+```
+tbh import export   --root . --name predecessor-2026-11-14 --tree <new folder> --clone <clone>
+tbh import index    --root . --name predecessor-2026-11-14 --tree <folder> --out <index.json>
+tbh import classify --root . --name predecessor-2026-11-14 --tree <folder>
+```
+
+`export` writes the commit's tracked result files to a folder, with `git archive`: the
+clone's working tree, with its untracked run folders, is not read. `index` lists every run
+record by command and argument; the index holds local paths among the earlier arguments'
+values, so it is written outside the repository and never tracked. `classify` checks the
+table against the tag and prints how many arguments fall in each class.
+
+At the tag there are 8,256 run records of 32 commands, with 386 pairs of command and
+argument under 145 distinct names. The draft classifies all of them.
+
+## What a reading of the earlier source changed
+
+The first draft of the table was written from the recorded arguments alone: their names and
+the values they took. On 2026-12-03 every kept row, and every dropped row that could hide a
+setting, was read against the earlier harness's source and plans at the imported commit. The
+table records what was found beside each question (`[[review]]`, `found`). In short:
+
+- **`seed` is one name with three meanings.** In the freeze and fetch commands it is the
+  corpus's seed. In the floors and the external methods it is the seed of a uniform sample
+  that no landed run used. In the training, sweep and probe commands of the reference method
+  it is the run's random seed: the model's initial weights, the order of batches and the
+  particle sampling all follow it. The earlier plans fix it to the corpus's seed, and it
+  equals the corpus's seed in every record. It stays a coordinate, so that the five seeds of
+  a cell share their conditions; version 0's rule is then *a method's random seed is its
+  corpus's seed*, and a version 1 adapter needs that seed handed to it. The adapter contract
+  has no such argument yet.
+- **`num_sequences` is not one value per result.** From rung s up, the validation read took
+  half the test read's sample (10,000 against 20,000 at the request grain; 5,000 against
+  10,000 at the session grain). One conditions cannot say both. The dry run counts every
+  entry whose two reads differ (`two reads`) and that count is not zero.
+- **`noise` is not chosen on validation.** The earlier harness derives it from the entry's
+  path. It is now classified as naming the entry.
+- **`entropy_order` is not a setting**, and `prior_rung_record` is not a source: the first
+  is the order of a diagnostic that no result reads, the second the earlier staging gate.
+- **Root cause is not ready to import.** Under one arm the earlier harness landed several
+  separately scored readings; whether a reading is a setting or names a roster entry is
+  settled against the earlier tables before that family is written.
+
+## From a landed cell to an entry
+
+A landed cell is a folder with an `annotate.json`: one roster entry, at one grain, on one
+corpus, scored. The entry writer (`importer/entries.py`) walks from it along links the
+earlier harness recorded, and no others:
+
+1. the score step names the folder it read; the one run record of the corpus that wrote to
+   that folder is the **test read**;
+2. the test read names its **freeze** file and the cut it applied to the cell; the freeze
+   file, the score record and the test read must state the same cut;
+3. the freeze run names its validation tables; the run that wrote each is the **validation
+   scoring**, and the run that wrote what it read is the **validation read**.
+
+Every argument of every record on the way is looked up in the classification. Settings of
+the test read become the entry's conditions; the cut and the freeze's time and commit become
+its freeze; a replica's name becomes a step's place; coordinates, grain and entry name must
+agree with where the cell sits. Everything else is dropped, and an argument the table does
+not name stops the import. The lab's diagnostics in `annotate.json` go to the entry's
+unscored block, field by field from a fixed list: an unknown field stops the import too.
+
+A step's place is `replica:<name>` where its record names a replica's file, `off cloud`
+where it names something else (the earlier harness's word for a run on the laptop), and
+`no replica named` where it names nothing.
+
+The earlier harness recorded no hash of a prediction file. A file that is held is hashed at
+the import and the entry says so; a file that is not held is `held: false` with the reason.
+
+One family is written so far: **the floors**. A cell of another family is listed in
+`not-imported.json` with that as its reason, and so is a floor's per-sequence score, until
+it is settled how version 1 produces per-sequence predictions.
+
+## The dry run
+
+```
+tbh import dry-run --root . --name predecessor-2026-11-14 --tree <folder> \
+    --held <work folders> --truth <corpora> --staging <folder store> \
+    --out <new folder> --now <time>
+```
+
+The whole import is written under `--out`, never into the repository: every entry through
+the record's own landing, which reads it with the format-0 reader, checks its prediction
+files in the staging store and refuses a private identifier; `not-imported.json`; and
+`report.json`. One count is printed per check, and every one must be zero:
+
+| Check | What it counts |
+|---|---|
+| `not walked` | a cell of a written family whose records could not be followed |
+| `landing` | an entry the record's landing refused |
+| `closure` | a landed score file of the tag in no entry and no list, or in two places |
+| `timing` | an entry whose freeze is not earlier than the start of its test read |
+| `digest` | an entry not under the digest of its own conditions, or not reproduced byte for byte by a second writing |
+| `one conditions` | a roster entry under more than one conditions digest at one rung and grain |
+| `two reads` | an entry whose validation and test reads were given different settings |
+| `places` | an entry that holds a local path, a device or a host name |
+| `cut parity` | an entry whose saved ranking, cut at the imported cut by this harness, is not its saved prediction |
+| `table parity` | a number of the earlier harness's tables that the entries do not give back, bit for bit: a seed's value, or the five-seed mean, spread or a quantile this harness computes |
+| `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly |
+
+`re-scoring` is asked only where `--truth` holds the corpus (`<rung>/<variant>/seed=<k>` with
+its `graphs` folder), so the dry run is run on a host that holds truth and has the scoring
+environment built. A score is compared as it is written, so an integer is not a float.
+
+On the tag, with the floors' prediction files held on the laptop (2026-12-03): 1,110 landed
+cells, 100 floor entries, 6,365 landed score files of which 200 are in an entry and 6,165
+are listed. Every count is zero except `two reads`, which is 80: the floors of the four
+larger rungs. `cut parity` compared 60 entries (the three smallest rungs), `table parity`
+280 numbers and `re-scoring` 120 files (the same 60 entries, both scored objects; six and a
+half minutes). An entry is 18 to 86 kB, 36 kB on average.
+
+The command's exit status is 1 until every count is zero and every check is built.
+
+## Not built yet
+
+The inventory of saved predictions
+by content hash and the staging copy to the private store; the first benchmarking
+conditions; the four study families; the other families (the external methods, the
+reference method with its baselines, root cause). No entry is proposed, and nothing is
+written under `record/`, before every check passes.

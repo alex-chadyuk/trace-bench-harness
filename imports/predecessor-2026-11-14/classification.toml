@@ -1,0 +1,314 @@
+# What each argument of the earlier harness is to this one. A DRAFT for the owner's review.
+#
+# The earlier harness recorded 8,256 runs of 32 commands in the trees this import reads (the
+# main results, the freezes, the four study families and its own tables). Their arguments
+# have 145 distinct names, in 386 pairs of command and argument. Every one is classified here, and the import
+# stops at any that is not (`tbh import classify`).
+#
+# The first draft was written from the recorded arguments alone. On 2026-12-03 every kept
+# row, and every dropped row that could hide a setting, was read against the earlier
+# harness's source and plans at the imported commit. What that reading found is beside each
+# question under `[[review]]`, as `found`; rows it changed say so.
+#
+#   setting      a fixed setting of the algorithm: kept, under this name, in an entry's
+#                conditions at adapter version 0
+#   chosen       a setting whose value at the test read was chosen on validation: kept,
+#                under this name, among the freeze's chosen values
+#   cut          the cut, or what names it: kept in the freeze
+#   freeze       names the freeze record
+#   sweep        the values a validation sweep ran over: not carried by an entry
+#   coordinate   names the corpus or the split
+#   grain        the grain, one of an entry's conditions
+#   entry        names the roster entry, the cell or the scored object
+#   scoring      an argument of a score-side command: not carried; the score names its file
+#   provenance   names an earlier record or file: carried as a source record where tracked
+#   place        where the step ran
+#   mechanics    how the run was carried out: dropped
+#
+# This table decides what version 0 calls a setting. With the canonical form of conditions
+# and the schema of entry format 0, it fixes the address of every imported entry for good.
+# Version 1 of each day-one adapter keeps version 0's list of settings and their names.
+
+[arguments]
+# --- settings of the methods ----------------------------------------------------------------
+ordering = "setting"                # which of a corpus's view orderings is read
+num_sequences = "setting"           # sequences read; differs by rung, grain AND split: see review
+sequence_sample = "setting"
+max_len = "setting"
+max_lag = "setting"
+probe_amp = "setting"
+cells_sequences = "setting"         # sequences whose per-sequence matrices are written; 0 = all
+shapley_sequences = "setting"
+method_args = "setting"             # an external method's own arguments, as one list
+# the reference method's own cut rule ("shipped"), which the algorithm applies itself
+shipped_decay = "setting"
+shipped_decay_rate = "setting"
+shipped_decay_type = "setting"
+shipped_exponent = "setting"
+shipped_floor = "setting"
+shipped_method = "setting"
+shipped_min_group_size = "setting"
+shipped_per_lag = "setting"
+# training of the reference method's sequence model
+adam_beta1 = "setting"
+adam_beta2 = "setting"
+amp = "setting"
+batch_size = "setting"
+checkpoint_every = "setting"
+d_model = "setting"
+dropout = "setting"
+ff_mult = "setting"
+grad_clip = "setting"
+lr = "setting"
+lr_schedule = "setting"
+model_choice = "setting"
+n_heads = "setting"
+n_layers = "setting"
+rope_theta = "setting"
+steps = "setting"
+val_batches = "setting"
+val_every = "setting"
+warmup_steps = "setting"
+weight_decay = "setting"
+# root-cause ranking
+cap = "setting"
+extras = "setting"                  # what the export adds to a case folder
+phase = "setting"
+reading = "setting"
+select = "setting"
+series = "setting"
+subtract = "setting"
+
+# --- chosen on validation, and what was swept ----------------------------------------------
+context = "chosen"                  # c
+particles = "chosen"                # N
+guidance = "chosen"                 # g = min(the sweep's cap, c): follows from c; see review
+settings = "chosen"                 # an external method's training size: a list of one at test
+contexts = "sweep"
+particles_grid = "sweep"
+noises = "sweep"
+probes = "sweep"
+taus = "sweep"
+floor_taus = "sweep"
+granger_taus = "sweep"
+quantiles = "sweep"
+
+# --- the cut and the freeze -----------------------------------------------------------------
+cells = "cut"                       # <cell>=<tau>: the frozen cut the earlier method step applied
+freeze = "freeze"
+
+# --- what a record is about -----------------------------------------------------------------
+corpus = "coordinate"
+corpus_dir = "coordinate"
+rung = "coordinate"
+variant = "coordinate"
+seed = "coordinate"                 # always equal to the corpus's seed; see the first review item
+split = "coordinate"
+repo = "coordinate"                 # the dataset
+revision = "coordinate"             # the dataset's revision
+grain = "grain"
+grains = "grain"
+arm = "entry"
+arms = "entry"
+axis = "entry"
+cell = "entry"
+floor_cell = "entry"
+method = "entry"
+noise = "entry"                     # fixed by the entry's path (changed 2026-12-03; was chosen)
+probe = "entry"
+probe_arms = "entry"
+reference_cell = "entry"
+row = "entry"
+rows = "entry"
+
+# --- score-side arguments -------------------------------------------------------------------
+bootstrap_b = "scoring"
+bootstrap_seed = "scoring"
+null_forcing_ops = "scoring"
+per_lag_files = "scoring"
+rule = "scoring"
+shards = "scoring"
+threshold = "scoring"
+
+# --- names of earlier records and files -----------------------------------------------------
+expect_cases = "provenance"
+export_record = "provenance"
+floor_read = "provenance"
+pre_record = "provenance"
+prepare_record = "provenance"
+pretrain_results = "provenance"
+rank_record = "provenance"
+ranking_trace = "provenance"
+reference_seqscore = "provenance"
+score_record = "provenance"
+truth_file = "provenance"
+val_read = "provenance"
+val_tables = "provenance"
+
+# --- where and how a run was carried out ----------------------------------------------------
+replica = "place"
+aws_profile_name = "mechanics"
+broadcast_results_dir = "mechanics"
+causalrca_python = "mechanics"
+causalrca_src = "mechanics"
+cpu_work = "mechanics"
+dest = "mechanics"
+device = "mechanics"
+entropy_order = "mechanics"         # the order of a diagnostic; no result reads it (was setting)
+freezes_dir = "mechanics"
+gpu_work = "mechanics"
+harness_root = "mechanics"
+memory_cap_gb = "mechanics"
+method_python = "mechanics"
+method_src = "mechanics"
+model = "mechanics"                 # a folder; the model itself is named by its hash
+model_dir = "mechanics"
+out = "mechanics"
+output_folder = "mechanics"
+prior_rung_record = "mechanics"     # the earlier staging gate, not a source (was provenance)
+rcd_python = "mechanics"
+read_dir = "mechanics"
+run_dir = "mechanics"
+services = "mechanics"
+staging_ledger = "mechanics"
+sweep_dir = "mechanics"
+tier = "mechanics"
+trace_python = "mechanics"
+work_dir = "mechanics"
+workers = "mechanics"
+
+# --- the commands that wrote the earlier tables ----------------------------------------------
+# Nothing of these reaches an entry: this harness writes its tables from the record. They
+# are classified because the tables are read, to check the imported entries against them.
+rungs = "coordinate"
+seeds = "coordinate"
+pairs = "entry"                     # the paired comparisons a table makes, by cell
+reference_cells = "entry"
+context_freezes = "provenance"
+freezes = "provenance"
+landed_freezes = "provenance"
+landed_val_tables = "provenance"
+reasons = "provenance"              # a tracked file of reasons for absent cells
+sensitivity_sweep_records = "provenance"
+sensitivity_val_tables = "provenance"
+test_tables = "provenance"
+context_results = "mechanics"
+landed_results = "mechanics"
+results_dir = "mechanics"
+
+# Where one command means something else by an argument than the others do.
+[commands."structure.sweep"]
+guidance = "sweep"                  # the largest guidance swept, not a chosen value
+
+[commands."structure.discover"]
+per_lag_files = "mechanics"         # how many per-lag files the method step wrote, for diagnostics
+
+[commands."structure.seqscore"]
+max_lag = "scoring"
+
+[commands."structure.floorseq"]
+max_lag = "scoring"
+
+[commands."structure.truthbuild"]
+max_lag = "scoring"
+
+[commands."rootcause.graph-axis"]
+taus = "cut"                        # one value at the test read: the frozen cut of the graph axis
+
+# Rows the owner is asked to look at. None is settled by this draft. `found` is what the
+# earlier harness's source, plans and records show (read 2026-12-03); `question` is what is
+# still the owner's to decide.
+[[review]]
+arguments = ["seed"]
+found = """One name, three meanings. In `freeze`, `pull` and the root-cause commands it is the \
+corpus's seed. In `floors` and the three external methods it is the seed of the uniform \
+sequence sample, which no landed run used (every record has `sequence_sample = head`). In \
+`pretrain`, `sweep` and `discover` it is the run's random seed: it seeds the model's \
+initial weights, the order of training batches and the particle sampling of every probe, \
+so every landed result of the reference method and its baselines depends on it. The earlier \
+plans fix it to the corpus's seed, and it equals the corpus's seed in all 2,126 records \
+that carry it. The first draft said its only reader was the floors' unused sample: wrong."""
+question = """Kept a coordinate, for a different reason than the first draft gave: its value \
+never differs from the corpus's seed, and as a setting it would put each seed of a cell at \
+its own conditions, so no cell would have five seeds. Version 0's rule is then "a method's \
+random seed is its corpus's seed". Two things follow and need a decision. (1) A version 1 \
+adapter has no `seed` setting, so the harness must hand the corpus's seed to the method's \
+program: the adapter contract has no such argument today. (2) The floors' version 1 \
+adapter drops its `seed` setting; its uniform sample would take the handed seed."""
+
+[[review]]
+arguments = ["num_sequences", "shapley_sequences"]
+found = """Not one value per result. From rung s up, the validation read and the test read of \
+the same cell took different values: 10,000 and 20,000 at the request grain, 5,000 and \
+10,000 at the session grain (0, the whole split, at xs). So the cut was chosen on a sample \
+half the size of the one the test read used, by the earlier plans' design. The Shapley \
+probe has its own sample (2,000 request, 500 session), recorded as `shapley_sequences` on \
+the validation sweep and as `num_sequences` on its test read."""
+question = """An entry's conditions hold one value per setting, and this harness gives the \
+validation and test steps of a run the same settings. Which is it for version 0: (a) the \
+test read's value is the setting and the validation read's value is recorded with the \
+freeze, so a version 1 run at "the same settings" reads validation at the test size; \
+(b) two settings, one per split, which version 1 must then keep; (c) not a setting: a \
+sample size per split that the plan states, like a budget. The dry run reports every \
+cell whose two reads differ and proposes no entry for them until this is decided."""
+
+[[review]]
+arguments = ["context", "particles", "guidance", "settings"]
+found = """`context` and `particles` are chosen on validation: the freeze records c and N \
+for each cell. `guidance` is not chosen by itself: the sweep takes a cap (3 in every \
+record) and each cell uses g = min(cap, c). An external method's `settings` is its one \
+searched value: a grid on a validation read, the one frozen value on a test read. `noise` \
+was in this group and is not chosen: the earlier harness derives it from the path \
+(shipped and fixed-kl read all tokens, fixed reads real tokens), in its code and in every \
+freeze, so it is now classified as naming the entry."""
+question = """Is `guidance` kept among the chosen values, as the earlier freeze records it, \
+with its cap (3) stated in the import's description of version 0? The cap is recorded \
+only as the sweep's `guidance`, which an entry does not carry."""
+
+[[review]]
+arguments = ["method_args"]
+found = """The earlier harness's own words for it: the plan's fixed settings, passed to the \
+method's runner verbatim. The lists hold a method's own random seed (`seed=42`, CausalNET) \
+and a device word (`device=auto`), which is mechanics inside a setting."""
+question = """An external method's own arguments are kept as one list of `name=value` \
+strings under the earlier name. The alternative is one named setting each, which version 1 \
+would then have to keep. Either way: is `device=auto` kept as it was given?"""
+
+[[review]]
+arguments = ["adam_beta1", "steps", "val_batches", "checkpoint_every", "model_choice"]
+found = """All read by training or by the choice of checkpoint (`model_choice = argmin-val` \
+needs `checkpoint_every` equal to `val_every`). `entropy_order`, an argument of the same \
+command, is not a setting: it is the order of an entropy floor that is logged and reported \
+beside the validation loss, and neither training nor the choice of checkpoint reads it."""
+question = """The 20 training arguments of the reference method's sequence model are \
+settings of every roster entry that reads that model. Confirm."""
+
+[[review]]
+arguments = ["phase", "reading", "select", "series", "subtract", "cap", "extras", "axis"]
+found = """Under one root-cause arm the earlier harness landed several separately scored \
+rankings: one per `reading` (hop0, hop1, source), each with and without `subtract = pre`, \
+on the ranking axis (`select = window`, `cap = 500`), and one on the trace axis \
+(`select = post-nonok`, `cap = 0`). A `phase = pre` ranking is not a result: it is the \
+input of a `subtract = pre` ranking. `series` (latency-50, latency-95) splits CausalRCA's \
+results the same way. `extras` says which optional files the export wrote."""
+question = """These are classified settings, which makes each reading of an arm the same \
+roster entry at different conditions; only one of them can then be the entry's \
+benchmarking conditions. If the earlier tables show the readings as rows of their own, \
+`reading`, `subtract` and `series` name the entry instead. To settle against the earlier \
+tables before the root-cause family is imported; nothing is imported from it until then."""
+
+[[review]]
+arguments = ["cells_sequences", "probe_amp", "max_lag", "per_lag_files"]
+found = """`probe_amp` is the numeric precision of the probe's forward passes and `max_lag` \
+(in `sweep` and `discover`) bounds the lags of the type-level projection: both change the \
+ranking, so both are settings. `cells_sequences` is how many sequences have their \
+per-sequence matrices written (0, all, in every record): it shapes what per-sequence \
+scoring can cover and not the type-level result. `per_lag_files` in `discover` is how many \
+per-lag files the method step wrote for the lab's per-lag diagnostics."""
+question = """Is `cells_sequences` a setting (kept, and version 1 must declare it) or \
+mechanics (dropped)? It is kept in this draft."""
+
+[[review]]
+arguments = ["bootstrap_b", "bootstrap_seed", "per_lag_files", "rule", "threshold"]
+question = """Score-side arguments are not carried by a format-0 entry: its score names the \
+landed file it was read from. The alternative is to keep them in the entry's unscored block."""
