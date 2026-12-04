@@ -143,6 +143,21 @@ One family is written so far: **the floors**. A cell of another family is listed
 `not-imported.json` with that as its reason, and so is a floor's per-sequence score, until
 it is settled how version 1 produces per-sequence predictions.
 
+## Study families
+
+The earlier harness kept its main results in one folder of its tree and each study family in
+a folder beside it: the start view, the context family, the view order and the sensitivity
+reads. The import walks every one of them. A study's result is written like any other: it
+sits at the coordinates of its roster entry's main result and at other conditions (the
+start-view floors differ by `ordering = start`), so both are current and neither supersedes
+the other. A study's entries set no benchmarking conditions, and they are checked against
+the study's own tables.
+
+Of the four, the start view holds floors, and they are written. The context family holds
+the reference method's arms only. The view-order and sensitivity folders hold no landed cell
+and no score file: the first is a statistic of the data with no method behind it, the second
+is validation reads from which nothing was frozen. Nothing of those two becomes an entry.
+
 ## The dry run
 
 ```
@@ -198,27 +213,33 @@ again. An entry whose file is not staged does not land, so the dry run cannot pa
 missing file.
 
 On the tag (2026-12-04), with the floors' prediction files of the three smallest rungs held
-on the laptop and those of the two largest fetched into the staging store: 1,110 landed
-cells, 100 floor entries, 6,365 landed score files of which 200 are in an entry and 6,165 are
-listed. Every count is zero, and the command exits with status 0.
+on the laptop and those of the two largest fetched into the staging store: 1,720 landed
+cells (1,110 of the main results, 210 of the start view, 400 of the context family), 120
+floor entries, 6,365 landed score files of which 240 are in an entry and 6,125 are listed.
+Every count is zero, and the command exits with status 0.
 
-- `inventory` covered the 200 prediction files of the 100 entries. 80 carry a hash the earlier
-  harness recorded (rungs l and xl) and 120 were hashed at the import (rungs xs, s and m,
-  which ran on the laptop and were never pushed). None is not held.
-- `cut parity` compared all 100 entries and `table parity` 280 numbers.
+- 100 entries are the floors of the main results and 20 the floors of the start view (the
+  two smallest rungs, request grain).
+- `inventory` covered the 240 prediction files of the 120 entries. 80 carry a hash the earlier
+  harness recorded (rungs l and xl of the main results) and 120 were hashed at the import
+  (rungs xs, s and m, which ran on the laptop and were never pushed). **40 are not held:** the
+  start-view floors ran on the laptop too, and their work folders are no longer there. Those
+  20 entries say so and cannot be re-scored.
+- `cut parity` compared the 100 entries whose files are held, and `table parity` 336 numbers
+  (280 of the main tables, 56 of the start view's).
+- `re-scoring` compared 120 files: both scored objects of the 60 main entries of the three
+  smallest rungs.
 - 20 first benchmarking conditions were declared: the two floors, at both grains, on the five
-  rungs. `tbh record check` on the scratch record then finds 100 entries and no problem.
-- `re-scoring` compared 120 files: both scored objects of the 60 entries of the three smallest
-  rungs.
-- 80 entries, the floors of the four larger rungs, hold a validation value of `num_sequences`
-  in their freeze.
-- The 200 files are 715 MB as they are and 42 MB compressed. At the largest rung the 40 files
-  are 437 MB and 25 MB, 17 times smaller.
-- An entry is 18 to 86 kB, 36 kB on average.
+  rungs. `tbh record check` on the scratch record then finds 120 entries and no problem.
+- 90 entries hold a validation value of `num_sequences` in their freeze: the floors of every
+  rung above the smallest, 80 in the main results and 10 in the start view.
+- The 200 held files are 715 MB as they are and 42 MB compressed. At the largest rung the 40
+  files are 437 MB and 25 MB, 17 times smaller.
+- An entry is 17 to 87 kB, 33 kB on average.
 
 ## Not built yet
 
-The four study families; the other families (the external methods, the reference method
-with its baselines, root cause). No entry is proposed, and
+The other families, in the main results and in the study families that hold them: the
+external methods, the reference method with its baselines, root cause. No entry is proposed, and
 nothing is written under `record/`, before every check passes and the owner has ruled on the
 rows of the classification that the entries depend on.
