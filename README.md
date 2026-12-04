@@ -115,6 +115,12 @@ that says what each earlier argument is to this harness, the writer of the floor
 and a dry run that writes the whole import to a scratch folder and checks it. No entry has
 landed. `docs/import.md` describes them and what is still to build.
 
+## Glossary
+
+`docs/glossary.md` defines, in alphabetical order, the words of the benchmark, of this
+harness, of the earlier harness whose results are imported, and of the methods they run. It
+says of each word whose it is, and marks a word that belongs to one method only.
+
 ## Tests
 
 ```
