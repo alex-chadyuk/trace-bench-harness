@@ -190,19 +190,26 @@ checks it against the listed hash, and puts it in the staging store; the dry run
 again. An entry whose file is not staged does not land, so the dry run cannot pass around a
 missing file.
 
-On the tag, with the floors' prediction files held on the laptop (2026-12-04): 1,110 landed
-cells, 100 floor entries, 6,365 landed score files of which 200 are in an entry and 6,165
-are listed. Every count is zero. 80 entries, the floors of the four larger rungs, hold a
-validation value of `num_sequences` in their freeze. `cut parity` compared 60 entries (the
-three smallest rungs), `table parity` 280 numbers and `re-scoring` 120 files (the same 60
-entries, both scored objects). An entry is 18 to 86 kB, 36 kB on average.
+On the tag (2026-12-04), with the floors' prediction files of the three smallest rungs held
+on the laptop and those of the two largest fetched into the staging store: 1,110 landed
+cells, 100 floor entries, 6,365 landed score files of which 200 are in an entry and 6,165 are
+listed. Every count is zero, and the command exits with status 0.
 
-The command's exit status is 1 until every count is zero and every check is built.
+- `inventory` covered the 200 prediction files of the 100 entries. 80 carry a hash the earlier
+  harness recorded (rungs l and xl) and 120 were hashed at the import (rungs xs, s and m,
+  which ran on the laptop and were never pushed). None is not held.
+- `cut parity` compared all 100 entries and `table parity` 280 numbers.
+- `re-scoring` compared 120 files: both scored objects of the 60 entries of the three smallest
+  rungs.
+- 80 entries, the floors of the four larger rungs, hold a validation value of `num_sequences`
+  in their freeze.
+- The 200 files are 715 MB as they are and 42 MB compressed. At the largest rung the 40 files
+  are 437 MB and 25 MB, 17 times smaller.
+- An entry is 18 to 86 kB, 36 kB on average.
 
 ## Not built yet
 
-The inventory of saved predictions
-by content hash and the staging copy to the private store; the first benchmarking
-conditions; the four study families; the other families (the external methods, the
-reference method with its baselines, root cause). No entry is proposed, and nothing is
-written under `record/`, before every check passes.
+The first benchmarking conditions; the four study families; the other families (the external
+methods, the reference method with its baselines, root cause). No entry is proposed, and
+nothing is written under `record/`, before every check passes and the owner has ruled on the
+rows of the classification that the entries depend on.
