@@ -153,3 +153,47 @@ jobs:
           source "$CONDA/etc/profile.d/conda.sh"
           conda activate trace-bench-harness
           python checks/rescore_public.py --root . --benchmark 0.3.0 --work "$RUNNER_TEMP/rescore"
+
+  # The chain, end to end, with nothing stood in for but the second machine: both floors on
+  # the public smallest rung, their method steps in containers, validation and test scored by
+  # the benchmark's own scorer, and the result compared with the predecessor's landed numbers.
+  # It runs containers, so its runner is the base image's release, like the tests job's.
+  chain:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Find conda
+        run: |
+          if [ -z "${CONDA:-}" ] || [ ! -f "$CONDA/etc/profile.d/conda.sh" ]; then
+            curl --fail --silent --show-error --location --output "$RUNNER_TEMP/miniforge.sh" \
+              https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh
+            bash "$RUNNER_TEMP/miniforge.sh" -b -p "$RUNNER_TEMP/miniforge"
+            echo "CONDA=$RUNNER_TEMP/miniforge" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the core environment
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda env create --file environment.yml
+          conda run --name trace-bench-harness python -m pip install --no-deps --editable .
+
+      - name: Host folders
+        # As in the tests job: the two folders a host is given once, and the address that
+        # hands a cloud machine its credentials closed to containers.
+        run: |
+          sudo install -d -o "$(id -un)" -m 0755 /var/lib/tbharness/marks /opt/tbharness/envs
+          sudo iptables -I DOCKER-USER -d 169.254.169.254 -j REJECT
+
+      - name: Build the floors' environment and the scoring environment
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate trace-bench-harness
+          tbh env build --root . --adapter floor --memory-gib 6 --processes 4096 --minutes 30
+          tbh bench env build --root . --benchmark 0.3.0
+
+      - name: The chain on the public smallest rung, against the landed numbers
+        run: |
+          source "$CONDA/etc/profile.d/conda.sh"
+          conda activate trace-bench-harness
+          python checks/chain_public.py --root . --benchmark 0.3.0 --work "$RUNNER_TEMP/chain"

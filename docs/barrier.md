@@ -34,17 +34,18 @@ The same folder holds a random host identifier, written once. A step's manifest 
 place of a host name, and a result is refused at landing if a method step and a truth-reading
 step of one corpus name the same host.
 
-The harness refuses in three places. Two are built:
+The harness refuses in three places:
 
+- **Describing a run.** `tbh describe` assigns a planned run's steps to numbered hosts, and a
+  description that puts a method step and a truth-reading step of one corpus on one host, in
+  either order, is refused, naming the step. The check is made again on every description a
+  host is asked to carry out ([the chain](chain.md)).
 - **Launching a method.** Under the marks folder's lock: refuse a host that holds truth for
   the corpus; run the preflight (below); mark the host as having run a method; start the
   process. A failed preflight sets no mark.
 - **Fetching truth.** `tbh fetch truth` is the only door to a truth file. Under the same lock:
   refuse a host that has run a method for the corpus; otherwise set the mark, flush it to
   disk, and only then ask for the first file.
-
-The third, refusing a run's description that puts both kinds of step on one host, arrives with
-`tbh describe`.
 
 ## Fetching a corpus
 
@@ -194,6 +195,10 @@ environment recipe. The program is run as
 The settings file holds the adapter's declared settings and nothing else: no cut, no hash and
 no reference to validation. An adapter that emits scores writes them uncut; the harness
 applies the cut in the score step. The two floors (`adapters/floor/`) are the first adapters.
+
+What a process writes is fixed by its scenario (`src/tbharness/scenarios/`): for structure
+discovery, `scores.json` from an entry that emits scores and `prediction.json` from one that
+emits a graph. A step's manifest names each file by the scored object it holds.
 
 ## What this does not claim
 

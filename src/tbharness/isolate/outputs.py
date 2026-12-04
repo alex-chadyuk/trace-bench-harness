@@ -1,7 +1,8 @@
 """A method's output folder is data.
 
 After a method process has exited, the harness walks its output folder without following any
-link, and refuses the step if the folder holds anything but the files its scenario declares: a
+link, and refuses the step if the folder holds anything but the files its scenario declares
+(`tbharness.scenarios`): a
 symbolic link, a file with a second hard link, a device, a pipe or a socket, a folder, or a
 file nobody declared. What remains is hashed and sent on. Nothing in the folder is ever
 imported, unpickled or executed by the harness.
@@ -21,27 +22,11 @@ from pathlib import Path
 from .. import canon
 from ..errors import Refusal
 
-# What a method process writes, by scenario and by what its entry emits. A scenario's own
-# module will own its row once scenarios are plugins.
-DECLARED = {
-    ("structure", "scores"): ("scores.json",),
-    ("structure", "graph"): ("prediction.json",),
-}
 _CHUNK = 1 << 20
 
 
 class OutputRefused(Refusal):
     """A method's output folder holds something its scenario does not declare."""
-
-
-def declared(scenario, emits):
-    """The files an entry of this scenario writes."""
-    if (scenario, emits) not in DECLARED:
-        raise OutputRefused(
-            f"no output is declared for scenario {scenario!r} emitting {emits!r}; declared: "
-            f"{sorted(DECLARED)}"
-        )
-    return DECLARED[scenario, emits]
 
 
 def _hash(path):

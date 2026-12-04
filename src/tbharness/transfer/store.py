@@ -3,7 +3,9 @@
 A store is anything with two methods: `put(path)`, which keeps a file and returns
 `(content hash, size)`, and `fetch(content_hash)`, which returns the path of a local copy of
 the file kept under that hash, or None if it holds none. `transfer.local.FolderStore` is the
-folder backend; the object-store backend arrives with the runs that need it.
+folder backend, and `transfer.objectstore.ObjectArea` the object-store one. A store with
+areas and pointers, through which the hosts of a run pass files to each other, is
+`transfer.rendezvous`.
 """
 
 from __future__ import annotations

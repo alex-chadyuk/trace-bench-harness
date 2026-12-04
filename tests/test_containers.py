@@ -14,15 +14,20 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from fixture_chain import checkout, dataset
+from fixture_chain import host as scratch_host
 from fixture_corpus import BIGRAM, CORPUS, SETTINGS, TRUTH_MARKER, VIEW, publish, readable_files
 from standin_runtime import ALTERATIONS, altered, extra_mount, unreported
 
-from tbharness import canon, declare, isolate, launch, manifest
+from tbharness import canon, declare, describe, isolate, job, launch, manifest
+from tbharness import plan as plans
 from tbharness.corpus import inputs
 from tbharness.host import marks
 from tbharness.isolate import build, canary, outputs
 from tbharness.isolate import image as base_image
 from tbharness.isolate.docker import Docker, IsolationRefused, RuntimeRefused, created
+from tbharness.record.formats import f1
+from tbharness.transfer.local import FolderStore
 
 ROOT = Path(__file__).resolve().parents[1]
 FLOOR = declare.find(ROOT, "floor")
@@ -109,6 +114,7 @@ def host(tmp_path, runtime, environments):
         "marks": marks.Marks(tmp_path / "marks"),
         "runtime": runtime,
         "environments": environments,
+        "also_read": [],
     }
 
 
@@ -221,7 +227,11 @@ def test_a_floor_runs_in_its_container_and_leaves_a_manifest(host):
     assert [item["role"] for item in document["read"]] == ["inputs", "settings", "adapter"]
     written = (host["work"] / "box" / "out" / "scores.json").read_bytes()
     assert document["wrote"] == [
-        {"role": "output:scores.json", "hash": canon.content_hash(written), "bytes": len(written)}
+        {
+            "role": "prediction:type-level-ranking",
+            "hash": canon.content_hash(written),
+            "bytes": len(written),
+        }
     ]
     assert all(
         token.startswith(("/tbh/", "/opt/tbharness/", "--"))
@@ -326,9 +336,13 @@ def test_a_process_stopped_at_its_memory_cap_leaves_no_result(host, tmp_path):
 
 def test_a_program_that_fails_leaves_no_result_and_says_why(host, tmp_path):
     host["adapter"] = _with_program(tmp_path, _ARGUMENTS + "raise SystemExit('no data today')\n")
-    with pytest.raises(launch.MethodFailed, match="exit status 1:\\nno data today"):
+    with pytest.raises(
+        launch.MethodFailed, match=r"exit status 1 \(.*\):\nno data today"
+    ) as failed:
         launch.launch(**host)
     assert not (host["work"] / "manifest.json").exists()
+    # What a "not run" record carries is the short reason: nothing the process printed.
+    assert failed.value.reason == "test-read ended with exit status 1"
 
 
 def test_a_launch_on_a_truth_marked_host_is_refused_even_with_the_cache_gone(host):
@@ -461,3 +475,59 @@ def test_a_device_of_the_host_that_can_be_opened_is_refused(host, tmp_path):
 
 def test_the_preflight_script_passes_in_a_container_made_as_asked(host, tmp_path):
     assert _preflight_without_read_back(host, tmp_path, lambda arguments: arguments, []) == []
+
+
+def test_the_chain_runs_its_method_steps_in_real_containers(tmp_path, runtime, environments):
+    """Route A across two hosts, as `tests/test_chain.py` runs it, with the method host's
+    steps in real containers: the validation read, and the test read with the chosen settings
+    the truth host published. The two hosts are two marks folders; the scorer is the
+    fixture's, since this job builds no scoring environment."""
+    root, plan_path = checkout(tmp_path / "checkout")
+    document = describe.describe(root, plans.resolve(root, plans.load(root, plan_path)))
+    data = dataset(tmp_path / "dataset")
+    (tmp_path / "store").mkdir()
+    machines = {}
+    for name in ("m", "s"):
+        made, work, cache = scratch_host(tmp_path / name, root, data)
+        machines[name] = (replace(made, runtime=runtime, environments=environments), work, cache)
+
+    def carry_out(name, number, place):
+        made, work, cache = machines[name]
+        return job.run(document, number, tmp_path / "store", place, work, cache, made)
+
+    assert carry_out("m", 1, "replica:test-runner")["ended"] == job.WAITING
+    assert carry_out("s", 2, "off cloud")["ended"] == job.WAITING
+    assert carry_out("m", 1, "replica:test-runner")["ended"] == job.COMPLETE
+    assert carry_out("s", 2, "off cloud")["ended"] == job.COMPLETE
+
+    (tmp_path / "staging").mkdir()
+    staging = FolderStore(tmp_path / "staging")
+    found, _ = job.collect(document, tmp_path / "store", staging, tmp_path / "collecting")
+    (entry,) = found.values()
+    steps = entry["steps"]
+    manifest.check_steps(steps, "steps")
+    method = [step for step in steps if step["side"] == "method"]
+    assert [step["step"] for step in method] == ["val-predict", "test-read"]
+    for step in method:
+        assert step["isolation"]["checks"] == list(isolate.PROTECTIONS)
+        assert step["isolation"]["runtime"] == "docker"
+        assert step["command"][0].startswith("/opt/tbharness/envs/floor-")
+        assert (
+            step["command"]
+            == [s["command"] for s in document["hosts"][0]["steps"] if s["name"] == step["step"]][0]
+        )
+    image, tool = base_image.load(ROOT)
+    assert method[0]["environment"] == environments.built(FLOOR, image, tool).lock_hash
+    assert entry["freeze"]["cut"] == {"rule": "strictly-above", "value": 0.4}
+    assert entry["scores"]["type-level"]["output"]["directed"]["f1"] == 0.5
+    given = json.loads(
+        next((machines["m"][1]).rglob("test-read/launch/settings.json")).read_bytes()
+    )
+    assert given == SETTINGS
+    staged = json.loads(canon.canonical(entry))
+    for prediction in staged["predictions"].values():
+        prediction["receipt"] = {"checked": "2026-12-03T12:00:00Z"}
+    f1.check(staged, "the entry")
+    m, s_host = machines["m"][0], machines["s"][0]
+    assert m.marks.ran_method(CORPUS.name) and not m.marks.holds_truth(CORPUS.name)
+    assert s_host.marks.holds_truth(CORPUS.name) and not s_host.marks.ran_method(CORPUS.name)

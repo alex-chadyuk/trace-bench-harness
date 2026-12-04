@@ -17,7 +17,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from .. import canon, coords, declare, hygiene
+from .. import canon, coords, declare, envlock, hygiene
 from ..errors import Refusal
 from ..transfer import store as transfer
 from . import formats
@@ -149,14 +149,37 @@ def check_declared_settings(root, document, what):
         raise EntryRefused(f"{what}: {fault}") from None
 
 
+def staged_locks(document, staging, what):
+    """The lock of every environment a result's steps name, fetched from the staging store
+    and hashed again: `[its text, ...]`. A step names its environment by the content hash of
+    its lock, and the lock has to arrive with the result: the host that built the environment
+    is gone by the time the result is landed."""
+    texts = []
+    for step in document.get("steps", []):
+        environment = step.get("environment") if isinstance(step, dict) else None
+        if not canon.is_hash(environment):
+            continue
+        held = staging.fetch(environment)
+        if held is None:
+            raise LandingRefused(
+                f"{what}: step {step.get('step')!r} names environment {environment}, and its "
+                "lock is not staged"
+            )
+        text = canon.read_verified(held, environment).decode("utf-8")
+        if envlock.lock_hash(text) != environment:
+            raise LandingRefused(f"{what}: the staged lock {environment} is not a lock as written")
+        texts.append(text)
+    return texts
+
+
 def land(root, document, staging, rerun, now):
     """Land a proposed entry. Returns `(path relative to the checkout, landed)`; `landed` is
     False when the same result is already in the record, which changes nothing.
 
     Refused, naming the fault: an entry that states no format or an unknown one; a prediction
     file that is not staged or does not match its hash; a missing field; a broken link between
-    steps, or between the freeze and the test read; a step that does not say where it ran; a
-    setting its adapter does not declare, or a declared one it does not name; a private
+    steps, or between the freeze and the test read; a step that does not say where it ran; an
+    environment lock that is not staged; a setting its adapter does not declare, or a declared one it does not name; a private
     identifier; and, by where it would sit: a second current entry at occupied
     coordinates, a second successor of one entry, or a re-run that the plan does not declare.
 
@@ -171,6 +194,7 @@ def land(root, document, staging, rerun, now):
     staged = transfer.stage(document, staging, now)
     entry = reader.read(staged, what)
     check_declared_settings(root, staged, what)
+    locks = staged_locks(staged, staging, what) if staged["format"] == 1 else []
     private = hygiene.identifier_offences(canon.canonical_text(staged))
     if private:
         _, kind, matched = private[0]
@@ -208,6 +232,8 @@ def land(root, document, staging, rerun, now):
         )
 
     _write_conditions(root, coordinates, digest, entry.conditions)
+    for text in locks:
+        envlock.store(root, text)
     path = folder / entry.file_name
     (Path(root) / folder).mkdir(parents=True, exist_ok=True)
     with open(Path(root) / path, "xb") as handle:

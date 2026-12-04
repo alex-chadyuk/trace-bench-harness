@@ -58,6 +58,8 @@ def test_the_container_tests_run_on_the_base_images_release():
     workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
     job = workflow.split("\n  tests:\n", 1)[1].split("\n  scoring:\n", 1)[0]
     assert re.findall(r"^    runs-on: (\S+)$", job, flags=re.M) == [f"ubuntu-{IMAGE.release}"]
+    chain = workflow.split("\n  chain:\n", 1)[1]  # the other job that runs containers
+    assert re.findall(r"^    runs-on: (\S+)$", chain, flags=re.M) == [f"ubuntu-{IMAGE.release}"]
 
 
 def test_a_container_is_never_described_by_tag_as_root_or_without_caps(described):

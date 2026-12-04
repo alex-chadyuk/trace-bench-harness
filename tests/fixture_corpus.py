@@ -61,6 +61,9 @@ PRIOR = {
     ],
 }
 TRUTH_MARKER = "the-scoring-target-of-the-fixture-corpus"
+# The directed edges of the fixture's scoring target. A stand-in scorer reads them from the
+# truth folder, so a host that was not given truth cannot score.
+TRUTH_EDGES = [["0:ok", "1:ok"], ["1:ok", "2:ok"], ["0:ok", "2:ok"]]
 
 
 def _write(path, data):
@@ -90,7 +93,9 @@ def publish(dataset_root):
     _write(folder / "raw" / "shard-0.json", {"records": []})
     _write(folder / "topology" / "prior.json", PRIOR)
     _write(folder / "topology" / "callgraph.json", {"edges": []})
-    _write(folder / "graphs" / "scoring-target.json", {"marker": TRUTH_MARKER})
+    _write(
+        folder / "graphs" / "scoring-target.json", {"marker": TRUTH_MARKER, "directed": TRUTH_EDGES}
+    )
     _write(folder / "graphs" / "alphabet.json", {"tokens": [], "marker": TRUTH_MARKER})
     _write(folder / "labels" / "cases.json", {"cases": [], "marker": TRUTH_MARKER})
     _write(folder / "instantiation.json", {"marker": TRUTH_MARKER})
