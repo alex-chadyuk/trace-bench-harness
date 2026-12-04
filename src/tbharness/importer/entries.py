@@ -13,6 +13,11 @@ must agree with where the cell sits; everything else is dropped. An argument the
 not classify stops the import, and so does a field of `annotate.json` this module does not
 know.
 
+An entry's conditions are the settings of its test read. The earlier harness gave some
+validation reads another value of a setting (a smaller sample): each such setting is kept in
+the entry's freeze with the validation read's value, and the classification lists the
+settings that may differ so (`[validation]`).
+
 One family is written so far: the floors. A cell of another family is listed as not
 imported, with that as its reason.
 """
@@ -97,6 +102,7 @@ ANNOTATE_ELSEWHERE = (
     "tool_version",  # the benchmark version
     "variant",
 )
+NOT_GIVEN = "not given to the validation read"
 COMPUTE = (
     "platform",
     "n_cpu",
@@ -295,6 +301,19 @@ def _held(importing, wrote, scored_object, names):
     return {"hash": content_hash, "bytes": size, "hashed": "at import"}, file
 
 
+def differing(validation_settings, settings):
+    """The settings a validation read was given another value of than the test read, or that
+    only one of the two reads was given: `{name: the validation read's value}`, with
+    `NOT_GIVEN` for a setting the validation read was not given."""
+    return {
+        name: validation_settings.get(name, NOT_GIVEN)
+        for name in sorted(set(validation_settings) | set(settings))
+        if name not in validation_settings
+        or name not in settings
+        or canon.canonical(validation_settings[name]) != canon.canonical(settings[name])
+    }
+
+
 def _unscored(annotate, what):
     unknown = sorted(set(annotate) - set(ANNOTATE_UNSCORED) - set(ANNOTATE_ELSEWHERE))
     if unknown:
@@ -398,6 +417,7 @@ def entry(importing, cell_folder):
     read_on_validation = importing.by_class(SCENARIO, validation)
     _agree(f"{what}: the validation read's split", read_on_validation["coordinate"]["split"], VAL)
     validation_settings = dict(sorted(read_on_validation.get("setting", {}).items()))
+    differs = differing(validation_settings, settings)
     # the truth the validation scoring read: the pulls recorded beside it
     pulls = [
         reading.run(folder)
@@ -472,6 +492,7 @@ def entry(importing, cell_folder):
             "time": freeze["frozen_at"],
             "cut": {"rule": CUT_RULE, "value": value},
             "chosen": {},
+            "validation_settings": differs,
         },
         "test_read_started": test.meta["started"],
         "budget": {
@@ -495,7 +516,6 @@ def entry(importing, cell_folder):
                 "facts": test.results["facts"][arm],
                 "inputs": test.results["inputs"][arm],
             },
-            "validation_read": {"settings": validation_settings},
         },
         "supersedes": None,
     }
@@ -504,6 +524,6 @@ def entry(importing, cell_folder):
         "cell": reading.path(cell_folder),
         "family": family,
         "held": {scored_object: file for scored_object, (_, file) in held.items()},
-        "validation_settings": validation_settings,
+        "not_ruled_to_differ": sorted(set(differs) - set(importing.table["validation"]["differs"])),
     }
     return document, facts

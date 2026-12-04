@@ -64,6 +64,9 @@ run_dir = "mechanics"
 sweep_dir = "mechanics"
 
 [commands]
+
+[validation]
+differs = []
 """
 ARMS = ("floor/bigram", "floor/topology")
 CUTS = {"floor/bigram": 0.0, "floor/topology": 0.07}
@@ -363,6 +366,9 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     assert report["checks"]["cut parity"]["of"] == 10
     assert report["checks"]["table parity"]["of"] == 2 * 9  # the scorer's numbers of two cells
     assert report["checks"]["re-scoring"]["of"] == 16  # two files of eight entries with truth
+    assert report["reported"] == {
+        dryrun.VALIDATION_DIFFERS: {"entries": 0, "of": 10, "by_setting": {}}
+    }
     # checks that are not built yet keep the dry run from passing
     assert report["not_run_yet"] and report["passes"] is False
     out = earlier.tmp / "out-a"
@@ -416,7 +422,9 @@ def test_an_entry_holds_what_the_classification_names_and_reads_back(earlier):
     assert len(paths) == 22 and all(path.startswith(STRUCTURE) for path in paths)
     assert "environment_export" not in json.dumps(document)
     assert document["unscored"]["annotate"]["coverage"] == {"reachable_recall_ceiling": 0.5}
-    assert facts["validation_settings"] == SETTINGS
+    # the two reads were given the same settings, so the freeze records no other value
+    assert freeze["validation_settings"] == {} and facts["not_ruled_to_differ"] == []
+    assert "validation_read" not in document["unscored"]
     # a run off the cloud, by the earlier harness's word for it
     local, _ = entries.entry(importing, earlier.cell(1, "floor/bigram"))
     assert local["steps"][4]["place"] == manifest.OFF_CLOUD
@@ -450,8 +458,39 @@ def test_a_field_of_the_score_record_the_import_does_not_know_stops_it(earlier):
 def test_two_reads_given_different_settings_are_counted(earlier):
     record = earlier.corpus(3) / "floors-val-sweep" / "floors-val-request" / "run"
     _edit(record / "arguments.json", lambda d: d["arguments"].update(num_sequences=5000))
-    counts = _counts(earlier.dry_run("a"))
+    report = earlier.dry_run("a")
+    counts = _counts(report)
     assert counts.pop("two reads") == 2 and set(counts.values()) == {0}
+    assert "num_sequences" in report["checks"]["two reads"]["examples"][0]
+    # the entry holds the test read's value as its condition and the other one in its freeze
+    document, facts = entries.entry(earlier.importing(), earlier.cell(3, "floor/bigram"))
+    assert document["conditions"]["settings"]["num_sequences"] == 0
+    assert document["freeze"]["validation_settings"] == {"num_sequences": 5000}
+    assert facts["not_ruled_to_differ"] == ["num_sequences"]
+
+
+def test_a_setting_ruled_to_differ_on_validation_is_reported_and_not_counted(earlier):
+    record = earlier.corpus(3) / "floors-val-sweep" / "floors-val-request" / "run"
+    _edit(record / "arguments.json", lambda d: d["arguments"].update(num_sequences=5000))
+    table = earlier.root / "imports" / NAME / "classification.toml"
+    table.write_text(table.read_text().replace("differs = []", 'differs = ["num_sequences"]'))
+    report = earlier.dry_run("a")
+    assert set(_counts(report).values()) == {0}
+    assert report["reported"] == {
+        dryrun.VALIDATION_DIFFERS: {"entries": 2, "of": 10, "by_setting": {"num_sequences": 2}}
+    }
+    # the ruling covers that one setting and no other
+    _edit(record / "arguments.json", lambda d: d["arguments"].update(max_len=32))
+    counts = _counts(earlier.dry_run("b"))
+    assert counts.pop("two reads") == 2 and set(counts.values()) == {0}
+
+
+def test_a_setting_only_one_read_was_given_is_a_difference():
+    assert entries.differing({"max_len": 64}, {"max_len": 64.0}) == {"max_len": 64}
+    assert entries.differing({"max_len": 64, "a": 1}, {"max_len": 64, "b": 2}) == {
+        "a": 1,
+        "b": entries.NOT_GIVEN,
+    }
 
 
 def test_seeds_under_two_conditions_are_counted(earlier):
@@ -619,5 +658,6 @@ def test_the_command_prints_one_count_per_check(earlier, capsys):
     assert "11 landed cells; 10 entries written" in printed
     assert "     0  closure (of 27)" in printed and "not run yet: " in printed
     assert "     0  re-scoring (of 0)" in printed  # no corpus's truth is held there
+    assert f"reported, not a check: {dryrun.VALIDATION_DIFFERS}: 0 of 10 (none)" in printed
     report = json.loads((Path(out) / dryrun.REPORT).read_text())
     assert report["entries"] == 10
