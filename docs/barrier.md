@@ -189,8 +189,14 @@ environment recipe. The program is run as
 
 ```
 <environment's python> <program> --stage train|predict --entry <roster entry> \
-    --grain <grain> --split <split> --inputs DIR --settings FILE --out DIR
+    --grain <grain> --split <split> --seed <the corpus's seed> \
+    --inputs DIR --settings FILE --out DIR
 ```
+
+The grain, the split and the seed are told to the program by the harness. They are not
+settings: the grain is a condition of the result, and the split and the seed are coordinates.
+The seed is always the seed of the corpus the step reads, and a method that draws random
+numbers draws them from it, so that a result's seed means one thing for every algorithm.
 
 The settings file holds the adapter's declared settings and nothing else: no cut, no hash and
 no reference to validation. An adapter that emits scores writes them uncut; the harness

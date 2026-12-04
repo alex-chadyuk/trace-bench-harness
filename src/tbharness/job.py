@@ -374,7 +374,9 @@ class _Run:
         built = self.host.environments.built(adapter, image, tool)
         # The description states the command with the environment at its fixed place. What
         # this host would run must be that command: the same environment, by its key.
-        expected = launch.command(adapter, entry, built, "predict", grain, step["split"])
+        expected = launch.command(
+            adapter, entry, built, "predict", grain, step["split"], corpus.seed
+        )
         here = Path(expected[0]).relative_to(self.host.environments.root)
         if [str(build.fixed_root() / here), *expected[1:]] != step["command"]:
             raise JobRefused(

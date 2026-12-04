@@ -3,7 +3,11 @@
 """The two model-free floors, as an adapter program.
 
     <environment's python> program.py --stage predict --entry floor/bigram/none/frozen \
-        --grain request --split test --inputs DIR --settings FILE --out DIR
+        --grain request --split test --seed 0 --inputs DIR --settings FILE --out DIR
+
+`--seed` is the corpus's seed. The harness tells it to every method program, as it tells the
+grain and the split; it is a coordinate of the result, not a setting. Here only the uniform
+sequence sample draws random numbers, and it is seeded with it.
 
 It reads its inputs folder and its settings file, and writes one file, `scores.json`: every
 candidate edge with its score, uncut, in the shape the benchmark's scorer reads
@@ -39,7 +43,7 @@ import pyarrow.parquet as pq
 BIGRAM = "floor/bigram/none/frozen"
 TOPOLOGY = "floor/topology/none/frozen"
 ENTRIES = (BIGRAM, TOPOLOGY)
-SETTINGS = ("max_len", "num_sequences", "ordering", "seed", "sequence_sample")
+SETTINGS = ("max_len", "num_sequences", "ordering", "sequence_sample")
 ORDERINGS = ("start", "end")
 SEQUENCE_SAMPLES = ("head", "uniform")
 SPLITS = ("train", "val", "test")
@@ -78,7 +82,7 @@ def read_settings(path):
         raise Refused(
             f"sequence_sample {given['sequence_sample']!r} is not one of {SEQUENCE_SAMPLES}"
         )
-    for name in ("max_len", "num_sequences", "seed"):
+    for name in ("max_len", "num_sequences"):
         if type(given[name]) is not int or given[name] < 0:
             raise Refused(f"{name} {given[name]!r} is not a non-negative integer")
     return given
@@ -135,10 +139,11 @@ def select_sequences(found, n, mode, rng):
     return kept
 
 
-def bigram_scores(view, split, settings):
+def bigram_scores(view, split, seed, settings):
     """The order-count floor's table over the sampled sequences of one split: the number of
-    sequences with `b` immediately after `a`, over the number of sequences with `a`."""
-    rng = np.random.default_rng(settings["seed"])
+    sequences with `b` immediately after `a`, over the number of sequences with `a`. `seed`
+    is the corpus's seed, which the uniform sample draws from; the head sample draws nothing."""
+    rng = np.random.default_rng(seed)
     sampled = select_sequences(
         sequences(view, split, 8192), settings["num_sequences"], settings["sequence_sample"], rng
     )
@@ -236,12 +241,12 @@ def scores_document(tokens, src, dst, score):
     }
 
 
-def predict(entry, grain, split, inputs, settings):
+def predict(entry, grain, split, seed, inputs, settings):
     view = view_folder(inputs, settings, grain)
     vocabulary = read_json(view / "model-vocab.json")
     check_outcomes(vocabulary)
     if entry == BIGRAM:
-        return scores_document(*bigram_scores(view, split, settings))
+        return scores_document(*bigram_scores(view, split, seed, settings))
     prior = read_json(Path(inputs) / "prior" / "prior.json")
     return scores_document(*topology_scores(prior, vocabulary))
 
@@ -256,6 +261,7 @@ def build_parser():
     parser.add_argument("--entry", required=True, help="the roster entry to run")
     parser.add_argument("--grain", required=True, help="request | session")
     parser.add_argument("--split", required=True, help="the split that is read: val | test")
+    parser.add_argument("--seed", required=True, help="the corpus's seed: a whole number")
     parser.add_argument("--inputs", required=True, type=Path, help="the inputs folder")
     parser.add_argument("--settings", required=True, type=Path, help="the settings file (JSON)")
     parser.add_argument("--out", required=True, type=Path, help="the output folder")
@@ -270,8 +276,10 @@ def main(argv=None):
         raise Refused(f"entry {args.entry!r} is not one of {ENTRIES}")
     if args.split not in SPLITS:
         raise Refused(f"split {args.split!r} is not one of {SPLITS}")
+    if not args.seed.isascii() or not args.seed.isdigit():
+        raise Refused(f"seed {args.seed!r} is not a non-negative whole number")
     settings = read_settings(args.settings)
-    document = predict(args.entry, args.grain, args.split, args.inputs, settings)
+    document = predict(args.entry, args.grain, args.split, int(args.seed), args.inputs, settings)
     text = json.dumps(document, sort_keys=True, separators=(",", ":"), allow_nan=False)
     (args.out / OUTPUT).write_text(text + "\n", encoding="utf-8")
     return 0

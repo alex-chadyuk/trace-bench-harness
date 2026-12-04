@@ -44,7 +44,7 @@ LINKING = """
 import argparse, os
 from pathlib import Path
 parser = argparse.ArgumentParser()
-for name in ("stage", "entry", "grain", "split", "inputs", "settings", "out"):
+for name in ("stage", "entry", "grain", "split", "seed", "inputs", "settings", "out"):
     parser.add_argument(f"--{name}", required=True)
 out = Path(parser.parse_args().out)
 (out / "scores.json").write_text('{"directed": [], "bidirected": []}')
@@ -53,7 +53,7 @@ os.symlink("/tbh/inputs", out / "the-inputs")
 _ARGUMENTS = """
 import argparse
 parser = argparse.ArgumentParser()
-for name in ("stage", "entry", "grain", "split", "inputs", "settings", "out"):
+for name in ("stage", "entry", "grain", "split", "seed", "inputs", "settings", "out"):
     parser.add_argument(f"--{name}", required=True)
 args = parser.parse_args()
 """

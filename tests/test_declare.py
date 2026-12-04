@@ -196,8 +196,8 @@ def test_an_entry_whose_settings_are_not_the_declared_list_is_refused(tmp_path):
     exactly the declared settings."""
     store.check_declared_settings(ROOT, _proposed(tmp_path, SETTINGS, 1), "the entry")
     (tmp_path / "b").mkdir()
-    missing = {k: v for k, v in SETTINGS.items() if k != "seed"}
-    with pytest.raises(EntryRefused, match="'seed'.*neither fixed nor chosen"):
+    missing = {k: v for k, v in SETTINGS.items() if k != "max_len"}
+    with pytest.raises(EntryRefused, match="'max_len'.*neither fixed nor chosen"):
         store.check_declared_settings(ROOT, _proposed(tmp_path / "b", missing, 1), "the entry")
     (tmp_path / "c").mkdir()
     with pytest.raises(EntryRefused, match="names version 2 of adapter floor"):
@@ -238,6 +238,7 @@ def _run(given, entry, **changed):
         "--entry": entry,
         "--grain": "request",
         "--split": "test",
+        "--seed": "0",
         "--inputs": str(given / "inputs"),
         "--settings": str(given / "settings.json"),
         "--out": str(given / "out"),
@@ -285,17 +286,44 @@ def test_the_program_refuses_what_it_cannot_do(given):
     assert "the floors have one stage" in _run(given, BIGRAM_ENTRY, **{"--stage": "train"}).stderr
     assert "is not one of" in _run(given, "floor/other/none/frozen").stderr
     (given / "settings.json").write_text(
-        json.dumps({k: v for k, v in SETTINGS.items() if k != "seed"})
+        json.dumps({k: v for k, v in SETTINGS.items() if k != "max_len"})
     )
-    assert "setting 'seed' is missing" in _run(given, BIGRAM_ENTRY).stderr
+    assert "setting 'max_len' is missing" in _run(given, BIGRAM_ENTRY).stderr
 
 
 @pytest.mark.parametrize(
-    "left_out", ["--stage", "--entry", "--grain", "--split", "--inputs", "--settings", "--out"]
+    "left_out",
+    ["--stage", "--entry", "--grain", "--split", "--seed", "--inputs", "--settings", "--out"],
 )
 def test_every_argument_of_the_program_is_required(given, left_out):
     done = _run(given, BIGRAM_ENTRY, **{left_out: None})
     assert done.returncode == 2 and f"required: {left_out}" in done.stderr
+
+
+@pytest.mark.parametrize("seed", ["-1", "1.0", "one", ""])
+def test_a_seed_that_is_not_a_whole_number_is_refused(given, seed):
+    done = _run(given, BIGRAM_ENTRY, **{"--seed": seed})
+    assert done.returncode != 0 and "is not a non-negative whole number" in done.stderr
+
+
+def test_the_uniform_sample_draws_from_the_seed_it_is_told_and_the_head_sample_draws_nothing(given):
+    """The seed is the corpus's, told on the command line and never a setting (owner's ruling,
+    2026-12-04): the same seed gives the same sample, another seed may give another, and the
+    head sample is the same whatever the seed."""
+
+    def scores(sample, seed):
+        (given / "settings.json").write_text(
+            json.dumps({**SETTINGS, "num_sequences": 2, "sequence_sample": sample})
+        )
+        done = _run(given, BIGRAM_ENTRY, **{"--seed": str(seed)})
+        assert done.returncode == 0, done.stderr
+        return (given / "out" / "scores.json").read_bytes()
+
+    uniform = [scores("uniform", seed) for seed in range(8)]
+    assert uniform == [scores("uniform", seed) for seed in range(8)]
+    assert len(set(uniform)) > 1
+    assert len({scores("head", seed) for seed in range(8)}) == 1
+    assert "seed" not in SETTINGS
 
 
 def test_the_program_imports_neither_the_harness_nor_the_benchmark():

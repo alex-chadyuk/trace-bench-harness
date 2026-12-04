@@ -20,15 +20,16 @@ program = "program.py"
 needs_gpu = false
 fetch = []
 
-# The settings of the earlier harness's floor read, under its names. The list is provisional
-# until the import's classification of that harness's arguments is reviewed: nothing has
-# landed under version 1, and a changed list after that is a new version.
+# The settings of the earlier harness's floor read, under its names: version 0's list, as the
+# import's classification defines it. The earlier `seed` argument is not among them. It is a
+# coordinate (owner's rulings, 2026-12-04): the harness tells every method program its
+# corpus's seed, and the uniform sequence sample is seeded with it. Nothing landed under
+# version 1 before that change; a changed list from here on is a new version.
 [settings]
 ordering = "str"          # which of a corpus's view orderings is read: start | end
 num_sequences = "int"     # sequences the bigram floor reads; 0 is the whole split
 sequence_sample = "str"   # head | uniform
 max_len = "int"           # the cap on tokens read per sequence
-seed = "int"              # the sample's seed, used by the uniform sample only
 
 [[entries]]
 name = "floor/bigram/none/frozen"

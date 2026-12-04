@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
-for name in ("stage", "entry", "grain", "split", "inputs", "settings", "out"):
+for name in ("stage", "entry", "grain", "split", "seed", "inputs", "settings", "out"):
     parser.add_argument(f"--{name}", required=True)
 args = parser.parse_args()
 inputs, out = Path(args.inputs), Path(args.out)

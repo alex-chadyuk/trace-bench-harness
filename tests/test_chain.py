@@ -188,7 +188,6 @@ def test_what_a_test_read_is_given_holds_no_cut_and_only_values_the_plan_listed(
     assert sorted(entry["conditions"]["settings"]) == [
         "num_sequences",
         "ordering",
-        "seed",
         "sequence_sample",
     ]
 
@@ -198,7 +197,6 @@ def test_what_a_test_read_is_given_holds_no_cut_and_only_values_the_plan_listed(
         "max_len": 64,
         "num_sequences": 0,
         "ordering": "end",
-        "seed": 0,
         "sequence_sample": "head",
     }
     inputs = _work(one, "m", "test-read") / "inputs"

@@ -57,6 +57,7 @@ def test_it_states_every_command_setting_cap_and_input_and_names_no_location(doc
         *("--entry", "floor/bigram/none/frozen"),
         *("--grain", "request"),
         *("--split", "val"),
+        *("--seed", "0"),
         *("--inputs", "/tbh/inputs"),
         *("--settings", "/tbh/settings.json"),
         *("--out", "/tbh/box/out"),
@@ -66,7 +67,6 @@ def test_it_states_every_command_setting_cap_and_input_and_names_no_location(doc
         "max_len": 64,
         "num_sequences": 0,
         "ordering": "end",
-        "seed": 0,
         "sequence_sample": "head",
     }
     assert predict["caps"] == {"memory_gib": 2, "processes": 512, "seconds": 300, "threads": 1}
@@ -104,6 +104,19 @@ def test_it_states_every_command_setting_cap_and_input_and_names_no_location(doc
     assert "://" not in text and "replica" not in text and "/Users/" not in text
     assert describe.run_id(document) == describe.run_id(json.loads(text))
     assert describe.run_id(document).startswith("run-")
+
+
+def test_every_method_command_states_the_seed_of_the_corpus_it_reads(document):
+    """The seed a program is told is its corpus's, a coordinate, never a setting."""
+    stated = set()
+    for host in document["hosts"]:
+        for step in host["steps"]:
+            if "command" in step:
+                told = step["command"][step["command"].index("--seed") + 1]
+                assert step["corpus"].endswith(f"/seed={told}")
+                assert "seed" not in step["settings"]
+                stated.add(told)
+    assert stated == {"0", "1"}
 
 
 def test_a_method_step_on_a_host_that_reads_truth_is_refused_naming_it(document):
