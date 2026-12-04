@@ -8,7 +8,7 @@ from ..bench import call, pins
 from ..cli import add_group
 from ..importer import classify, dryrun, entries, index, source
 from ..scenarios import structure
-from ..transfer import local
+from ..transfer import local, objectstore
 
 
 def _exported(args):
@@ -100,9 +100,11 @@ def _run_dry_run(args):
         args.tree,
         args.held,
     )
-    report = dryrun.run(
-        importing, args.out, local.FolderStore(args.staging), args.now, _rescorer(args)
-    )
+    if objectstore.is_location(args.staging):
+        staging = objectstore.ObjectArea(args.staging, args.out / "staged")
+    else:
+        staging = local.FolderStore(Path(args.staging))
+    report = dryrun.run(importing, args.out, staging, args.now, _rescorer(args))
     print(
         f"{report['cells']} landed cells; {report['entries']} entries written to {args.out}; "
         f"{report['score_files']['listed as not imported']} of "
@@ -113,8 +115,7 @@ def _run_dry_run(args):
         for example in found["examples"]:
             print(f"        {example}")
     for name, found in report["reported"].items():
-        by_setting = ", ".join(f"{k} {v}" for k, v in found["by_setting"].items()) or "none"
-        print(f"reported, not a check: {name}: {found['entries']} of {found['of']} ({by_setting})")
+        print(f"reported, not a check: {name}: {json.dumps(found, sort_keys=True)}")
     for name in report["not_run_yet"]:
         print(f"not run yet: {name}")
     return 0 if report["passes"] else 1
@@ -198,7 +199,12 @@ def register(commands):
         help="the folder that holds prediction files, laid out as the earlier work folders",
     )
     dry.add_argument(
-        "--staging", required=True, type=Path, help="a folder store the held files are put in"
+        "--staging",
+        required=True,
+        help=(
+            "the staging store the held files are put in and the others are looked for in: "
+            "a folder, or an object-store location"
+        ),
     )
     dry.add_argument(
         "--truth",

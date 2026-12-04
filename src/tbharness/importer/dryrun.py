@@ -27,14 +27,24 @@ a count that must be zero:
     re-scoring       a held prediction file that, scored again by the benchmark's scorer in
                      the scoring environment, does not give the landed score exactly; it is
                      asked only where the corpus's truth is held
+    inventory        a prediction file that a tracked manifest of the earlier harness names
+                     and that is not in the staging store under the hash the manifest
+                     states, or a held file that is not the content its manifest names
 
 No entry is proposed, and nothing is written under the repository's `record/`, before every
-count is zero and the checks listed as not run yet have been built and are zero too.
+count is zero.
 
-One number is reported and is not a check: how many entries hold, in their freeze, a setting
-whose value at the validation read was another one than the test read's, by setting. The
-earlier harness chose a cut on a smaller sample than its test read used, from the second
-rung up; the classification lists the settings that may differ so.
+Two things are reported and are not checks. One is how many entries hold, in their freeze, a
+setting whose value at the validation read was another one than the test read's, by setting:
+the earlier harness chose a cut on a smaller sample than its test read used, from the second
+rung up, and the classification lists the settings that may differ so. The other is the
+saved predictions themselves: how many files carry a hash the earlier harness recorded, how
+many were hashed at the import and how many are not held, with their size by rung as they
+are and compressed.
+
+A file a manifest names and the staging store does not hold is listed in `to-fetch.json`,
+with the hash and size the manifest states and the place its test read ran, so that it can
+be fetched into the folder of held files and the dry run run again.
 """
 
 from __future__ import annotations
@@ -48,13 +58,15 @@ from ..errors import Refusal
 from ..record import store
 from ..scenarios import structure
 from . import entries as writing
+from . import inventory
 from .source import ImportRefused
 
 NOT_IMPORTED = "not-imported.json"
 REPORT = "report.json"
 EXAMPLES = 5
 VALIDATION_DIFFERS = "validation read given another value of a setting"
-NOT_RUN_YET = ("the inventory of saved predictions by content hash",)
+SAVED_PREDICTIONS = "saved predictions"
+NOT_RUN_YET = ()
 TABLES = "tables"
 # The axes of an earlier table that the benchmark's scorer computed, and the scored object
 # each was read from. The table's other columns are the lab's own diagnostics, which an
@@ -233,6 +245,61 @@ def rescoring_differences(written, rescore):
     return differing, compared
 
 
+def _stage(document, facts, staging, faults, to_fetch):
+    """Put an entry's held prediction files in the staging store, and look there for the
+    ones a manifest names and the import does not hold. A file found in the store joins the
+    held ones, so that the later checks read it; a fault is appended for a file that is not
+    there, and for a held file that is not the content its manifest names."""
+    place = next(s["place"] for s in document["steps"] if s["step"] == "test-read")
+    for scored_object, item in sorted(document["predictions"].items()):
+        if "hash" not in item:
+            continue
+        what = f"{facts['cell']}: {scored_object}"
+        file = facts["held"][scored_object]
+        if file is not None:
+            content_hash, _ = staging.put(file)
+            if content_hash != item["hash"]:
+                faults.append(f"{what}: the held file is not the content its manifest names")
+                facts["held"][scored_object] = None
+            continue
+        facts["held"][scored_object] = staging.fetch(item["hash"])
+        if facts["held"][scored_object] is None:
+            faults.append(f"{what}: named by a manifest and not staged")
+            to_fetch.append(
+                {
+                    "file": facts["wrote"][scored_object],
+                    "hash": item["hash"],
+                    "bytes": item["bytes"],
+                    "place": place,
+                }
+            )
+
+
+def _saved(written):
+    """What the import holds of the entries' prediction files, for the report."""
+    found = {
+        "files": 0,
+        inventory.BY_THE_PREDECESSOR: 0,
+        inventory.AT_IMPORT: 0,
+        "not held": 0,
+        "by_rung": {},
+    }
+    for document, facts in written:
+        rung = found["by_rung"].setdefault(
+            document["coordinates"]["rung"], {"files": 0, "bytes": 0, "bytes_compressed": 0}
+        )
+        for scored_object, item in document["predictions"].items():
+            found["files"] += 1
+            found[item.get("hashed", "not held")] += 1
+            file = facts["held"][scored_object]
+            if file is not None:
+                rung["files"] += 1
+                rung["bytes"] += Path(file).stat().st_size
+                rung["bytes_compressed"] += inventory.compressed_bytes(file)
+    found["by_rung"] = dict(sorted(found["by_rung"].items()))
+    return found
+
+
 def run(importing, out, staging, now, rescore):
     """Write the whole import under the new folder `out` and check it. Returns the report.
     `rescore` scores a held prediction file again (see `rescoring_differences`)."""
@@ -257,10 +324,9 @@ def run(importing, out, staging, now, rescore):
 
     # landing, through the record's own door
     landed, refused, sources = [], [], {}
+    not_staged, to_fetch = [], []
     for document, facts in written:
-        for file in facts["held"].values():
-            if file is not None:
-                staging.put(file)
+        _stage(document, facts, staging, not_staged, to_fetch)
         try:
             path, _ = store.land(out, document, staging, store.RERUN_NOT_DECLARED, now)
         except Refusal as fault:
@@ -270,6 +336,7 @@ def run(importing, out, staging, now, rescore):
         for score in document["scores"].values():
             sources.setdefault(score["source"]["path"], []).append(facts["cell"])
     check("landing", refused, len(written))
+    check("inventory", not_staged, sum(len(d["predictions"]) for d, _ in written))
 
     # closure over every landed score file of the tag
     listed, unaccounted = {}, []
@@ -362,6 +429,14 @@ def run(importing, out, staging, now, rescore):
             for reason, files in sorted(listed.items())
         ],
     }
+    fetch = {
+        "import": importing.source.name,
+        "commit": importing.source.commit,
+        "to_fetch": sorted(to_fetch, key=lambda item: item["file"]),
+    }
+    (out / inventory.TO_FETCH).write_text(
+        json.dumps(fetch, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+    )
     (out / NOT_IMPORTED).write_text(
         json.dumps(not_imported, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
@@ -380,7 +455,7 @@ def run(importing, out, staging, now, rescore):
             "entries with neither or one": len(written) - len(compared),
         },
         "checks": checks,
-        "reported": {VALIDATION_DIFFERS: validation_differs},
+        "reported": {VALIDATION_DIFFERS: validation_differs, SAVED_PREDICTIONS: _saved(written)},
         "not_run_yet": list(NOT_RUN_YET),
         "passes": all(c["count"] == 0 for c in checks.values()) and not NOT_RUN_YET,
     }

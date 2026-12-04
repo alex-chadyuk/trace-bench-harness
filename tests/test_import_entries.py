@@ -9,16 +9,18 @@ The earlier harness's repository is not needed: `Earlier` builds an exported tag
 form, with the floors of five seeds, their freezes, validation steps and table, one cell of
 another family, a per-sequence score and a root-cause score."""
 
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
-from tbharness import cli, conditions, manifest, summary
-from tbharness.importer import classify, dryrun, entries, source
+from tbharness import canon, cli, conditions, manifest, summary
+from tbharness.importer import classify, dryrun, entries, inventory, source
 from tbharness.importer.source import ImportRefused
 from tbharness.record import formats
 from tbharness.scenarios import structure
+from tbharness.transfer import objectstore
 from tbharness.transfer.local import FolderStore
 
 NAME = "earlier-2026"
@@ -152,6 +154,26 @@ class Earlier:
 
     def work(self, seed, step):
         return f"out/floors-xs-s{seed}/{step}"
+
+    def manifest(self, seed, arm, change=None, name="floors-artifacts.json"):
+        """Track a manifest, as the earlier harness wrote one for a pushed run folder, that
+        names the two request-grain prediction files of one arm of one corpus. Returns
+        `{scored object: the held file}`."""
+        slug = arm.replace("/", "-")
+        work = self.held / self.work(seed, "test-request")
+        held = {
+            structure.TYPE_LEVEL: work / f"prediction-request-{slug}-none-frozen.json",
+            structure.RANKING: work / f"ranking-request-{slug}-none.json",
+        }
+        files = {}
+        for file in held.values():
+            data = file.read_bytes()
+            key = file.relative_to(self.held / "out").as_posix()
+            files[key] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        document = {"files": files, "run_name": "out", "schema": "seq2causebench/artifacts@1"}
+        (change or (lambda d: None))(document)
+        _write(self.corpus(seed) / "test-read" / name, document)
+        return held
 
     def freeze(self, seed):
         return self.folder / STRUCTURE / f"freezes/2026-10-10-xs-latent-s{seed}-floors.json"
@@ -348,6 +370,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "closure",
         "cut parity",
         "digest",
+        "inventory",
         "landing",
         "not walked",
         "one conditions",
@@ -366,11 +389,23 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     assert report["checks"]["cut parity"]["of"] == 10
     assert report["checks"]["table parity"]["of"] == 2 * 9  # the scorer's numbers of two cells
     assert report["checks"]["re-scoring"]["of"] == 16  # two files of eight entries with truth
-    assert report["reported"] == {
-        dryrun.VALIDATION_DIFFERS: {"entries": 0, "of": 10, "by_setting": {}}
+    assert report["reported"][dryrun.VALIDATION_DIFFERS] == {
+        "entries": 0,
+        "of": 10,
+        "by_setting": {},
     }
-    # checks that are not built yet keep the dry run from passing
-    assert report["not_run_yet"] and report["passes"] is False
+    assert report["reported"][dryrun.SAVED_PREDICTIONS] == {
+        "files": 20,
+        inventory.BY_THE_PREDECESSOR: 0,
+        inventory.AT_IMPORT: 20,
+        "not held": 0,
+        "by_rung": {"xs": report["reported"][dryrun.SAVED_PREDICTIONS]["by_rung"]["xs"]},
+    }
+    by_rung = report["reported"][dryrun.SAVED_PREDICTIONS]["by_rung"]["xs"]
+    assert by_rung["files"] == 20 and 0 < by_rung["bytes_compressed"] < by_rung["bytes"]
+    # every check is built and every count is zero: the dry run passes
+    assert report["not_run_yet"] == [] and report["passes"] is True
+    assert json.loads((earlier.tmp / "out-a" / inventory.TO_FETCH).read_text())["to_fetch"] == []
     out = earlier.tmp / "out-a"
     listed = json.loads((out / dryrun.NOT_IMPORTED).read_text())["not_imported"]
     assert [(item["reason"], item["count"]) for item in listed] == [
@@ -476,13 +511,99 @@ def test_a_setting_ruled_to_differ_on_validation_is_reported_and_not_counted(ear
     table.write_text(table.read_text().replace("differs = []", 'differs = ["num_sequences"]'))
     report = earlier.dry_run("a")
     assert set(_counts(report).values()) == {0}
-    assert report["reported"] == {
-        dryrun.VALIDATION_DIFFERS: {"entries": 2, "of": 10, "by_setting": {"num_sequences": 2}}
+    assert report["reported"][dryrun.VALIDATION_DIFFERS] == {
+        "entries": 2,
+        "of": 10,
+        "by_setting": {"num_sequences": 2},
     }
     # the ruling covers that one setting and no other
     _edit(record / "arguments.json", lambda d: d["arguments"].update(max_len=32))
     counts = _counts(earlier.dry_run("b"))
     assert counts.pop("two reads") == 2 and set(counts.values()) == {0}
+
+
+def test_a_file_a_manifest_names_carries_the_earlier_hash_and_names_the_manifest(earlier):
+    held = earlier.manifest(2, "floor/bigram")
+    document, _ = entries.entry(earlier.importing(), earlier.cell(2, "floor/bigram"))
+    for scored_object, file in held.items():
+        content_hash, size = canon.file_hash(file)
+        assert document["predictions"][scored_object] == {
+            "hash": content_hash,
+            "bytes": size,
+            "hashed": inventory.BY_THE_PREDECESSOR,
+        }
+    paths = [record["path"] for record in document["imported_from"]["records"]]
+    assert any(path.endswith("test-read/floors-artifacts.json") for path in paths)
+    # the other arm of the corpus is in no manifest and is hashed at the import
+    other, _ = entries.entry(earlier.importing(), earlier.cell(2, "floor/topology"))
+    assert {item["hashed"] for item in other["predictions"].values()} == {inventory.AT_IMPORT}
+    report = earlier.dry_run("a")
+    assert set(_counts(report).values()) == {0} and report["passes"] is True
+    saved = report["reported"][dryrun.SAVED_PREDICTIONS]
+    assert (saved[inventory.BY_THE_PREDECESSOR], saved[inventory.AT_IMPORT]) == (2, 18)
+
+
+def test_a_held_file_that_is_not_what_its_manifest_names_is_counted(earlier):
+    def other_content(document):
+        key = next(key for key in document["files"] if "/ranking-" in key)
+        document["files"][key]["sha256"] = "0" * 64
+
+    earlier.manifest(2, "floor/bigram", other_content)
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    # the entry does not land either: the staged file is not the one it names, and its two
+    # score files are then in no entry
+    assert (counts.pop("inventory"), counts.pop("landing"), counts.pop("closure")) == (1, 1, 2)
+    assert set(counts.values()) == {0} and report["passes"] is False
+    assert "is not the content its manifest names" in report["checks"]["inventory"]["examples"][0]
+
+
+def test_a_file_a_manifest_names_and_nobody_holds_is_listed_to_fetch(earlier):
+    held = earlier.manifest(2, "floor/bigram")
+    kept = earlier.tmp / "kept-elsewhere"
+    kept.mkdir()
+    for file in held.values():
+        file.rename(kept / file.name)
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    assert (counts.pop("inventory"), counts.pop("landing"), counts.pop("closure")) == (2, 1, 2)
+    assert set(counts.values()) == {0}
+    assert report["checks"]["cut parity"]["of"] == 9  # nothing of that entry to compare
+    listed = json.loads((earlier.tmp / "out-a" / inventory.TO_FETCH).read_text())["to_fetch"]
+    document, _ = entries.entry(earlier.importing(), earlier.cell(2, "floor/bigram"))
+    place = next(step["place"] for step in document["steps"] if step["step"] == "test-read")
+    assert [(item["file"], item["place"]) for item in listed] == [
+        (f"out/floors-xs-s2/test-request/{name}", place)
+        for name in sorted(file.name for file in held.values())
+    ]
+    assert all(canon.is_hash(item["hash"]) and item["bytes"] > 0 for item in listed)
+    # once the files are in the staging store, under the hash the manifest states, the
+    # entry lands and its saved ranking is cut and compared like any held one
+    staging = earlier.tmp / "staging-b"
+    staging.mkdir()
+    for file in kept.iterdir():
+        FolderStore(staging).put(file)
+    report = dryrun.run(
+        earlier.importing(), earlier.tmp / "out-b", FolderStore(staging), NOW, landed_again
+    )
+    assert set(_counts(report).values()) == {0} and report["passes"] is True
+    assert report["checks"]["cut parity"]["of"] == 10
+
+
+def test_two_manifests_that_state_different_content_for_a_file_stop_its_cell(earlier):
+    earlier.manifest(2, "floor/bigram")
+    earlier.manifest(
+        2,
+        "floor/bigram",
+        lambda d: [item.update(sha256="1" * 64) for item in d["files"].values()],
+        name="artifacts.json",
+    )
+    report = earlier.dry_run("a")
+    assert _counts(report)["not walked"] == 1
+    assert (
+        "manifests of the corpus state different content"
+        in (report["checks"]["not walked"]["examples"][0])
+    )
 
 
 def test_a_setting_only_one_read_was_given_is_a_difference():
@@ -636,7 +757,7 @@ def test_the_dry_run_writes_to_a_new_folder_and_the_same_bytes_twice(earlier):
         for p in (earlier.tmp / "out-b").rglob("*")
         if p.is_file()
     }
-    assert first == second and len(first) == 14
+    assert first == second and len(first) == 15
     with pytest.raises(ImportRefused, match="already exists"):
         dryrun.run(
             earlier.importing(), earlier.tmp / "out-a", FolderStore(earlier.tmp), NOW, landed_again
@@ -652,12 +773,38 @@ def test_the_command_prints_one_count_per_check(earlier, capsys):
     out = str(earlier.tmp / "out")
     assert cli.main(["import", "dry-run", *common, "--out", out, "--now", "yesterday"]) == 1
     assert "is not a UTC time" in capsys.readouterr().err
-    # exit status 1 while checks remain that are not built
-    assert cli.main(["import", "dry-run", *common, "--out", out, "--now", NOW]) == 1
+    # every count is zero, so the exit status is 0
+    assert cli.main(["import", "dry-run", *common, "--out", out, "--now", NOW]) == 0
     printed = capsys.readouterr().out
     assert "11 landed cells; 10 entries written" in printed
-    assert "     0  closure (of 27)" in printed and "not run yet: " in printed
+    assert "     0  closure (of 27)" in printed and "not run yet: " not in printed
+    assert "     0  inventory (of 20)" in printed
     assert "     0  re-scoring (of 0)" in printed  # no corpus's truth is held there
-    assert f"reported, not a check: {dryrun.VALIDATION_DIFFERS}: 0 of 10 (none)" in printed
+    assert f"reported, not a check: {dryrun.VALIDATION_DIFFERS}: " in printed
+    assert f"reported, not a check: {dryrun.SAVED_PREDICTIONS}: " in printed
     report = json.loads((Path(out) / dryrun.REPORT).read_text())
     assert report["entries"] == 10
+
+
+def test_the_staging_store_may_be_an_object_store_location(earlier, monkeypatch, capsys):
+    """The location reaches the object-store backend as it was given: a path type would fold
+    its two slashes into one."""
+    kept = earlier.tmp / "objects"
+    kept.mkdir()
+    opened = []
+
+    def area(prefix, scratch):
+        opened.append((prefix, scratch))
+        return FolderStore(kept)
+
+    monkeypatch.setattr(objectstore, "ObjectArea", area)
+    location = objectstore.SCHEME + "a-bucket/staging"
+    out = earlier.tmp / "out"
+    arguments = ["--root", str(earlier.root), "--name", NAME, "--tree", str(earlier.folder)]
+    arguments += ["--held", str(earlier.held), "--staging", location]
+    arguments += ["--truth", str(earlier.tmp / "no-truth-here"), "--out", str(out), "--now", NOW]
+    assert cli.main(["import", "dry-run", *arguments]) == 0
+    assert opened == [(location, out / "staged")]
+    # kept by content hash, so files of equal content are one object
+    assert 0 < len([path for path in kept.rglob("*") if path.is_file()]) <= 20
+    assert "     0  inventory (of 20)" in capsys.readouterr().out
