@@ -3,8 +3,10 @@
 import json
 from pathlib import Path
 
+from .. import coords
 from ..cli import add_group
-from ..importer import classify, index, source
+from ..importer import classify, dryrun, entries, index, source
+from ..transfer import local
 
 
 def _exported(args):
@@ -47,6 +49,33 @@ def _run_classify(args):
     print(json.dumps({"classified": sum(counts.values()), "by_class": counts}, sort_keys=True))
     print(f"{len(table['review'])} rows are marked for the owner's review")
     return 0
+
+
+def _run_dry_run(args):
+    _exported(args)
+    if not coords.is_time(args.now):
+        raise source.ImportRefused(f"--now {args.now!r} is not a UTC time, YYYY-MM-DDTHH:MM:SSZ")
+    if not args.held.is_dir():
+        raise source.ImportRefused(f"{args.held} is not a folder")
+    importing = entries.Import(
+        source.load(args.root, args.name),
+        classify.load(args.root, args.name),
+        args.tree,
+        args.held,
+    )
+    report = dryrun.run(importing, args.out, local.FolderStore(args.staging), args.now)
+    print(
+        f"{report['cells']} landed cells; {report['entries']} entries written to {args.out}; "
+        f"{report['score_files']['listed as not imported']} of "
+        f"{report['score_files']['in the tag']} score files listed as not imported"
+    )
+    for name, found in report["checks"].items():
+        print(f"{found['count']:6d}  {name} (of {found['of']})")
+        for example in found["examples"]:
+            print(f"        {example}")
+    for name in report["not_run_yet"]:
+        print(f"not run yet: {name}")
+    return 0 if report["passes"] else 1
 
 
 def _common(parser):
@@ -106,3 +135,29 @@ def register(commands):
     )
     _common(classified)
     classified.set_defaults(handler=_run_classify)
+
+    dry = group.add_parser(
+        "dry-run",
+        help="write the whole import to a new scratch folder and check it",
+        description=(
+            "Writes every entry the import would propose under --out, through the record's "
+            "own landing, with not-imported.json and report.json beside them, and prints one "
+            "count per check. Every count must be zero before an entry is proposed; the "
+            "exit status is 1 until then. Nothing is written into the repository."
+        ),
+    )
+    _common(dry)
+    dry.add_argument(
+        "--held",
+        required=True,
+        type=Path,
+        help="the folder that holds prediction files, laid out as the earlier work folders",
+    )
+    dry.add_argument(
+        "--staging", required=True, type=Path, help="a folder store the held files are put in"
+    )
+    dry.add_argument("--out", required=True, type=Path, help="a new folder for the dry run")
+    dry.add_argument(
+        "--now", required=True, help="the time the staged files' receipts carry (UTC, ...Z)"
+    )
+    dry.set_defaults(handler=_run_dry_run)

@@ -282,8 +282,9 @@ def test_this_repositorys_import_names_a_full_commit_and_classifies_with_known_c
     found = source.load(ROOT, "predecessor-2026-11-14")
     assert sorted(found.trees) == ["rootcause", "structure"] and len(found.commit) == 40
     table = classify.load(ROOT, "predecessor-2026-11-14")
-    assert len(table["arguments"]) == 130 and len(table["review"]) >= 1
+    assert len(table["arguments"]) == 145 and len(table["review"]) >= 1
     assert set(table["arguments"].values()) <= set(classify.CLASSES)
     for item in table["review"]:
-        assert sorted(item) == ["arguments", "question"]
+        # `found` is what a reading of the earlier harness's source showed, where one was made
+        assert {"arguments", "question"} <= set(item) <= {"arguments", "question", "found"}
         assert all(name in table["arguments"] for name in item["arguments"]), item

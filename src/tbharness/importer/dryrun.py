@@ -1,0 +1,350 @@
+"""The dry run of the import, and the checks on it (plan D7).
+
+The whole import is written to a scratch folder: every entry lands there through the
+record's own landing, which reads it with the format-0 reader, checks its prediction files
+in a staging store and refuses a private identifier; every landed score file that is in no
+entry is listed in `not-imported.json` with its reason. Then the checks run, and each prints
+a count that must be zero:
+
+    closure          a landed score file of the tag that is in no entry and not listed, or in
+                     more than one place
+    not walked       a cell of a family that is written whose records could not be followed
+    landing          an entry the record's landing refused
+    timing           an entry whose freeze is not earlier than the start of its test read
+    digest           an entry that does not sit under the digest of its own conditions, or
+                     that a second writing of the import does not reproduce byte for byte
+    one conditions   a roster entry that sits under more than one conditions digest at one
+                     rung and grain, so that its seeds do not form one cell
+    two reads        an entry whose validation read and test read were given different
+                     settings: one conditions cannot say both
+    places           an entry that holds a local path, a device or a host name
+    cut parity       an entry whose saved ranking, cut at the imported cut by this harness,
+                     is not its saved prediction, edge for edge and score for score
+    table parity     a number of the earlier harness's own tables that the entries do not
+                     give back: a seed's value, or the five-seed mean, spread or a quantile
+                     this harness computes from them, compared bit for bit
+
+No entry is proposed, and nothing is written under the repository's `record/`, before every
+count is zero and the checks listed as not run yet have been built and are zero too.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from .. import canon, conditions, coords, summary
+from ..errors import Refusal
+from ..record import store
+from ..scenarios import structure
+from . import entries as writing
+from .source import ImportRefused
+
+NOT_IMPORTED = "not-imported.json"
+REPORT = "report.json"
+EXAMPLES = 5
+NOT_RUN_YET = (
+    "exact re-scoring of held predictions where truth is held",
+    "the inventory of saved predictions by content hash",
+)
+TABLES = "tables"
+# The axes of an earlier table that the benchmark's scorer computed, and the scored object
+# each was read from. The table's other columns are the lab's own diagnostics, which an
+# entry carries unscored and which are no column of this harness's tables.
+TABLE_AXES = {
+    "directed": structure.TYPE_LEVEL,
+    "skeleton": structure.TYPE_LEVEL,
+    "bidirected": structure.TYPE_LEVEL,
+    "orientation": structure.TYPE_LEVEL,
+    "shd_mixed": structure.TYPE_LEVEL,
+    "auroc": structure.RANKING,
+    "average_precision": structure.RANKING,
+}
+SUMMARY = ("n_seeds", "mean", "std", "p10", "p50", "p90")
+PER_SEQUENCE = (
+    "a per-sequence score: not a scored object of an entry until it is settled how version "
+    "1 produces per-sequence predictions"
+)
+ROOT_CAUSE = "the root-cause scenario is not imported yet"
+STUDY = "study family not imported yet: {folder}"
+# A string that reads as a place on a machine, a device or a host. A path of the earlier
+# repository is relative and is none of these.
+_PLACES = (
+    (re.compile(r"^[/~]|[A-Za-z]:\\|/(Users|home|private|tmp|opt|mnt|var|dev)/"), "a local path"),
+    (re.compile(r"^(cuda|mps)(:\d+)?$|/dev/"), "a device"),
+    (
+        re.compile(r"\bip-\d{1,3}(-\d{1,3}){3}\b|\.(internal|compute|local|lan)\b|amazonaws\.com"),
+        "a host name",
+    ),
+)
+
+
+def _strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from _strings(item)
+
+
+def place_fault(document):
+    """What in an entry reads as a local path, a device or a host name, or None."""
+    for text in _strings(document):
+        for pattern, kind in _PLACES:
+            if pattern.search(text):
+                return f"{kind} ({text!r})"
+    return None
+
+
+def cut_differs(document, held):
+    """Whether cutting the saved ranking at the entry's cut gives something other than the
+    saved prediction. None when the two files are not both held."""
+    ranking, prediction = held.get(structure.RANKING), held.get(structure.TYPE_LEVEL)
+    if ranking is None or prediction is None:
+        return None
+    with open(ranking, encoding="utf-8") as handle:
+        scores = json.load(handle)
+    with open(prediction, encoding="utf-8") as handle:
+        saved = json.load(handle)
+    kept = structure.cut(scores, document["freeze"]["cut"]["value"])
+    return any(canon.canonical(kept[name]) != canon.canonical(saved[name]) for name in kept)
+
+
+def _bits(values):
+    """Numbers as the bits of their double, so that 25 and 25.0 are one number here: an
+    earlier table holds a count as a float where the scorer wrote an integer."""
+    if not isinstance(values, list) or any(
+        isinstance(v, bool) or not isinstance(v, int | float) for v in values
+    ):
+        return None
+    return [float(v).hex() for v in values]
+
+
+def _same(found, stated):
+    return _bits(found) is not None and _bits(found) == _bits(stated)
+
+
+def table_differences(importing, written):
+    """`(differing, compared)`: the numbers of the earlier harness's main tables that the
+    written entries do not give back, each named, and how many were compared. A table cell
+    with no written entry belongs to a family that is not imported yet and is passed over."""
+    by_cell = {}
+    for document, _ in written:
+        where = document["coordinates"]
+        key = (
+            f"{where['rung']}/{where['variant']}",
+            f"{where['entry']}/{document['conditions']['grain']}",
+        )
+        by_cell.setdefault(key, {})[f"{key[0]}/seed={where['seed']}"] = document
+    differing, compared = [], 0
+    folder = importing.tree(writing.SCENARIO) / TABLES
+    for corpus_family, cell in sorted(by_cell):
+        name = corpus_family.replace("/", "-")
+        table_file = folder / name / f"{name}.json"
+        what = f"{name}: {cell}"
+        if not table_file.is_file():
+            differing.append(f"{what}: the tag holds no table {name}")
+            continue
+        with open(table_file, encoding="utf-8") as handle:
+            row = json.load(handle)["cells"].get(cell)
+        entries = by_cell[(corpus_family, cell)]
+        if row is None or sorted(row["corpus_ids"]) != sorted(entries):
+            differing.append(f"{what}: the table's seeds are not the entries' seeds")
+            continue
+        for metric, stated in sorted(row["metrics"].items()):
+            axis, _, part = metric.partition(".")
+            if axis not in TABLE_AXES:
+                continue
+            values = []
+            for corpus in row["corpus_ids"]:
+                output = entries[corpus]["scores"][TABLE_AXES[axis]]["output"]
+                values.append(output[axis][part] if part else output[axis])
+            compared += 1
+            if any(value is None for value in values):
+                if "values" in stated:
+                    differing.append(f"{what}: {metric}: a seed has no value")
+                continue
+            found = summary.five_seed_summary(values)
+            if not _same(values, stated.get("values")) or not _same(
+                [found[field] for field in SUMMARY], [stated.get(field) for field in SUMMARY]
+            ):
+                differing.append(f"{what}: {metric}")
+    return differing, compared
+
+
+def _build(importing):
+    """Every cell of the main results: `(written, reasons)`, where `written` is
+    `[(document, facts)]` and `reasons` is `{a cell's path: why it is not imported}`."""
+    written, reasons = [], {}
+    for folder in writing.cells(importing.tree(writing.SCENARIO)):
+        try:
+            written.append(writing.entry(importing, folder))
+        except writing.NotImported as reason:
+            reasons[folder.relative_to(importing.exported).as_posix()] = str(reason)
+    return written, reasons
+
+
+def _reason(path, scenario, importing, cell_reasons, imported_cells):
+    """Why a landed score file that is in no entry is not imported, or None if nothing
+    accounts for it."""
+    if scenario != writing.SCENARIO:
+        return ROOT_CAUSE
+    tree = importing.source.trees[scenario]
+    top = Path(path).relative_to(tree).parts[0]
+    if top != writing.MAIN:
+        return STUDY.format(folder=top)
+    for parent in Path(path).parents:
+        cell = parent.as_posix()
+        if cell in cell_reasons:
+            return cell_reasons[cell]
+        if cell in imported_cells:
+            return PER_SEQUENCE if Path(path).name == "seqscore.json" else None
+    return None
+
+
+def run(importing, out, staging, now):
+    """Write the whole import under the new folder `out` and check it. Returns the report."""
+    out = Path(out)
+    if out.exists():
+        raise ImportRefused(f"{out} already exists; a dry run writes to a new folder")
+    out.mkdir(parents=True)
+    written, cell_reasons = _build(importing)
+    imported_cells = {facts["cell"] for _, facts in written}
+    checks = {}
+
+    def check(name, faults, of):
+        checks[name] = {"count": len(faults), "of": of, "examples": sorted(faults)[:EXAMPLES]}
+
+    # a cell of a family that is written, and could not be followed
+    family_missing = "family not imported yet: "
+    check(
+        "not walked",
+        [f"{c}: {r}" for c, r in cell_reasons.items() if not r.startswith(family_missing)],
+        len(written) + sum(not r.startswith(family_missing) for r in cell_reasons.values()),
+    )
+
+    # landing, through the record's own door
+    landed, refused, sources = [], [], {}
+    for document, facts in written:
+        for file in facts["held"].values():
+            if file is not None:
+                staging.put(file)
+        try:
+            path, _ = store.land(out, document, staging, store.RERUN_NOT_DECLARED, now)
+        except Refusal as fault:
+            refused.append(f"{facts['cell']}: {fault}")
+            continue
+        landed.append((path, document, facts))
+        for score in document["scores"].values():
+            sources.setdefault(score["source"]["path"], []).append(facts["cell"])
+    check("landing", refused, len(written))
+
+    # closure over every landed score file of the tag
+    listed, unaccounted = {}, []
+    scores = writing.score_files(importing)
+    for path, (scenario, _) in scores.items():
+        if path in sources:
+            continue
+        reason = _reason(path, scenario, importing, cell_reasons, imported_cells)
+        if reason is None:
+            unaccounted.append(path)
+        else:
+            listed.setdefault(reason, []).append(path)
+    twice = [path for path, cells in sources.items() if len(cells) > 1]
+    stray = [path for path in sources if path not in scores]
+    check("closure", unaccounted + twice + stray, len(scores))
+
+    check(
+        "timing",
+        [
+            facts["cell"]
+            for document, facts in written
+            if not document["freeze"]["time"] < document["test_read_started"]
+        ],
+        len(written),
+    )
+
+    # digests: where an entry sits, and whether a second writing gives the same bytes
+    again = {facts["cell"]: canon.canonical(document) for document, facts in _build(importing)[0]}
+    unstable, groups = [], {}
+    for path, document, facts in landed:
+        with open(out / path, "rb") as handle:
+            on_disk = json.loads(handle.read())
+        _, folder_digest, _, _ = coords.parse(path)
+        if conditions.digest(on_disk["conditions"]) != folder_digest:
+            unstable.append(facts["cell"])
+        elif again.get(facts["cell"]) != canon.canonical(document):
+            unstable.append(facts["cell"])
+        where = document["coordinates"]
+        key = (where["rung"], where["variant"], where["entry"], document["conditions"]["grain"])
+        groups.setdefault(key, set()).add(folder_digest)
+    check("digest", unstable, len(landed))
+    check(
+        "one conditions",
+        ["/".join(key) for key, digests in groups.items() if len(digests) != 1],
+        len(groups),
+    )
+    check(
+        "two reads",
+        [
+            facts["cell"]
+            for document, facts in written
+            if canon.canonical(facts["validation_settings"])
+            != canon.canonical(document["conditions"]["settings"])
+        ],
+        len(written),
+    )
+    check(
+        "places",
+        [
+            f"{facts['cell']}: {fault}"
+            for document, facts in written
+            if (fault := place_fault(document)) is not None
+        ],
+        len(written),
+    )
+    compared = [
+        (facts["cell"], differs)
+        for document, facts in written
+        if (differs := cut_differs(document, facts["held"])) is not None
+    ]
+    check("cut parity", [cell for cell, differs in compared if differs], len(compared))
+    differing, numbers = table_differences(importing, written)
+    check("table parity", differing, numbers)
+
+    not_imported = {
+        "import": importing.source.name,
+        "commit": importing.source.commit,
+        "not_imported": [
+            {"reason": reason, "count": len(files), "files": sorted(files)}
+            for reason, files in sorted(listed.items())
+        ],
+    }
+    (out / NOT_IMPORTED).write_text(
+        json.dumps(not_imported, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    report = {
+        "import": importing.source.name,
+        "commit": importing.source.commit,
+        "cells": len(written) + len(cell_reasons),
+        "entries": len(landed),
+        "score_files": {
+            "in the tag": len(scores),
+            "in an entry": len(sources),
+            "listed as not imported": sum(len(files) for files in listed.values()),
+        },
+        "held": {
+            "entries with both prediction files": len(compared),
+            "entries with neither or one": len(written) - len(compared),
+        },
+        "checks": checks,
+        "not_run_yet": list(NOT_RUN_YET),
+        "passes": all(c["count"] == 0 for c in checks.values()) and not NOT_RUN_YET,
+    }
+    (out / REPORT).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return report

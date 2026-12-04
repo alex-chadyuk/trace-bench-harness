@@ -1,0 +1,509 @@
+"""From the earlier harness's landed cells to format-0 entries (plan D7).
+
+A landed cell is a folder that holds an `annotate.json`: one roster entry at one grain on one
+corpus, scored. `entry` walks from it to the records it came from and writes one format-0
+entry: the test read (found by the folder the score step says it read), the freeze the test
+read names, and the validation steps the freeze names. Every link is one the earlier harness
+recorded; a cell whose links cannot be followed is not imported, and says why.
+
+Nothing reaches an entry that the classification does not name. Every argument of every
+record read is looked up in the table: a setting goes to the conditions, the cut and the
+freeze to the freeze, the place to the step; a coordinate, the grain and the entry's name
+must agree with where the cell sits; everything else is dropped. An argument the table does
+not classify stops the import, and so does a field of `annotate.json` this module does not
+know.
+
+One family is written so far: the floors. A cell of another family is listed as not
+imported, with that as its reason.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from dataclasses import dataclass
+from pathlib import Path
+
+from .. import canon, conditions, manifest, select
+from ..scenarios import structure
+from . import classify
+from . import index as indexing
+from .source import ImportRefused
+
+SCENARIO = structure.NAME
+MAIN = "results"  # the folder of a tree that holds the main results
+ANNOTATE = "annotate.json"
+RUN = "run"
+TEST, VAL = "test", "val"
+# A landed score file's name, and the scored object it is the score of. A name with no
+# object is a landed score that no entry carries yet.
+SCORE_FILES = {
+    "structure": {
+        "score.json": structure.TYPE_LEVEL,
+        "score-ranking.json": structure.RANKING,
+        "seqscore.json": None,
+    },
+    "rootcause": {"score-rca.json": None, "score-trace.json": None},
+}
+# The earlier harness's file names for a cell's two prediction files, in the folder of its
+# test read (`constants.PREDICTION_JSON_FMT`, `RANKING_JSON_FMT` there).
+HELD_FILES = {
+    structure.TYPE_LEVEL: "prediction-{grain}-{arm}-{path}-{cut}.json",
+    structure.RANKING: "ranking-{grain}-{arm}-{path}.json",
+}
+REPLICA_FILE = ".tfvars"
+FAMILIES = {"floor": "floors"}  # annotate's arm_class -> the family that is written
+# The cut rule of every frozen cell of the earlier harness: the largest directed F1 on
+# validation over the family's grid, an edge kept when its score is strictly above the cut.
+CUT_RULE = f"{select.ARG_MAX} directed F1 on validation; {select.STRICTLY_ABOVE}"
+# What becomes of each field of annotate.json. A field in neither list stops the import.
+ANNOTATE_UNSCORED = (
+    "arm_class",
+    "budget",
+    "causal_validity",
+    "config_hash",
+    "confounded_pairs",
+    "corrupted_cells",
+    "coverage",
+    "empty_prediction",
+    "floor",
+    "memory",
+    "model_sha256",
+    "noise",
+    "oracle",
+    "per_lag_recall",
+    "probe",
+    "probe_amp",
+    "schema",
+    "shipped_cut",
+    "structural_limitation",
+    "unreachable_tokens",
+)
+ANNOTATE_ELSEWHERE = (
+    "arm",  # the entry's name
+    "cell",
+    "corpus_id",
+    "cut",
+    "files",  # names of files in the score step's folder
+    "frozen",  # the freeze
+    "grain",
+    "path",
+    "rung",
+    "score",  # score.json again
+    "score_ranking",  # read from score-ranking.json
+    "seed",
+    "split",
+    "tool_version",  # the benchmark version
+    "variant",
+)
+COMPUTE = (
+    "platform",
+    "n_cpu",
+    "host_ram_gb",
+    "gpu_name",
+    "peak_rss_bytes",
+    "peak_device_bytes",
+)
+
+
+def _json(path):
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+class NotImported(ImportRefused):
+    """A landed cell that no entry is written for. The message is the reason."""
+
+
+@dataclass(frozen=True)
+class Run:
+    """One run record of the earlier harness."""
+
+    folder: Path
+    command: str
+    arguments: dict
+    results: dict
+    meta: dict
+
+
+class Reading:
+    """The tracked files one entry is built from: every file read through it is named in the
+    entry, by its path in the earlier repository and the hash of its bytes."""
+
+    def __init__(self, exported):
+        self.exported = Path(exported)
+        self.files = {}
+
+    def path(self, file):
+        return Path(file).relative_to(self.exported).as_posix()
+
+    def json(self, file):
+        try:
+            data = Path(file).read_bytes()
+        except FileNotFoundError:
+            raise NotImported(f"{self.path(file)} is not among the tag's tracked files") from None
+        self.files[self.path(file)] = hashlib.sha256(data).hexdigest()
+        return json.loads(data)
+
+    def run(self, folder):
+        arguments = self.json(folder / indexing.ARGUMENTS)
+        return Run(
+            folder=folder,
+            command=arguments["command"],
+            arguments=arguments["arguments"],
+            results=self.json(folder / indexing.RESULTS),
+            meta=self.json(folder / indexing.META),
+        )
+
+    def records(self):
+        return [{"path": path, "sha256": digest} for path, digest in sorted(self.files.items())]
+
+
+class Import:
+    """One import: its source, its classification, the exported tag, and the folder that
+    holds prediction files of the earlier harness's runs, laid out as its work folders
+    were."""
+
+    def __init__(self, source, table, exported, held):
+        self.source = source
+        self.table = table
+        self.exported = Path(exported)
+        self.held = Path(held)
+        self._runs = {}
+
+    def tree(self, scenario):
+        return self.exported / self.source.trees[scenario]
+
+    def by_class(self, scenario, run):
+        """A record's arguments by class. An argument the table does not name stops the
+        import; so does a kept value that reads as a path or holds a private identifier."""
+        found = {}
+        for name, value in run.arguments.items():
+            kind = classify.class_of(self.table, scenario, run.command, name)
+            if kind is None:
+                raise ImportRefused(
+                    f"argument {name!r} of the {scenario} command {run.command!r} is not "
+                    "classified; the import stops at an argument its table does not name"
+                )
+            if kind in classify.KEPT:
+                fault = classify.value_fault(value)
+                if fault:
+                    raise ImportRefused(
+                        f"argument {name!r} of the {scenario} command {run.command!r} is "
+                        f"classified {kind!r} and its value {fault}"
+                    )
+            found.setdefault(kind, {})[name] = value
+        return found
+
+    def runs_writing(self, corpus_folder):
+        """`{the folder a run wrote to, as it recorded it: [its record's folder]}` for every
+        run record under one corpus's results."""
+        if corpus_folder not in self._runs:
+            found = {}
+            for arguments in sorted(Path(corpus_folder).rglob(indexing.ARGUMENTS)):
+                wrote = _json(arguments)["arguments"].get("output_folder")
+                if isinstance(wrote, str):
+                    found.setdefault(wrote.rstrip("/"), []).append(arguments.parent)
+            self._runs[corpus_folder] = found
+        return self._runs[corpus_folder]
+
+    def run_writing(self, reading, corpus_folder, wrote, what):
+        """The one run record of a corpus that wrote to the folder `wrote`."""
+        folders = self.runs_writing(corpus_folder).get(str(wrote).rstrip("/"), [])
+        if len(folders) != 1:
+            raise NotImported(
+                f"{what}: {len(folders)} run records of the corpus wrote to the folder it names"
+            )
+        return reading.run(folders[0])
+
+
+def cells(tree):
+    """Every landed cell of a structure tree's main results, as sorted folders."""
+    return sorted(path.parent for path in (Path(tree) / MAIN).rglob(ANNOTATE))
+
+
+def score_files(importing):
+    """Every landed score file of the exported tag: `{its path in the earlier repository:
+    (scenario, the scored object it is the score of, or None)}`."""
+    found = {}
+    for scenario in sorted(importing.source.trees):
+        names = SCORE_FILES.get(scenario, {})
+        for path in sorted(importing.tree(scenario).rglob("*.json")):
+            if path.name in names:
+                found[path.relative_to(importing.exported).as_posix()] = (
+                    scenario,
+                    names[path.name],
+                )
+    return found
+
+
+def place_of(importing, run):
+    """Where a step ran, as format 0 says it: the replica its record names, off the cloud
+    where the name is not a replica's file (the earlier harness's word for a local run), or
+    that no replica was named."""
+    named = importing.by_class(SCENARIO, run).get("place", {})
+    if not named:
+        return manifest.NO_REPLICA_NAMED
+    (name,) = named.values()
+    if not isinstance(name, str) or not name.endswith(REPLICA_FILE):
+        return manifest.OFF_CLOUD
+    place = f"replica:{name.removesuffix(REPLICA_FILE)}"
+    if not manifest.is_place(place, imported=True):
+        raise ImportRefused(f"the replica name {name!r} cannot be written as a place")
+    return place
+
+
+def step_of(importing, name, run, hashes):
+    return {
+        "step": name,
+        "command": run.command,
+        "place": place_of(importing, run),
+        "started": run.meta["started"],
+        "finished": run.meta["finished"],
+        "harness_commit": run.meta["git_commit"]["sha"],
+        "hashes": dict(hashes),
+    }
+
+
+def _agree(what, found, expected):
+    if canon.canonical(found) != canon.canonical(expected):
+        raise NotImported(f"{what}: {found!r} where the cell says {expected!r}")
+
+
+def _cut_of(cut_arguments, cell):
+    """The cut a method step applied to one cell, from its `<cell>=<value>` arguments."""
+    values = []
+    for items in cut_arguments.values():
+        for item in items if isinstance(items, list) else [items]:
+            key, _, value = str(item).rpartition("=")
+            if key == cell:
+                values.append(float(value))
+    if len(values) != 1:
+        raise NotImported(f"the test read names the cut of {cell} {len(values)} times")
+    return values[0]
+
+
+def _held(importing, wrote, scored_object, names):
+    """One prediction file of a cell: `(what the entry says of it, its path or None)`. A
+    file among the held ones is hashed here, since the earlier harness recorded no hash of
+    it; its receipt is written when the entry lands, by the check of the staged copy."""
+    file = importing.held / wrote / HELD_FILES[scored_object].format(**names)
+    if not file.is_file() or file.is_symlink():
+        return {"held": False, "reason": "not among the files held at the import"}, None
+    content_hash, size = canon.file_hash(file)
+    return {"hash": content_hash, "bytes": size, "hashed": "at import"}, file
+
+
+def _unscored(annotate, what):
+    unknown = sorted(set(annotate) - set(ANNOTATE_UNSCORED) - set(ANNOTATE_ELSEWHERE))
+    if unknown:
+        raise ImportRefused(
+            f"{what} holds the field(s) {unknown}, which the import does not know; nothing "
+            "reaches an entry unnamed"
+        )
+    return {name: annotate[name] for name in ANNOTATE_UNSCORED if name in annotate}
+
+
+def entry(importing, cell_folder):
+    """The format-0 entry of one landed cell, with what the checks need beside it:
+    `(document, facts)`. Raises `NotImported`, with the reason, for a cell that is not
+    imported."""
+    tree = importing.tree(SCENARIO)
+    reading = Reading(importing.exported)
+    annotate = reading.json(cell_folder / ANNOTATE)
+    what = reading.path(cell_folder / ANNOTATE)
+    family = FAMILIES.get(annotate.get("arm_class"))
+    if family is None:
+        raise NotImported(f"family not imported yet: {annotate.get('arm_class')}")
+    cell, grain = annotate["cell"], annotate["grain"]
+    name, _, cell_grain = cell.rpartition("/")
+    arm, path, cut = name.rsplit("/", 2)
+    corpus = f"{annotate['rung']}/{annotate['variant']}/seed={annotate['seed']}"
+    corpus_folder = tree / MAIN / corpus
+    _agree(f"{what}: grain", cell_grain, grain)
+    _agree(f"{what}: corpus", annotate["corpus_id"], corpus)
+    _agree(
+        f"{what}: place in the tree", reading.path(cell_folder), reading.path(corpus_folder / cell)
+    )
+    if annotate["split"] != TEST:
+        raise NotImported(f"{what}: scored on the {annotate['split']} split")
+    unscored = _unscored(annotate, what)
+    if annotate["budget"] is not None:
+        raise NotImported(f"{what}: states a budget, which the import does not write yet")
+
+    # the score step, and the test read it says it read
+    score_step = reading.run(cell_folder / RUN)
+    wrote = score_step.arguments["run_dir"]
+    test = importing.run_writing(reading, corpus_folder, wrote, f"{what}: the test read")
+    given = importing.by_class(SCENARIO, test)
+    coordinates = given.get("coordinate", {})
+    _agree(f"{what}: the test read's split", coordinates.get("split"), TEST)
+    _agree(f"{what}: the test read's seed", coordinates.get("seed"), annotate["seed"])
+    _agree(f"{what}: the test read's rung", coordinates.get("rung"), annotate["rung"])
+    _agree(f"{what}: the test read's grain", list(given.get("grain", {}).values()), [grain])
+    if arm not in [a for arms in given.get("entry", {}).values() for a in arms]:
+        raise NotImported(f"{what}: the test read does not name the arm {arm}")
+    settings = dict(sorted(given.get("setting", {}).items()))
+    if given.get("chosen"):
+        raise NotImported(f"{what}: the test read carries chosen settings, not written yet")
+
+    # the freeze the test read names
+    (freeze_path,) = given["freeze"].values()
+    freeze = reading.json(tree / freeze_path)
+    frozen = annotate["frozen"]
+    _agree(f"{what}: the freeze's path", frozen["freeze"]["path"], freeze_path)
+    _agree(f"{what}: the freeze's corpus", freeze["corpus_id"], corpus)
+    if cell not in freeze["cells"]:
+        raise NotImported(f"{what}: its freeze has no cell {cell}")
+    value = _cut_of(given.get("cut", {}), cell)
+    _agree(f"{what}: the cut in the freeze", float(freeze["cells"][cell]["tau"]), value)
+    _agree(f"{what}: the cut in annotate.json", float(frozen["tau"]), value)
+    _agree(
+        f"{what}: the freeze's commit at the test read", test.results["freeze"], frozen["freeze"]
+    )
+
+    # the validation steps the freeze names: its own run, then each table's sweep and read
+    wrote_it = [
+        folder
+        for folders in importing.runs_writing(corpus_folder).values()
+        for folder in folders
+        if _json(folder / indexing.ARGUMENTS)["command"] == "freeze"
+        and _json(folder / indexing.RESULTS).get("freeze") == freeze_path
+    ]
+    if len(wrote_it) != 1:
+        raise NotImported(f"{what}: {len(wrote_it)} freeze runs of the corpus wrote {freeze_path}")
+    freeze_run = reading.run(wrote_it[0])
+    tables = importing.by_class(SCENARIO, freeze_run)["provenance"]["val_tables"]
+    if len(tables) != len(freeze["val_tables"]):
+        raise NotImported(f"{what}: the freeze names {len(tables)} validation tables")
+    table_hashes = {
+        f"val_tables[{index}]": table["sha256"] for index, table in enumerate(freeze["val_tables"])
+    }
+    scoring, validation = None, None
+    for table in tables:
+        sweep = importing.run_writing(
+            reading, corpus_folder, Path(table).parent, f"{what}: the validation scoring"
+        )
+        if [grain] in list(importing.by_class(SCENARIO, sweep).get("grain", {}).values()):
+            scoring = sweep
+            validation = importing.run_writing(
+                reading,
+                corpus_folder,
+                sweep.arguments["sweep_dir"],
+                f"{what}: the validation read",
+            )
+    if scoring is None:
+        raise NotImported(f"{what}: no validation table of its freeze is at the grain {grain}")
+    read_on_validation = importing.by_class(SCENARIO, validation)
+    _agree(f"{what}: the validation read's split", read_on_validation["coordinate"]["split"], VAL)
+    validation_settings = dict(sorted(read_on_validation.get("setting", {}).items()))
+    # the truth the validation scoring read: the pulls recorded beside it
+    pulls = [
+        reading.run(folder)
+        for folder in sorted(scoring.folder.parent.parent.glob(f"*/{RUN}"))
+        if _json(folder / indexing.ARGUMENTS)["command"] == "pull"
+    ]
+    revisions = sorted({(pull.arguments["repo"], pull.arguments["revision"]) for pull in pulls})
+
+    steps = [step_of(importing, "validation-read", validation, {})]
+    steps += [step_of(importing, "validation-pull", pull, {}) for pull in pulls]
+    steps += [
+        step_of(importing, "validation-scoring", scoring, {}),
+        step_of(importing, "freeze", freeze_run, table_hashes),
+        step_of(importing, "test-read", test, {}),
+        step_of(importing, "score", score_step, {}),
+    ]
+    steps.sort(key=lambda step: step["started"])  # stable: equal starts keep the order above
+    names = {"grain": grain, "arm": arm.replace("/", "-"), "path": path, "cut": cut}
+    held = {
+        scored_object: _held(importing, wrote, scored_object, names) for scored_object in HELD_FILES
+    }
+    scores = {}
+    for file_name, scored_object in SCORE_FILES[SCENARIO].items():
+        if scored_object is None:
+            continue
+        output = reading.json(cell_folder / file_name)
+        scores[scored_object] = {
+            "source": {
+                "path": reading.path(cell_folder / file_name),
+                "sha256": reading.files[reading.path(cell_folder / file_name)],
+            },
+            "output": output,
+        }
+    _agree(
+        f"{what}: the score in annotate.json",
+        annotate["score"],
+        scores[structure.TYPE_LEVEL]["output"],
+    )
+    entry_conditions = {"settings": settings, "grain": grain, "data": conditions.WHOLE}
+    document = {
+        "format": 0,
+        "coordinates": {
+            "scenario": SCENARIO,
+            "entry": name,
+            "benchmark": annotate["tool_version"],
+            "rung": annotate["rung"],
+            "variant": annotate["variant"],
+            "seed": annotate["seed"],
+            "split": TEST,
+        },
+        "conditions": entry_conditions,
+        "conditions_digest": conditions.digest(entry_conditions),
+        "imported_from": {
+            "repository": importing.source.repository,
+            "commit": importing.source.commit,
+            "records": [],
+        },
+        "versions": {
+            "adapter_version": 0,
+            "harness": {
+                "name": test.meta["tool"],
+                "version": test.meta["tool_version"],
+                "commit": test.meta["git_commit"]["sha"],
+                "dirty": test.meta["git_commit"]["dirty"],
+            },
+            "benchmark_version": annotate["tool_version"],
+            "dataset_revision": revisions[0][1] if len(revisions) == 1 else None,
+        },
+        "freeze": {
+            "path": freeze_path,
+            "commit": frozen["freeze"]["sha"],
+            "time": freeze["frozen_at"],
+            "cut": {"rule": CUT_RULE, "value": value},
+            "chosen": {},
+        },
+        "test_read_started": test.meta["started"],
+        "budget": {
+            "planned": "no budget stated",
+            "actual": {
+                "amount": math.fsum(
+                    run.meta["wall_clock_s"]
+                    for run in (validation, *pulls, scoring, freeze_run, test, score_step)
+                ),
+                "unit": "seconds",
+            },
+        },
+        "compute": {key: test.meta[key] for key in COMPUTE},
+        "steps": steps,
+        "predictions": {scored_object: item for scored_object, (item, _) in held.items()},
+        "scores": scores,
+        "unscored": {
+            "annotate": unscored,
+            "freeze_cell": freeze["cells"][cell],
+            "test_read": {
+                "facts": test.results["facts"][arm],
+                "inputs": test.results["inputs"][arm],
+            },
+            "validation_read": {"settings": validation_settings},
+        },
+        "supersedes": None,
+    }
+    document["imported_from"]["records"] = reading.records()
+    facts = {
+        "cell": reading.path(cell_folder),
+        "family": family,
+        "held": {scored_object: file for scored_object, (_, file) in held.items()},
+        "validation_settings": validation_settings,
+    }
+    return document, facts
