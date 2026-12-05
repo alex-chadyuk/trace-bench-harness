@@ -24,7 +24,10 @@ a count that must be zero:
                      is not its saved prediction, edge for edge and score for score
     table parity     a number of the earlier harness's own tables that the entries do not
                      give back: a seed's value, or the five-seed mean, spread or a quantile
-                     this harness computes from them, compared bit for bit
+                     this harness computes from them, compared bit for bit. An entry is
+                     compared with every table that holds its row and was written from its
+                     result folder, as the table's own run record says; an entry in no
+                     table is counted
     re-scoring       a held prediction file that, scored again by the benchmark's scorer in
                      the scoring environment, does not give the landed score exactly; it is
                      asked only where the corpus's truth is held
@@ -68,6 +71,7 @@ from ..errors import Refusal
 from ..record import declared, store
 from ..scenarios import structure
 from . import entries as writing
+from . import index as indexing
 from . import inventory
 from .source import ImportRefused
 
@@ -78,6 +82,7 @@ VALIDATION_DIFFERS = "validation read given another value of a setting"
 SAVED_PREDICTIONS = "saved predictions"
 NOT_RUN_YET = ()
 TABLES = "tables"
+TABLE_COMMAND = "report"  # the earlier harness's command that wrote a comparison table
 # The axes of an earlier table that the benchmark's scorer computed, and the scored object
 # each was read from. The table's other columns are the lab's own diagnostics, which an
 # entry carries unscored and which are no column of this harness's tables.
@@ -158,10 +163,38 @@ def _same(found, stated):
     return _bits(found) is not None and _bits(found) == _bits(stated)
 
 
+def tables_of(importing):
+    """The earlier harness's comparison tables, by what each was written from:
+    `{(result folder, "<rung>/<variant>"): [(the table's folder, its rows or None)]}`. A
+    table is found by its own run record, which names the result folder it read, the rung
+    and the variant; its rows are None where the tag does not hold the file the record
+    names."""
+    found = {}
+    folder = importing.tree(writing.SCENARIO) / TABLES
+    for record in sorted(folder.glob(f"*/{writing.RUN}")):
+        if not (record / indexing.ARGUMENTS).is_file():
+            continue
+        with open(record / indexing.ARGUMENTS, encoding="utf-8") as handle:
+            document = json.load(handle)
+        if document.get("command") != TABLE_COMMAND:
+            continue
+        given = document["arguments"]
+        with open(record / indexing.RESULTS, encoding="utf-8") as handle:
+            table_file = record.parent / json.load(handle)[TABLE_COMMAND]
+        rows = None
+        if table_file.is_file():
+            with open(table_file, encoding="utf-8") as handle:
+                rows = json.load(handle)["cells"]
+        key = (str(given["results_dir"]).rstrip("/"), f"{given['rung']}/{given['variant']}")
+        found.setdefault(key, []).append((record.parent.name, rows))
+    return found
+
+
 def table_differences(importing, written):
-    """`(differing, compared)`: the numbers of the earlier harness's main tables that the
-    written entries do not give back, each named, and how many were compared. A table cell
-    with no written entry belongs to a family that is not imported yet and is passed over."""
+    """`(differing, compared)`: the numbers of the earlier harness's tables that the written
+    entries do not give back, each named, and how many were compared. An entry is compared
+    with every table written from its result folder that holds its row. A table row with no
+    written entry belongs to a family that is not imported yet and is passed over."""
     by_cell = {}
     for document, facts in written:
         where = document["coordinates"]
@@ -172,40 +205,42 @@ def table_differences(importing, written):
         )
         by_cell.setdefault(key, {})[f"{key[1]}/seed={where['seed']}"] = document
     differing, compared = [], 0
-    folder = importing.tree(writing.SCENARIO) / TABLES
+    tables = tables_of(importing)
     for results, corpus_family, cell in sorted(by_cell):
-        # a study family's tables sit beside the main ones, under its own suffix
-        name = corpus_family.replace("/", "-")
-        table_folder = name + results.removeprefix(writing.MAIN)
-        table_file = folder / table_folder / f"{name}.json"
-        what = f"{table_folder}: {cell}"
-        if not table_file.is_file():
-            differing.append(f"{what}: the tag holds no table {table_folder}")
-            continue
-        with open(table_file, encoding="utf-8") as handle:
-            row = json.load(handle)["cells"].get(cell)
         entries = by_cell[(results, corpus_family, cell)]
-        if row is None or sorted(row["corpus_ids"]) != sorted(entries):
-            differing.append(f"{what}: the table's seeds are not the entries' seeds")
+        of_folder = tables.get((results, corpus_family), [])
+        if not of_folder:
+            differing.append(f"{cell}: the tag holds no table of {results} for {corpus_family}")
             continue
-        for metric, stated in sorted(row["metrics"].items()):
-            axis, _, part = metric.partition(".")
-            if axis not in TABLE_AXES:
+        for table_folder, rows in of_folder:
+            if rows is None:
+                differing.append(f"{table_folder}: {cell}: the tag holds no table {table_folder}")
+        holding = [(name, rows[cell]) for name, rows in of_folder if rows and cell in rows]
+        if not holding and all(rows is not None for _, rows in of_folder):
+            differing.append(f"{cell}: no table of {results} for {corpus_family} holds its row")
+        for table_folder, row in holding:
+            what = f"{table_folder}: {cell}"
+            if sorted(row["corpus_ids"]) != sorted(entries):
+                differing.append(f"{what}: the table's seeds are not the entries' seeds")
                 continue
-            values = []
-            for corpus in row["corpus_ids"]:
-                output = entries[corpus]["scores"][TABLE_AXES[axis]]["output"]
-                values.append(output[axis][part] if part else output[axis])
-            compared += 1
-            if any(value is None for value in values):
-                if "values" in stated:
-                    differing.append(f"{what}: {metric}: a seed has no value")
-                continue
-            found = summary.five_seed_summary(values)
-            if not _same(values, stated.get("values")) or not _same(
-                [found[field] for field in SUMMARY], [stated.get(field) for field in SUMMARY]
-            ):
-                differing.append(f"{what}: {metric}")
+            for metric, stated in sorted(row["metrics"].items()):
+                axis, _, part = metric.partition(".")
+                if axis not in TABLE_AXES:
+                    continue
+                values = []
+                for corpus in row["corpus_ids"]:
+                    output = entries[corpus]["scores"][TABLE_AXES[axis]]["output"]
+                    values.append(output[axis][part] if part else output[axis])
+                compared += 1
+                if any(value is None for value in values):
+                    if "values" in stated:
+                        differing.append(f"{what}: {metric}: a seed has no value")
+                    continue
+                found = summary.five_seed_summary(values)
+                if not _same(values, stated.get("values")) or not _same(
+                    [found[field] for field in SUMMARY], [stated.get(field) for field in SUMMARY]
+                ):
+                    differing.append(f"{what}: {metric}")
     return differing, compared
 
 
