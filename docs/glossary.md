@@ -295,6 +295,12 @@ directed edges join two tokens that truth joins by a bidirected edge. A count, n
 **content hash** (this harness). SHA-256 of a file's bytes, written `sha256:<64 hex
 characters>`.
 
+**content link** (this harness). In the import, a link between two records of the earlier
+harness made by a hash rather than a folder name. A freeze file states the SHA-256 of each
+validation table it read; where the freeze ran over a copy in a folder no run wrote to, the
+validation scoring whose held table has those bytes is the step. Such a step carries the hash
+as `val_table`.
+
 **context** (method: reference). c: how many leading positions of a sequence form the past and
 are not tested. Chosen on validation and frozen. A chosen value of an imported entry.
 
@@ -711,6 +717,12 @@ raw feed, the views and, on the metrics variant, the metrics channel.
 **method_args** (earlier harness). An external method's fixed settings, passed to its runner
 as `name=value` items and recorded as given. An item the list leaves out is filled from the
 runner's own defaults, so the list alone is not always the whole configuration.
+
+**method_sha256** (earlier harness). The earlier harness's hash of an external method's code:
+its registered source files, its pinned commit, its patch names and the runner. An imported
+entry carries it on both read steps. For THP it differs between the validation reads and the
+test reads, because the pinned commit read there was the earlier harness's own ([the
+import](import.md), *The external methods*).
 
 **metrics (variant)** (benchmark). The latent corpus with a metrics channel added, which
 exposes four groups of hidden state as sampled series.
@@ -1162,7 +1174,9 @@ values; in the earlier harness, a validation run over a grid and the command of 
 ## T
 
 **table parity** (this harness). A check of the import's dry run: the imported entries give
-back every number of the earlier harness's own tables, bit for bit.
+back every number of the earlier harness's own tables, bit for bit. A table is found by its
+own run record, which names the result folder it was written from, and an entry is compared
+with every table that holds its row.
 
 **target configuration** (this harness). For a root-cause roster entry on one axis, the one
 landed configuration of the earlier harness that is the entry's benchmarking conditions at

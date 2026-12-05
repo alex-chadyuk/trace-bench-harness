@@ -7,7 +7,8 @@ records in one way and reads the count that moves.
 
 The earlier harness's repository is not needed: `Earlier` builds an exported tag in its
 form, with the floors of five seeds, their freezes, validation steps and table, one cell of
-another family, a per-sequence score and a root-cause score."""
+another family, a per-sequence score and a root-cause score. `Earlier.external` adds an
+external method to it."""
 
 import hashlib
 import json
@@ -46,6 +47,8 @@ ordering = "setting"
 num_sequences = "setting"
 sequence_sample = "setting"
 max_len = "setting"
+method_args = "setting"
+settings = "chosen"
 cells = "cut"
 freeze = "freeze"
 corpus = "coordinate"
@@ -59,6 +62,7 @@ grain = "grain"
 grains = "grain"
 arms = "entry"
 cell = "entry"
+method = "entry"
 floor_taus = "sweep"
 val_tables = "provenance"
 replica = "place"
@@ -77,6 +81,10 @@ ARMS = ("floor/bigram", "floor/topology")
 CUTS = {"floor/bigram": 0.0, "floor/topology": 0.07}
 SETTINGS = {"max_len": 64, "num_sequences": 0, "ordering": "end", "sequence_sample": "head"}
 SEEDS = range(5)
+METHOD, METHOD_ARM, METHOD_CUT = "lmt", "lmt/topology", 0.07
+METHOD_ARGS = ["epochs=200", "device=auto", "seed=0"]
+SEARCHED, GRID = 10000, [1000, 10000, 100000]
+METHOD_SHA = "c" * 64
 
 
 def _write(path, document):
@@ -168,9 +176,184 @@ class Earlier:
                 _edit(record, lambda d: d["arguments"].update(settings))
         suffix = name.removeprefix("results")
         shutil.copytree(tree / "tables" / "xs-latent", tree / "tables" / f"xs-latent{suffix}")
+        _edit(
+            tree / "tables" / f"xs-latent{suffix}" / "run" / "arguments.json",
+            lambda d: d["arguments"].update(
+                results_dir=name, output_folder=f"tables/xs-latent{suffix}"
+            ),
+        )
         source_file = self.root / "imports" / NAME / "source.toml"
         source_file.write_text(
             source_file.read_text().replace('"results", ', f'"results", "{name}", ')
+        )
+
+    def external(self):
+        """Add an external method to every corpus, as the earlier harness landed one: a
+        validation read over a grid of its one searched value, a validation scoring whose
+        table is held, a freeze that ran elsewhere over a copy of that table (so it names
+        the table in a folder no run wrote to, and by its hash), a test read at the frozen
+        value, and the method's rows in a second table of the main results."""
+        for seed in SEEDS:
+            self._external(seed)
+        table = json.loads(self.table().read_text())
+        flat = {}
+        for seed in SEEDS:
+            score = _score(seed, METHOD_ARM) | _ranking_score(seed)
+            for axis, value in score.items():
+                for key, number in value.items() if isinstance(value, dict) else [("", value)]:
+                    flat.setdefault(f"{axis}.{key}".rstrip("."), []).append(float(number))
+        table["cells"][f"{METHOD_ARM}/none/frozen/request"] = {
+            "corpus_ids": [f"xs/latent/seed={seed}" for seed in SEEDS],
+            "metrics": {
+                metric: {"metric": metric, "values": values, **summary.five_seed_summary(values)}
+                for metric, values in flat.items()
+            },
+        }
+        _write(self.second_table(), table)
+        self._run(
+            self.second_table().parent,
+            "report",
+            {"results_dir": "results", "rung": "xs", "variant": "latent"}
+            | {"output_folder": "tables/xs-latent-methods"},
+            {"report": "xs-latent.json"},
+            _meta("report", 21),
+        )
+
+    def second_table(self):
+        return self.folder / STRUCTURE / "tables" / "xs-latent-methods" / "xs-latent.json"
+
+    def method_work(self, seed, step):
+        return f"out/{METHOD}-xs-s{seed}/{step}"
+
+    def method_freeze(self, seed):
+        name = f"freezes/2026-10-10-xs-latent-s{seed}-external-{METHOD}.json"
+        return self.folder / STRUCTURE / name
+
+    def val_table(self, seed):
+        return self.held / self.method_work(seed, "scoresweep-request") / "val-table.json"
+
+    def _external(self, seed):
+        corpus_id = f"xs/latent/seed={seed}"
+        instance = f"corpora/instances/{corpus_id}"
+        cell = f"{METHOD_ARM}/none/frozen/request"
+        freeze_path = self.method_freeze(seed).relative_to(self.folder / STRUCTURE).as_posix()
+        frozen = {"path": freeze_path, "sha": "7" * 40, "committed_at": "2026-10-09T22:05:00-04:00"}
+        replica = "bench-26-10-10-lmt.tfvars"
+        read = {**SETTINGS, "arms": [METHOD_ARM], "corpus": instance, "grain": "request"}
+        read |= {"method": METHOD, "method_args": list(METHOD_ARGS), "replica": replica}
+        read |= {"rung": "xs", "seed": seed}
+        said = {"setting_name": "prior_weight_milli", "method_commit": "6" * 40}
+        said |= {"method_sha256": METHOD_SHA, "mask_mode": "count", "hard_output": False}
+        sweep = self.corpus(seed) / f"{METHOD}-val-sweep"
+        self._run(
+            sweep / f"{METHOD}-val-request",
+            METHOD,
+            {**read, "split": "val", "cells": ["none"], "freeze": None, "settings": list(GRID)}
+            | {"output_folder": self.method_work(seed, "val-request")},
+            said,
+            _meta(METHOD, 1, replica),
+        )
+        self._run(
+            sweep / "pull-score",
+            "pull",
+            {"repo": "lab/bench", "revision": "v0.3.0", "rung": "xs", "seed": seed}
+            | {"variant": "latent", "output_folder": self.method_work(seed, "pull-score")},
+            {},
+            _meta("pull", 0),
+        )
+        self._run(
+            sweep / "scoresweep-request",
+            "scoresweep",
+            {"arms": [METHOD_ARM], "corpus": instance, "floor_taus": [0.0, 0.07]}
+            | {"grains": ["request"], "sweep_dir": self.method_work(seed, "val-request")}
+            | {"output_folder": self.method_work(seed, "scoresweep-request")},
+            {"val_table": "val-table.json"},
+            _meta("scoresweep", 2),
+        )
+        _write(self.val_table(seed), {"rows": [{"seed": seed, "tau": METHOD_CUT}]})
+        table_sha = hashlib.sha256(self.val_table(seed).read_bytes()).hexdigest()
+        self._run(
+            self.corpus(seed) / f"{METHOD}-freeze",
+            "freeze",
+            {"rung": "xs", "seed": seed, "variant": "latent"}
+            | {"val_tables": [f"out/{METHOD}-xs-s{seed}-copy/ss-request/val-table.json"]}
+            | {"output_folder": f"out/{METHOD}-xs-s{seed}-copy/freeze"},
+            {"freeze": freeze_path},
+            _meta("freeze", 3),
+        )
+        _write(
+            self.method_freeze(seed),
+            {
+                "corpus_id": corpus_id,
+                "family": "external",
+                "frozen_at": "2026-10-10T02:03:30Z",
+                "val_tables": [{"name": "val-table.json", "sha256": table_sha}],
+                "cells": {cell: {"N": SEARCHED, "tau": METHOD_CUT, "val_directed_f1": 0.3}},
+            },
+        )
+        fit = {"device": "cuda", "epochs": 200, "setting": SEARCHED}
+        fit |= {"method_args": {"epochs": 200, "device": "auto", "seed": 0, "fit": "torch"}}
+        self._run(
+            self.corpus(seed) / "test-read" / f"{METHOD}-topology-request",
+            METHOD,
+            {**read, "split": "test", "freeze": freeze_path, "settings": [SEARCHED]}
+            | {"cells": [f"{cell}={METHOD_CUT}"]}
+            | {"output_folder": self.method_work(seed, "test-request")},
+            {
+                **said,
+                "freeze": frozen,
+                "facts": {METHOD_ARM: {"fits": {str(SEARCHED): fit}, "n_events": 9}},
+                "inputs": {METHOD_ARM: ["views/end-request"]},
+            },
+            _meta(METHOD, 10, replica),
+        )
+        folder = self.cell(seed, METHOD_ARM)
+        score = _score(seed, METHOD_ARM)
+        _write(folder / "score.json", score)
+        _write(folder / "score-ranking.json", _ranking_score(seed))
+        _write(
+            folder / "annotate.json",
+            {
+                "arm": METHOD_ARM,
+                "arm_class": "external",
+                "budget": None,
+                "cell": cell,
+                "corpus_id": corpus_id,
+                "cut": "frozen",
+                "frozen": {"N": SEARCHED, "c": 0, "g": 0, "tau": METHOD_CUT, "freeze": frozen},
+                "grain": "request",
+                "path": "none",
+                "probe": "lmt-topology",
+                "rung": "xs",
+                "score": score,
+                "score_ranking": _ranking_score(seed),
+                "seed": seed,
+                "split": "test",
+                "tool_version": "0.3.0",
+                "variant": "latent",
+            },
+        )
+        self._run(
+            folder,
+            "annotate",
+            {"cell": cell, "corpus": instance, "run_dir": self.method_work(seed, "test-request")}
+            | {"output_folder": f"results/{corpus_id}/{cell}"},
+            {},
+            _meta("annotate", 12),
+        )
+        ranking = {
+            "directed": [
+                {"src": "1:ok", "dst": "2:ok", "score": 0.5},
+                {"src": "2:ok", "dst": "3:ok", "score": 0.07},
+            ],
+            "bidirected": [],
+            "meta": {"arm": METHOD_ARM},
+        }
+        work = self.held / self.method_work(seed, "test-request")
+        _write(work / "ranking-request-lmt-topology-none.json", ranking)
+        _write(
+            work / "prediction-request-lmt-topology-none-frozen.json",
+            {**structure.cut(ranking, METHOD_CUT), "meta": {"arm": METHOD_ARM}},
         )
 
     def manifest(self, seed, arm, change=None, name="floors-artifacts.json"):
@@ -346,6 +529,14 @@ class Earlier:
                 "metrics": metrics,
             }
         _write(self.table(), {"cells": cells})
+        self._run(
+            self.table().parent,
+            "report",
+            {"results_dir": "results", "rung": "xs", "variant": "latent"}
+            | {"output_folder": "tables/xs-latent"},
+            {"report": "xs-latent.json"},
+            _meta("report", 20),
+        )
 
     def importing(self):
         return entries.Import(
@@ -908,3 +1099,194 @@ def test_a_study_family_with_no_table_of_its_own_is_counted(earlier):
         "the tag holds no table xs-latent-start"
         in (report["checks"]["table parity"]["examples"][0])
     )
+
+
+def _method_entry(earlier, seed=1):
+    return entries.entry(earlier.importing(), earlier.cell(seed, METHOD_ARM))
+
+
+def test_an_external_methods_entries_are_written_and_every_count_is_zero(earlier):
+    earlier.external()
+    report = earlier.dry_run("a")
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) and report["passes"] is True
+    assert (report["cells"], report["entries"]) == (16, 15)
+    assert report["benchmarking_conditions_declared"] == 3
+    assert report["checks"]["cut parity"]["of"] == 15
+    # the floors' two rows in both tables of the main results, the method's row in one
+    assert report["checks"]["table parity"]["of"] == (2 + 2 + 1) * 9
+    document, facts = _method_entry(earlier)
+    assert facts["family"] == "external"
+    assert document["coordinates"]["entry"] == "lmt/topology/none/frozen"
+    # the method's arguments are one list, as given, and a setting; the searched value is not
+    assert document["conditions"]["settings"] == SETTINGS | {"method_args": METHOD_ARGS}
+    assert document["freeze"]["chosen"] == {"settings": [SEARCHED]}
+    assert document["freeze"]["cut"]["value"] == METHOD_CUT
+    # landed through the record's own door, which reads each with the format-0 reader
+    landed = sorted((earlier.tmp / "out-a" / "record").rglob("lmt__topology__*/*/seed=*/test/*"))
+    assert len(landed) == 5
+    assert formats.read(json.loads(landed[1].read_text()), "the entry").format == 0
+
+
+def test_an_external_entry_says_what_its_searched_number_means_and_holds_no_device(earlier):
+    earlier.external()
+    document, _ = _method_entry(earlier)
+    test_read = document["unscored"]["test_read"]
+    assert test_read["setting_name"] == "prior_weight_milli"
+    assert (test_read["method_commit"], test_read["mask_mode"]) == ("6" * 40, "count")
+    assert test_read["hard_output"] is False
+    # the fit's own filled list is carried; the device the fit resolved to is not
+    fit = test_read["facts"]["fits"][str(SEARCHED)]
+    assert fit == {
+        "epochs": 200,
+        "setting": SEARCHED,
+        "method_args": {"epochs": 200, "device": "auto", "seed": 0, "fit": "torch"},
+    }
+    assert test_read["facts"]["n_events"] == 9
+    assert dryrun.place_fault(document) is None
+    # the fixture's record does hold one: carried as it is, the entry would be refused
+    recorded = json.loads(
+        (
+            earlier.corpus(1) / "test-read" / f"{METHOD}-topology-request" / "run" / "results.json"
+        ).read_text()
+    )
+    assert dryrun.place_fault(recorded["facts"]) == "a device ('cuda')"
+    # the method's own hash of its code is on both reads, under the earlier name
+    hashes = {step["step"]: step["hashes"] for step in document["steps"]}
+    assert hashes["validation-read"] == hashes["test-read"] == {"method_sha256": METHOD_SHA}
+
+
+def test_a_freeze_is_linked_to_its_validation_scoring_by_the_hash_of_the_table(earlier):
+    """The freeze ran over a copy of the table, in a folder no run of the corpus wrote to.
+    The freeze file states the table's hash, and the one validation scoring whose held table
+    has those bytes is the step."""
+    earlier.external()
+    document, _ = _method_entry(earlier)
+    table_sha = hashlib.sha256(earlier.val_table(1).read_bytes()).hexdigest()
+    hashes = {step["step"]: step["hashes"] for step in document["steps"]}
+    assert hashes["validation-scoring"] == {"val_table": table_sha}
+    assert hashes["freeze"] == {"val_tables[0]": table_sha}
+    assert [step["command"] for step in document["steps"]] == [
+        "pull",
+        METHOD,
+        "scoresweep",
+        "freeze",
+        METHOD,
+        "annotate",
+    ]
+    # a floor's freeze names the folder its scoring wrote to: linked by it, and no hash added
+    floor, _ = entries.entry(earlier.importing(), earlier.cell(1, ARMS[0]))
+    assert {s["step"]: s["hashes"] for s in floor["steps"]}["validation-scoring"] == {}
+
+
+@pytest.mark.parametrize(
+    ("change", "held"),
+    [
+        (lambda earlier: earlier.val_table(1).unlink(), 0),  # the table is not held
+        (lambda earlier: earlier.val_table(1).write_text("{}"), 0),  # other bytes
+        (
+            lambda earlier: shutil.copy(
+                earlier.val_table(1), earlier.held / earlier.work(1, "scoresweep-request")
+            ),
+            0,
+        ),  # a copy beside a scoring that names no table: still not a link
+    ],
+)
+def test_a_freeze_whose_table_no_held_file_matches_is_not_walked(earlier, change, held):
+    earlier.external()
+    (earlier.held / earlier.work(1, "scoresweep-request")).mkdir(parents=True, exist_ok=True)
+    change(earlier)
+    if earlier.val_table(1).is_file() and earlier.val_table(1).read_text() != "{}":
+        document, _ = _method_entry(earlier)  # the stray copy changes nothing
+        assert document["steps"][2]["step"] == "validation-scoring"
+        return
+    with pytest.raises(entries.NotImported) as reason:
+        _method_entry(earlier)
+    assert (
+        f"in a folder no run of the corpus wrote to, and {held} validation scorings of the "
+        "corpus hold a table with the hash the freeze states"
+    ) in str(reason.value)
+    report = earlier.dry_run("a")
+    assert report["checks"]["not walked"]["count"] == 1 and report["entries"] == 14
+
+
+def test_two_validation_scorings_that_hold_the_freezes_table_are_not_a_link(earlier):
+    earlier.external()
+    again = earlier.corpus(1) / f"{METHOD}-val-sweep" / "scoresweep-again"
+    shutil.copytree(earlier.corpus(1) / f"{METHOD}-val-sweep" / "scoresweep-request", again)
+    _edit(
+        again / "run" / "arguments.json",
+        lambda d: d["arguments"].update(output_folder=earlier.method_work(1, "scoresweep-again")),
+    )
+    copy = earlier.held / earlier.method_work(1, "scoresweep-again") / "val-table.json"
+    copy.parent.mkdir(parents=True)
+    shutil.copy(earlier.val_table(1), copy)
+    with pytest.raises(entries.NotImported, match="and 2 validation scorings of the corpus"):
+        _method_entry(earlier)
+
+
+def _test_read(earlier, seed=1):
+    return earlier.corpus(seed) / "test-read" / f"{METHOD}-topology-request" / "run"
+
+
+def test_the_searched_value_is_one_value_the_freeze_states_and_validation_searched(earlier):
+    earlier.external()
+    cell = f"{METHOD_ARM}/none/frozen/request"
+    # the test read carries two values
+    _edit(_test_read(earlier) / "arguments.json", lambda d: d["arguments"]["settings"].append(1))
+    with pytest.raises(entries.NotImported, match="does not carry one searched value"):
+        _method_entry(earlier)
+    # the freeze states another value than the test read was given
+    _edit(_test_read(earlier) / "arguments.json", lambda d: d["arguments"].update(settings=[1000]))
+    with pytest.raises(entries.NotImported, match="the searched value in the freeze: 10000"):
+        _method_entry(earlier)
+    # freeze, score record and test read agree on a value the validation read never searched
+    _edit(_test_read(earlier) / "arguments.json", lambda d: d["arguments"].update(settings=[7]))
+    _edit(earlier.method_freeze(1), lambda d: d["cells"][cell].update(N=7))
+    _edit(earlier.cell(1, METHOD_ARM) / "annotate.json", lambda d: d["frozen"].update(N=7))
+    with pytest.raises(entries.NotImported, match="7 is not one its validation read searched"):
+        _method_entry(earlier)
+    # a floor searched nothing
+    floors = earlier.corpus(2) / "test-read" / "floors-request" / "run" / "arguments.json"
+    _edit(floors, lambda d: d["arguments"].update(settings=[1]))
+    with pytest.raises(entries.NotImported, match="a floor's test read carries chosen settings"):
+        entries.entry(earlier.importing(), earlier.cell(2, ARMS[0]))
+
+
+def test_an_entry_is_compared_with_every_table_that_holds_its_row(earlier):
+    """The earlier harness wrote more than one table from its main results. A table is found
+    by its own run record, and each that holds an entry's row must give its numbers back."""
+    earlier.external()
+    assert sorted(dryrun.tables_of(earlier.importing())) == [("results", "xs/latent")]
+    cell = "floor/bigram/none/frozen/request"
+
+    def change(table):
+        table["cells"][cell]["metrics"]["directed.f1"]["mean"] += 1e-12
+
+    _edit(earlier.second_table(), change)
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    assert counts.pop("table parity") == 1 and set(counts.values()) == {0}
+    assert report["checks"]["table parity"]["examples"] == [
+        f"xs-latent-methods: {cell}: directed.f1"
+    ]
+
+
+def test_an_entry_whose_row_no_table_holds_is_counted(earlier):
+    earlier.external()
+    row = f"{METHOD_ARM}/none/frozen/request"
+    _edit(earlier.second_table(), lambda table: table["cells"].pop(row))
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    assert counts.pop("table parity") == 1 and set(counts.values()) == {0}
+    assert report["checks"]["table parity"]["examples"] == [
+        f"{row}: no table of results for xs/latent holds its row"
+    ]
+    # a table written from another result folder is not this entry's table
+    _edit(
+        earlier.second_table().parent / "run" / "arguments.json",
+        lambda d: d["arguments"].update(results_dir="results-other"),
+    )
+    assert sorted(dryrun.tables_of(earlier.importing())) == [
+        ("results", "xs/latent"),
+        ("results-other", "xs/latent"),
+    ]

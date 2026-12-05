@@ -18,9 +18,20 @@ validation reads another value of a setting (a smaller sample): each such settin
 the entry's freeze with the validation read's value, and the classification lists the
 settings that may differ so (`[validation]`).
 
-One family is written so far: the floors, in the main results and in every study family
-that holds them. A cell of another family is listed as not imported, with that as its
-reason.
+Two families are written so far: the floors, in the main results and in every study family
+that holds them, and the three external methods. A cell of another family is listed as not
+imported, with that as its reason.
+
+An external method searched one value on validation (the argument `settings`: a grid at the
+validation read, the one frozen value at the test read). That value is the entry's chosen
+value, in its freeze; the entry's unscored block says what the number means
+(`setting_name`), and carries the fit's own record without the device it resolved to.
+
+A freeze names each validation table it read by its folder and by the hash of its bytes.
+Where the folder is the one a validation scoring recorded, that is the link. Where the
+freeze ran on another machine over a copy, the folder is one no run wrote to, and the link
+is the hash: the one validation scoring of the corpus whose table, among the held files,
+has the bytes the freeze states. Such a step carries the hash (`val_table`).
 
 The earlier harness kept its main results in one folder of its tree and each study family
 in a folder beside it (`results`, `results-start`, ...). An entry of a study family is
@@ -65,7 +76,16 @@ HELD_FILES = {
     structure.RANKING: "ranking-{grain}-{arm}-{path}.json",
 }
 REPLICA_FILE = ".tfvars"
-FAMILIES = {"floor": "floors"}  # annotate's arm_class -> the family that is written
+FLOORS, EXTERNAL = "floors", "external"
+FAMILIES = {"floor": FLOORS, "external": EXTERNAL}  # annotate's arm_class -> a written family
+# An external method's one searched value: the argument that holds it, and where the earlier
+# harness put it in a freeze cell and in annotate.json (its `N` slot).
+SEARCHED, SEARCHED_SLOT = "settings", "N"
+# What an external method's test read says of the method, carried in the unscored block.
+METHOD_FACTS = ("setting_name", "method_commit", "mask_mode", "hard_output")
+METHOD_HASH = "method_sha256"  # carried on the read steps, under the earlier name
+VAL_TABLE = "val_table"  # what a validation scoring's results call its table
+RESOLVED_DEVICE = "device"  # a fit's record of where it ran: never in an entry
 # The cut rule of every frozen cell of the earlier harness: the largest directed F1 on
 # validation over the family's grid, an edge kept when its score is strictly above the cut.
 CUT_RULE = f"{select.ARG_MAX} directed F1 on validation; {select.STRICTLY_ABOVE}"
@@ -185,6 +205,7 @@ class Import:
         self.held = Path(held)
         self._runs = {}
         self._named = {}
+        self._hashes = {}
 
     def tree(self, scenario):
         return self.exported / self.source.trees[scenario]
@@ -227,6 +248,40 @@ class Import:
         if corpus_folder not in self._named:
             self._named[corpus_folder] = inventory.named(corpus_folder)
         return self._named[corpus_folder]
+
+    def held_hash(self, wrote, name):
+        """The SHA-256 of a held file a run wrote, as hex, or None if it is not held."""
+        file = self.held / wrote / name
+        if file not in self._hashes:
+            held = file.is_file() and not file.is_symlink()
+            self._hashes[file] = (
+                canon.file_hash(file)[0].removeprefix(canon.PREFIX) if held else None
+            )
+        return self._hashes[file]
+
+    def validation_scoring(self, reading, corpus_folder, table, stated, what):
+        """The run that wrote one validation table of a freeze, and the hashes its step
+        carries: `(run, hashes)`. `table` is the path the freeze run names and `stated` the
+        SHA-256 the freeze file states for it. The path is the link where a run of the corpus
+        wrote to its folder; otherwise the hash is, over the held tables of the corpus's
+        validation scorings."""
+        runs = self.runs_writing(corpus_folder)
+        if str(Path(table).parent).rstrip("/") in runs:
+            return self.run_writing(reading, corpus_folder, Path(table).parent, what), {}
+        found = [
+            folder
+            for wrote, folders in sorted(runs.items())
+            for folder in folders
+            if isinstance(name := _json(folder / indexing.RESULTS).get(VAL_TABLE), str)
+            and self.held_hash(wrote, name) == stated
+        ]
+        if len(found) != 1:
+            raise NotImported(
+                f"{what}: its freeze names a table in a folder no run of the corpus wrote to, "
+                f"and {len(found)} validation scorings of the corpus hold a table with the hash "
+                "the freeze states"
+            )
+        return reading.run(found[0]), {VAL_TABLE: stated}
 
     def run_writing(self, reading, corpus_folder, wrote, what):
         """The one run record of a corpus that wrote to the folder `wrote`."""
@@ -358,6 +413,29 @@ def differing(validation_settings, settings):
     }
 
 
+def _searched(what, chosen, slots):
+    """An external method's one searched value, from its test read's chosen arguments; it
+    must be the value in each `N` slot the earlier harness recorded it in."""
+    values = chosen.get(SEARCHED)
+    if list(chosen) != [SEARCHED] or not isinstance(values, list) or len(values) != 1:
+        raise NotImported(f"{what}: the test read does not carry one searched value")
+    for where, slot in slots.items():
+        _agree(f"{what}: the searched value in {where}", slot, values[0])
+    return values[0]
+
+
+def _without_device(facts):
+    """A test read's facts without the device each fit resolved to: where a step ran is its
+    place, and an entry holds no device."""
+    if not isinstance(facts.get("fits"), dict):
+        return facts
+    fits = {
+        setting: {name: value for name, value in fit.items() if name != RESOLVED_DEVICE}
+        for setting, fit in facts["fits"].items()
+    }
+    return {**facts, "fits": fits}
+
+
 def _unscored(annotate, what):
     unknown = sorted(set(annotate) - set(ANNOTATE_UNSCORED) - set(ANNOTATE_ELSEWHERE))
     if unknown:
@@ -406,11 +484,12 @@ def entry(importing, cell_folder):
     _agree(f"{what}: the test read's seed", coordinates.get("seed"), annotate["seed"])
     _agree(f"{what}: the test read's rung", coordinates.get("rung"), annotate["rung"])
     _agree(f"{what}: the test read's grain", _grains(importing, test), [grain])
-    if arm not in [a for arms in given.get("entry", {}).values() for a in arms]:
+    if arm not in given.get("entry", {}).get("arms", []):
         raise NotImported(f"{what}: the test read does not name the arm {arm}")
     settings = dict(sorted(given.get("setting", {}).items()))
-    if given.get("chosen"):
-        raise NotImported(f"{what}: the test read carries chosen settings, not written yet")
+    chosen = dict(sorted(given.get("chosen", {}).items()))
+    if family == FLOORS and chosen:
+        raise NotImported(f"{what}: a floor's test read carries chosen settings")
 
     # the freeze the test read names
     (freeze_path,) = given["freeze"].values()
@@ -426,6 +505,12 @@ def entry(importing, cell_folder):
     _agree(
         f"{what}: the freeze's commit at the test read", test.results["freeze"], frozen["freeze"]
     )
+    if family == EXTERNAL:
+        slots = {
+            "the freeze": freeze["cells"][cell].get(SEARCHED_SLOT),
+            "annotate.json": frozen.get(SEARCHED_SLOT),
+        }
+        searched = _searched(what, chosen, slots)
 
     # the validation steps the freeze names: its own run, then each table's sweep and read
     wrote_it = [
@@ -444,13 +529,13 @@ def entry(importing, cell_folder):
     table_hashes = {
         f"val_tables[{index}]": table["sha256"] for index, table in enumerate(freeze["val_tables"])
     }
-    scoring, validation = None, None
-    for table in tables:
-        sweep = importing.run_writing(
-            reading, corpus_folder, Path(table).parent, f"{what}: the validation scoring"
+    scoring, scoring_hashes, validation = None, {}, None
+    for table, stated in zip(tables, freeze["val_tables"], strict=True):
+        sweep, linked = importing.validation_scoring(
+            reading, corpus_folder, table, stated["sha256"], f"{what}: the validation scoring"
         )
         if grain in _grains(importing, sweep):
-            scoring = sweep
+            scoring, scoring_hashes = sweep, linked
             validation = importing.run_writing(
                 reading,
                 corpus_folder,
@@ -470,6 +555,18 @@ def entry(importing, cell_folder):
         )
     validation_settings = dict(sorted(read_on_validation.get("setting", {}).items()))
     differs = differing(validation_settings, settings)
+    read_hashes = {}
+    if family == EXTERNAL:
+        # the value frozen is one the validation read searched, with the same method code
+        grid = read_on_validation.get("chosen", {}).get(SEARCHED)
+        grid = grid if isinstance(grid, list) else []
+        if canon.canonical(searched) not in [canon.canonical(value) for value in grid]:
+            raise NotImported(
+                f"{what}: the searched value {searched!r} is not one its validation read "
+                f"searched ({grid!r})"
+            )
+        read_hashes = {TEST: {METHOD_HASH: test.results[METHOD_HASH]}}
+        read_hashes[VAL] = {METHOD_HASH: validation.results[METHOD_HASH]}
     # the truth the validation scoring read: the pulls recorded beside it
     pulls = [
         reading.run(folder)
@@ -478,12 +575,12 @@ def entry(importing, cell_folder):
     ]
     revisions = sorted({(pull.arguments["repo"], pull.arguments["revision"]) for pull in pulls})
 
-    steps = [step_of(importing, "validation-read", validation, {})]
+    steps = [step_of(importing, "validation-read", validation, read_hashes.get(VAL, {}))]
     steps += [step_of(importing, "validation-pull", pull, {}) for pull in pulls]
     steps += [
-        step_of(importing, "validation-scoring", scoring, {}),
+        step_of(importing, "validation-scoring", scoring, scoring_hashes),
         step_of(importing, "freeze", freeze_run, table_hashes),
-        step_of(importing, "test-read", test, {}),
+        step_of(importing, "test-read", test, read_hashes.get(TEST, {})),
         step_of(importing, "score", score_step, {}),
     ]
     steps.sort(key=lambda step: step["started"])  # stable: equal starts keep the order above
@@ -510,6 +607,12 @@ def entry(importing, cell_folder):
         scores[structure.TYPE_LEVEL]["output"],
     )
     entry_conditions = {"settings": settings, "grain": grain, "data": conditions.WHOLE}
+    test_read = {
+        "facts": _without_device(test.results["facts"][arm]),
+        "inputs": test.results["inputs"][arm],
+    }
+    if family == EXTERNAL:
+        test_read |= {name: test.results[name] for name in METHOD_FACTS}
     document = {
         "format": 0,
         "coordinates": {
@@ -544,7 +647,7 @@ def entry(importing, cell_folder):
             "commit": frozen["freeze"]["sha"],
             "time": freeze["frozen_at"],
             "cut": {"rule": CUT_RULE, "value": value},
-            "chosen": {},
+            "chosen": chosen,
             "validation_settings": differs,
         },
         "test_read_started": test.meta["started"],
@@ -565,10 +668,7 @@ def entry(importing, cell_folder):
         "unscored": {
             "annotate": unscored,
             "freeze_cell": freeze["cells"][cell],
-            "test_read": {
-                "facts": test.results["facts"][arm],
-                "inputs": test.results["inputs"][arm],
-            },
+            "test_read": test_read,
         },
         "supersedes": None,
     }
