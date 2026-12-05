@@ -471,3 +471,20 @@ adapter; `axis` names the scored object. (e) The import states the targets in a 
 the dry run declares exactly those as first benchmarking conditions and stops at an arm with \
 several landed conditions and no target. The account is `docs/import-root-cause.md`. Nothing is \
 imported from the root-cause scenario before its roster is written."""
+
+# --- open: found on 2026-12-05, when the reference method's family was written ----------------
+[[review]]
+arguments = ["cells_sequences"]
+found = """Only the test read takes it. `discover` has the argument, and every one of its 734 \
+records gives 0, which stores the per-sequence matrices of every probed sequence. `sweep` has no \
+such argument: on validation it keeps every matrix of the probes that have a cut of their own, \
+and that cut is fitted there for information only and never selected. So the two reads of a cell \
+do the same thing, and the validation read was given no value. The entry writer counts a setting \
+that only one of the two reads was given as a difference, as it should: it finds this one in all \
+1,540 cells of the reference method and its baselines, and no other."""
+question = """May `cells_sequences` be a setting that the validation read was not given? Until it \
+is ruled, the dry run counts 1,540 entries under `two reads` and does not pass."""
+proposed = """List it under `[validation] differs`, beside `num_sequences`. Each of the 1,540 \
+entries then says in its freeze, as it already does, `cells_sequences: not given to the \
+validation read`, and its conditions keep the test read's value, 0. No address moves. A version 1 \
+adapter of the reference method declares the setting and applies it to every read it makes."""

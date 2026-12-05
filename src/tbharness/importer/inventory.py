@@ -2,9 +2,9 @@
 
 The earlier harness recorded no hash of a prediction file in a run record. What it did
 track, for a run folder it pushed to its object store, is a manifest of that folder
-(`artifacts.json`, or `<name>-artifacts.json`): every file with its size and the SHA-256 of
-its bytes, and never a location. The inventory reads those manifests from the imported
-commit.
+(`artifacts.json`, `<name>-artifacts.json`, or `artifacts-<name>.json` where two machines'
+folders landed side by side): every file with its size and the SHA-256 of its bytes, and
+never a location. The inventory reads those manifests from the imported commit.
 
 A prediction file that a manifest names is entered under the hash the earlier harness
 recorded, whether or not the import holds the file; a file no manifest names is hashed at
@@ -19,11 +19,27 @@ import json
 import zlib
 from pathlib import Path
 
-MANIFESTS = "*artifacts.json"
+MANIFESTS = "*artifacts*.json"
 BY_THE_PREDECESSOR = "by the predecessor"
 AT_IMPORT = "at import"
 TO_FETCH = "to-fetch.json"
 _CHUNK = 1 << 20
+
+
+def manifests(corpus_folder):
+    """The tracked manifests under one corpus's results, each with what it names:
+    `[(the manifest's path, {a file's path as the run that wrote it recorded it: (sha256,
+    bytes)})]`, sorted by path."""
+    found = []
+    for manifest in sorted(Path(corpus_folder).rglob(MANIFESTS)):
+        with open(manifest, encoding="utf-8") as handle:
+            document = json.load(handle)
+        files = {
+            f"{document['run_name']}/{key}": (item["sha256"], item["bytes"])
+            for key, item in document["files"].items()
+        }
+        found.append((manifest, files))
+    return found
 
 
 def named(corpus_folder):
@@ -32,12 +48,9 @@ def named(corpus_folder):
     has more than one item when two manifests state different content for it, as they do
     for a run record that two machines each wrote."""
     found = {}
-    for manifest in sorted(Path(corpus_folder).rglob(MANIFESTS)):
-        with open(manifest, encoding="utf-8") as handle:
-            document = json.load(handle)
-        for key, item in document["files"].items():
-            wrote = f"{document['run_name']}/{key}"
-            found.setdefault(wrote, {}).setdefault((item["sha256"], item["bytes"]), manifest)
+    for manifest, files in manifests(corpus_folder):
+        for wrote, stated in files.items():
+            found.setdefault(wrote, {}).setdefault(stated, manifest)
     return found
 
 

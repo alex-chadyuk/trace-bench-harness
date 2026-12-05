@@ -298,10 +298,11 @@ def test_this_repositorys_import_names_a_full_commit_and_classifies_with_known_c
     assert len(classify.open_questions(table)) < len(table["review"])
     # the ruling of 2026-12-04: the one setting a validation read may be given another value of
     assert table["validation"] == {"differs": ["num_sequences"]}
-    # the rulings of 2026-12-05: no item is open; the sequence model's training view is a
-    # fixed fact of version 0; of the root-cause arguments, the series and the phase name
-    # the entry and a step, and what the export adds is mechanics
-    assert classify.open_questions(table) == []
+    # the rulings of 2026-12-05: the sequence model's training view is a fixed fact of
+    # version 0; of the root-cause arguments, the series and the phase name the entry and a
+    # step, and what the export adds is mechanics. One item is open since: a setting only
+    # the reference method's test read was given, found when its family was written
+    assert [item["arguments"] for item in classify.open_questions(table)] == [["cells_sequences"]]
     assert table["fixed"] == {
         "structure.prepare": {"grain": "session"},
         "structure.pretrain": {"grain": "session"},

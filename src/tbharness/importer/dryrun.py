@@ -21,13 +21,15 @@ a count that must be zero:
                      may differ between them
     places           an entry that holds a local path, a device or a host name
     cut parity       an entry whose saved ranking, cut at the imported cut by this harness,
-                     is not its saved prediction, edge for edge and score for score
+                     is not its saved prediction, edge for edge and score for score. An
+                     entry the algorithm cut by its own rule has no cut value and is passed
+                     over
     table parity     a number of the earlier harness's own tables that the entries do not
                      give back: a seed's value, or the five-seed mean, spread or a quantile
                      this harness computes from them, compared bit for bit. An entry is
                      compared with every table that holds its row and was written from its
                      result folder, as the table's own run record says; an entry in no
-                     table is counted
+                     table is counted. Every written entry is compared, landed or not
     re-scoring       a held prediction file that, scored again by the benchmark's scorer in
                      the scoring environment, does not give the landed score exactly; it is
                      asked only where the corpus's truth is held
@@ -137,9 +139,10 @@ def place_fault(document):
 
 def cut_differs(document, held):
     """Whether cutting the saved ranking at the entry's cut gives something other than the
-    saved prediction. None when the two files are not both held."""
+    saved prediction. None when the two files are not both held, and for an entry the
+    algorithm cut by its own rule, which has no cut value to apply."""
     ranking, prediction = held.get(structure.RANKING), held.get(structure.TYPE_LEVEL)
-    if ranking is None or prediction is None:
+    if ranking is None or prediction is None or document["freeze"]["cut"] is None:
         return None
     with open(ranking, encoding="utf-8") as handle:
         scores = json.load(handle)
@@ -185,9 +188,24 @@ def tables_of(importing):
         if table_file.is_file():
             with open(table_file, encoding="utf-8") as handle:
                 rows = json.load(handle)["cells"]
-        key = (str(given["results_dir"]).rstrip("/"), f"{given['rung']}/{given['variant']}")
+        key = (
+            _result_folder(importing, given["results_dir"]),
+            f"{given['rung']}/{given['variant']}",
+        )
         found.setdefault(key, []).append((record.parent.name, rows))
     return found
+
+
+def _result_folder(importing, recorded):
+    """The result folder a table's record names: by its name in the earlier tree, or by an
+    absolute path on the machine that wrote the record, which ends with the tree's path and
+    that name. Anything else is kept as recorded and is no result folder of the import."""
+    recorded = str(recorded).rstrip("/")
+    tree = importing.source.trees[writing.SCENARIO]
+    for name in writing.result_folders(importing.source):
+        if recorded.startswith("/") and recorded.endswith(f"/{tree}/{name}"):
+            return name
+    return recorded
 
 
 def table_differences(importing, written):
