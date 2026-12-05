@@ -32,7 +32,7 @@ from pathlib import Path
 
 from .. import canon, conditions, manifest, select
 from ..scenarios import structure
-from . import classify
+from . import classify, inventory
 from . import index as indexing
 from .source import ImportRefused
 
@@ -177,6 +177,7 @@ class Import:
         self.exported = Path(exported)
         self.held = Path(held)
         self._runs = {}
+        self._named = {}
 
     def tree(self, scenario):
         return self.exported / self.source.trees[scenario]
@@ -213,6 +214,12 @@ class Import:
                     found.setdefault(wrote.rstrip("/"), []).append(arguments.parent)
             self._runs[corpus_folder] = found
         return self._runs[corpus_folder]
+
+    def named(self, corpus_folder):
+        """The files the tracked manifests under one corpus's results name (`inventory.named`)."""
+        if corpus_folder not in self._named:
+            self._named[corpus_folder] = inventory.named(corpus_folder)
+        return self._named[corpus_folder]
 
     def run_writing(self, reading, corpus_folder, wrote, what):
         """The one run record of a corpus that wrote to the folder `wrote`."""
@@ -290,15 +297,29 @@ def _cut_of(cut_arguments, cell):
     return values[0]
 
 
-def _held(importing, wrote, scored_object, names):
-    """One prediction file of a cell: `(what the entry says of it, its path or None)`. A
-    file among the held ones is hashed here, since the earlier harness recorded no hash of
-    it; its receipt is written when the entry lands, by the check of the staged copy."""
-    file = importing.held / wrote / HELD_FILES[scored_object].format(**names)
-    if not file.is_file() or file.is_symlink():
+def _held(importing, reading, corpus_folder, wrote, scored_object, names):
+    """One prediction file of a cell: `(what the entry says of it, its path among the held
+    files or None)`. Where a tracked manifest of the earlier harness names the file, the
+    entry carries the hash that harness recorded, held or not, and names the manifest among
+    its source records. Otherwise a held file is hashed here. Its receipt is written when
+    the entry lands, by the check of the staged copy."""
+    name = HELD_FILES[scored_object].format(**names)
+    file = importing.held / wrote / name
+    file = file if file.is_file() and not file.is_symlink() else None
+    stated = importing.named(corpus_folder).get(f"{str(wrote).rstrip('/')}/{name}", {})
+    if len(stated) > 1:
+        raise NotImported(
+            f"{name}: {len(stated)} manifests of the corpus state different content for it"
+        )
+    if stated:
+        (((digest, size), manifest),) = stated.items()
+        reading.json(manifest)
+        item = {"hash": canon.PREFIX + digest, "bytes": size}
+        return {**item, "hashed": inventory.BY_THE_PREDECESSOR}, file
+    if file is None:
         return {"held": False, "reason": "not among the files held at the import"}, None
     content_hash, size = canon.file_hash(file)
-    return {"hash": content_hash, "bytes": size, "hashed": "at import"}, file
+    return {"hash": content_hash, "bytes": size, "hashed": inventory.AT_IMPORT}, file
 
 
 def differing(validation_settings, settings):
@@ -437,7 +458,8 @@ def entry(importing, cell_folder):
     steps.sort(key=lambda step: step["started"])  # stable: equal starts keep the order above
     names = {"grain": grain, "arm": arm.replace("/", "-"), "path": path, "cut": cut}
     held = {
-        scored_object: _held(importing, wrote, scored_object, names) for scored_object in HELD_FILES
+        scored_object: _held(importing, reading, corpus_folder, wrote, scored_object, names)
+        for scored_object in HELD_FILES
     }
     scores = {}
     for file_name, scored_object in SCORE_FILES[SCENARIO].items():
@@ -524,6 +546,10 @@ def entry(importing, cell_folder):
         "cell": reading.path(cell_folder),
         "family": family,
         "held": {scored_object: file for scored_object, (_, file) in held.items()},
+        "wrote": {
+            scored_object: f"{str(wrote).rstrip('/')}/{HELD_FILES[scored_object].format(**names)}"
+            for scored_object in HELD_FILES
+        },
         "not_ruled_to_differ": sorted(set(differs) - set(importing.table["validation"]["differs"])),
     }
     return document, facts

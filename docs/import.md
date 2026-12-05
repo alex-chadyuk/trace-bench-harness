@@ -131,8 +131,13 @@ A step's place is `replica:<name>` where its record names a replica's file, `off
 where it names something else (the earlier harness's word for a run on the laptop), and
 `no replica named` where it names nothing.
 
-The earlier harness recorded no hash of a prediction file. A file that is held is hashed at
-the import and the entry says so; a file that is not held is `held: false` with the reason.
+The earlier harness recorded no hash of a prediction file in a run record. For a run folder
+it pushed to its object store it did track a manifest (`artifacts.json`): every file with its
+size and the SHA-256 of its bytes, and never a location. Where such a manifest names a
+prediction file, the entry carries that hash (`hashed: by the predecessor`), whether or not
+the import holds the file, and names the manifest among its source records. A file that no
+manifest names is hashed at the import, if it is held, and the entry says so; a file that is
+neither is `held: false` with the reason.
 
 One family is written so far: **the floors**. A cell of another family is listed in
 `not-imported.json` with that as its reason, and so is a floor's per-sequence score, until
@@ -142,9 +147,13 @@ it is settled how version 1 produces per-sequence predictions.
 
 ```
 tbh import dry-run --root . --name predecessor-2026-11-14 --tree <folder> \
-    --held <work folders> --truth <corpora> --staging <folder store> \
+    --held <work folders> --truth <corpora> --staging <store> \
     --out <new folder> --now <time>
 ```
+
+`--staging` is the store the entries' prediction files are staged in, by content hash: a
+folder, or an object-store location. A held file is put there; a file that a manifest names
+and the import does not hold is looked for there.
 
 The whole import is written under `--out`, never into the repository: every entry through
 the record's own landing, which reads it with the format-0 reader, checks its prediction
@@ -164,27 +173,43 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `cut parity` | an entry whose saved ranking, cut at the imported cut by this harness, is not its saved prediction |
 | `table parity` | a number of the earlier harness's tables that the entries do not give back, bit for bit: a seed's value, or the five-seed mean, spread or a quantile this harness computes |
 | `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly |
+| `inventory` | a prediction file that a tracked manifest of the earlier harness names and that is not in the staging store under the hash the manifest states, or a held file that is not the content its manifest names |
 
 `re-scoring` is asked only where `--truth` holds the corpus (`<rung>/<variant>/seed=<k>` with
 its `graphs` folder), so the dry run is run on a host that holds truth and has the scoring
 environment built. A score is compared as it is written, so an integer is not a float.
 
-One number is printed that is not a check: how many entries hold a setting whose value at
-the validation read was another one, by setting.
+Two things are printed that are not checks: how many entries hold a setting whose value at
+the validation read was another one, by setting; and the saved predictions, by where their
+hash comes from, with their size by rung as they are and compressed.
 
-On the tag, with the floors' prediction files held on the laptop (2026-12-04): 1,110 landed
-cells, 100 floor entries, 6,365 landed score files of which 200 are in an entry and 6,165
-are listed. Every count is zero. 80 entries, the floors of the four larger rungs, hold a
-validation value of `num_sequences` in their freeze. `cut parity` compared 60 entries (the
-three smallest rungs), `table parity` 280 numbers and `re-scoring` 120 files (the same 60
-entries, both scored objects). An entry is 18 to 86 kB, 36 kB on average.
+A file that a manifest names and the staging store does not hold is listed in
+`to-fetch.json`, with the hash and size the manifest states and the place its test read ran.
+Where those files are kept is not in this repository. Whoever holds them fetches each,
+checks it against the listed hash, and puts it in the staging store; the dry run is then run
+again. An entry whose file is not staged does not land, so the dry run cannot pass around a
+missing file.
 
-The command's exit status is 1 until every count is zero and every check is built.
+On the tag (2026-12-04), with the floors' prediction files of the three smallest rungs held
+on the laptop and those of the two largest fetched into the staging store: 1,110 landed
+cells, 100 floor entries, 6,365 landed score files of which 200 are in an entry and 6,165 are
+listed. Every count is zero, and the command exits with status 0.
+
+- `inventory` covered the 200 prediction files of the 100 entries. 80 carry a hash the earlier
+  harness recorded (rungs l and xl) and 120 were hashed at the import (rungs xs, s and m,
+  which ran on the laptop and were never pushed). None is not held.
+- `cut parity` compared all 100 entries and `table parity` 280 numbers.
+- `re-scoring` compared 120 files: both scored objects of the 60 entries of the three smallest
+  rungs.
+- 80 entries, the floors of the four larger rungs, hold a validation value of `num_sequences`
+  in their freeze.
+- The 200 files are 715 MB as they are and 42 MB compressed. At the largest rung the 40 files
+  are 437 MB and 25 MB, 17 times smaller.
+- An entry is 18 to 86 kB, 36 kB on average.
 
 ## Not built yet
 
-The inventory of saved predictions
-by content hash and the staging copy to the private store; the first benchmarking
-conditions; the four study families; the other families (the external methods, the
-reference method with its baselines, root cause). No entry is proposed, and nothing is
-written under `record/`, before every check passes.
+The first benchmarking conditions; the four study families; the other families (the external
+methods, the reference method with its baselines, root cause). No entry is proposed, and
+nothing is written under `record/`, before every check passes and the owner has ruled on the
+rows of the classification that the entries depend on.
