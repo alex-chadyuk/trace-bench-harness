@@ -91,7 +91,7 @@ def test_a_step_that_does_not_say_where_it_ran_is_refused_before_anything(kept):
 def test_the_command_of_a_method_process_holds_container_paths_only(tmp_path):
     built = build.Built(tmp_path / "floor-0123", "sha256:" + "0" * 64, "numpy==1\n")
     entry = FLOOR.entry(ENTRY)
-    command = launch.command(FLOOR, entry, built, "predict", "request", "test")
+    command = launch.command(FLOOR, entry, built, "predict", "request", "test", 3)
     assert command[0] == str(tmp_path / "floor-0123" / "env" / "bin" / "python")
     assert command[1:] == [
         "/tbh/adapter/program.py",
@@ -99,12 +99,16 @@ def test_the_command_of_a_method_process_holds_container_paths_only(tmp_path):
         *("--entry", ENTRY),
         *("--grain", "request"),
         *("--split", "test"),
+        *("--seed", "3"),
         *("--inputs", "/tbh/inputs"),
         *("--settings", "/tbh/settings.json"),
         *("--out", "/tbh/box/out"),
     ]
+    for seed in ("3", 3.0, True, -1, None):
+        with pytest.raises(launch.LaunchRefused, match="is not a corpus's seed"):
+            launch.command(FLOOR, entry, built, "predict", "request", "test", seed)
     with pytest.raises(launch.LaunchRefused, match="stage 'sweep'"):
-        launch.command(FLOOR, entry, built, "sweep", "request", "test")
+        launch.command(FLOOR, entry, built, "sweep", "request", "test", 3)
 
 
 # --- the whole launch, against a stand-in runtime ---------------------------------------------
@@ -190,10 +194,7 @@ def test_the_settings_file_given_to_the_process_holds_declared_settings_only(ask
     with pytest.raises(IsolationRefused):
         launch.launch(**asked)
     written = (asked["work"] / "settings.json").read_bytes()
-    assert (
-        written
-        == b'{"max_len":64,"num_sequences":0,"ordering":"end","seed":0,"sequence_sample":"head"}'
-    )
+    assert written == b'{"max_len":64,"num_sequences":0,"ordering":"end","sequence_sample":"head"}'
     asked["work"] = asked["work"].with_name("work-2")
     asked["settings"] = {**SETTINGS, "tau": 0.07}
     with pytest.raises(declare.DeclarationRefused, match="'tau' is not one adapter floor declares"):

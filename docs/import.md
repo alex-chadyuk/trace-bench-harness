@@ -13,8 +13,8 @@ carry, under the earlier names.
   and the earlier harness's own tables. The import reads tracked files of that commit and
   nothing else.
 - `classification.toml`: what each argument of the earlier harness is to this one. The owner
-  ruled on part of it on 2026-12-04; each row still open carries a proposal, and no entry
-  that depends on an open row is proposed.
+  ruled on it twice on 2026-12-04; the two rows still open carry a proposal each, and no
+  entry that depends on an open row is proposed.
 
 ## The classification
 
@@ -66,8 +66,8 @@ argument under 145 distinct names. The draft classifies all of them.
 ## Version 0, as the import defines it
 
 Version 0 of an adapter is never run. Its settings are the ones the imported results carry,
-and four rules of the earlier harness go with them. Each was read from that harness's source
-and plans at the imported commit, and each is the owner's ruling of 2026-12-04.
+and the rules below go with them. Each was read from the earlier harness's source and plans
+at the imported commit, and each is the owner's ruling of 2026-12-04.
 
 - **The seed is a coordinate, not a setting.** `seed` is one name with three meanings there.
   In the freeze and fetch commands it is the corpus's seed. In the floors and the external
@@ -77,7 +77,13 @@ and plans at the imported commit, and each is the owner's ruling of 2026-12-04.
   earlier plans fix it to the corpus's seed (it equals it in every record). So the five
   seeds of a cell share their conditions, and the rule of version 0 is *the run's random
   seed is its corpus's seed*. Two external methods carry a fixed seed of their own among
-  their arguments instead.
+  their arguments instead. This harness tells every method program its corpus's seed, as it
+  tells it the grain and the split ([the barrier](barrier.md), *An adapter*); a version 1
+  adapter therefore declares no `seed` setting, and its list of settings is version 0's.
+- **The grain is the grain of the test read.** In every command of the earlier harness
+  `grain` names, with `ordering`, the view of the corpus the command opens. An entry's
+  conditions hold the grain its test read was made at, and the validation read must have
+  been made at the same one: the grain is never a setting that differs on validation.
 - **`num_sequences` is the test read's value.** From rung s up the earlier harness chose a
   cut on half the sample its test read then used: 10,000 against 20,000 sequences at the
   request grain, 5,000 against 10,000 at the session grain. An entry's conditions hold the
@@ -90,6 +96,25 @@ and plans at the imported commit, and each is the owner's ruling of 2026-12-04.
 - **`guidance` follows from `context`.** A sweep took a cap, 3 in every record, and each cell
   used the smaller of the cap and its context. The freeze's chosen values keep `guidance` as
   the earlier freeze recorded it; the cap is stated here and is carried by no entry.
+- **`context`, `particles` and an external method's `settings` are the chosen values.** An
+  external method searched one value, and what that number means differs by method: the
+  earlier read records it as `setting_name`, which the entry carries in its unscored block.
+- **An external method's arguments are one list, as given.** `method_args` is kept as the
+  list of `name=value` strings the earlier plan passed, `device=auto` included. The list is
+  not the whole configuration: each method's runner filled what it leaves out from defaults
+  in its own code. The description of each method's version 0 names those items with their
+  values when its family is written, and each entry carries its fits' own filled lists in
+  its unscored block. A version 1 adapter of such a method declares every item, with no
+  default, and no device item.
+- **The 20 training arguments are settings** of every roster entry that reads the reference
+  method's sequence model. A floor or an external method reads no model and carries none.
+- **`shapley_sequences` is a setting and never a condition.** The Shapley probe has a sample
+  of its own, the same at validation and at test; the earlier sweep records it under this
+  name and the probe's test read as `num_sequences`.
+- **`cells_sequences` is a setting.** A cell with the reference method's own cut is cut from
+  the stored per-sequence matrices, so the number of sequences stored changes its result.
+- **Score-side arguments are not carried.** What a landed score depends on is stated by the
+  score's own output, which an entry holds whole.
 
 `entropy_order` (the order of a diagnostic that no result reads), `prior_rung_record` (the
 earlier staging gate) and `per_lag_files` (how many per-lag diagnostic files a step wrote)
@@ -97,14 +122,20 @@ are not settings and are dropped.
 
 ## Still open
 
-The table holds the question and a proposal for each: what hands a version 1 program its
-corpus's seed; the Shapley probe's own sample; whether an external method's arguments stay
-one list, with the items its runner filled from its own defaults; the 20 training arguments
-of the reference method's sequence model, and the grain of the view that model is trained
-on; which of the root-cause arguments name a roster entry; `cells_sequences`; and whether
-score-side arguments are carried. **Root cause is not ready to import:** under one arm the
-earlier harness landed several separately scored readings, and the earlier tables hold each
-as a row of its own.
+Two rows, each with the question and a proposal in the table.
+
+- **The grain of the view the sequence model is trained on.** The earlier harness trains one
+  model per corpus on the session view and reads it at both grains: its `prepare` and
+  `pretrain` records all say `session`, whichever grain an entry is read at. Proposed: a
+  fact of version 0 that the table states and checks, in no entry's conditions; and at
+  version 1, `--grain` stays the grain of the view a step is given, which for the training
+  of a shared model is the view its adapter declares.
+- **Root cause.** Under one arm the earlier harness landed several separately scored
+  configurations. Proposed: one target configuration per roster entry and axis, which is the
+  entry's benchmarking conditions, with the arm's other landed configurations in the record
+  at other conditions. The account, arm by arm, with the three choices that are the owner's:
+  [root cause: the target configuration of version 0](import-root-cause.md). **Root cause is
+  not ready to import** before the owner has ruled and its roster is written.
 
 ## From a landed cell to an entry
 
@@ -123,8 +154,8 @@ Every argument of every record on the way is looked up in the classification. Se
 the test read become the entry's conditions; the cut and the freeze's time and commit become
 its freeze, with any setting the validation read was given another value of; a replica's
 name becomes a step's place; coordinates, grain and entry name must agree with where the
-cell sits. Everything else is dropped, and an argument the table does
-not name stops the import. The lab's diagnostics in `annotate.json` go to the entry's
+cell sits, and the validation read must have been made at the test read's grain. Everything
+else is dropped, and an argument the table does not name stops the import. The lab's diagnostics in `annotate.json` go to the entry's
 unscored block, field by field from a fixed list: an unknown field stops the import too.
 
 A step's place is `replica:<name>` where its record names a replica's file, `off cloud`

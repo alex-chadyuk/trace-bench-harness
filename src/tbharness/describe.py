@@ -129,7 +129,9 @@ def _step(point_name, name, kind, corpus, reads_truth, **more):
 
 def _predict(point, name, split, settings, environment):
     built = build.Built(environment, "", "")
-    command = launch.command(point.adapter, point.entry, built, "predict", point.grain, split)
+    command = launch.command(
+        point.adapter, point.entry, built, "predict", point.grain, split, point.corpus.seed
+    )
     return _step(
         point.name,
         name,

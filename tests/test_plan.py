@@ -23,13 +23,12 @@ from tbharness import plan as plans
 from tbharness.record import declared, store
 
 NOW = "2026-12-03T12:00:00Z"
-FIXED = {"ordering": "end", "num_sequences": 0, "sequence_sample": "head", "max_len": 64, "seed": 0}
+FIXED = {"ordering": "end", "num_sequences": 0, "sequence_sample": "head", "max_len": 64}
 KINDS = {
     "ordering": "str",
     "num_sequences": "int",
     "sequence_sample": "str",
     "max_len": "int",
-    "seed": "int",
 }
 CONDITIONS = conditions.build(FIXED, KINDS, "request", "whole")
 
@@ -147,7 +146,7 @@ def test_a_plan_for_one_rung_asks_nothing_of_any_other_rung(tmp_path):
     assert not (root / "record").exists()
 
 
-@pytest.mark.parametrize("setting", ["max_len", "seed", "ordering"])
+@pytest.mark.parametrize("setting", ["max_len", "sequence_sample", "ordering"])
 def test_a_setting_neither_fixed_nor_swept_refuses_the_plan_naming_it(tmp_path, setting):
     """Acceptance scenario 11: "a plan that leaves one of the adapter's declared settings
     neither fixed nor covered by a selection rule ... is refused, with a message naming the

@@ -88,7 +88,6 @@ ordering = "end"
 num_sequences = 0
 sequence_sample = "head"
 max_len = 64
-seed = 0
 
 [entries.sweep]
 

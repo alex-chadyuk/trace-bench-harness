@@ -295,6 +295,13 @@ def step_of(importing, name, run, hashes):
     }
 
 
+def _grains(importing, run):
+    """The grains a record names, as a list: one command of the earlier harness takes one
+    grain, another a list of them."""
+    named = importing.by_class(SCENARIO, run).get("grain", {}).values()
+    return [grain for value in named for grain in (value if isinstance(value, list) else [value])]
+
+
 def _agree(what, found, expected):
     if canon.canonical(found) != canon.canonical(expected):
         raise NotImported(f"{what}: {found!r} where the cell says {expected!r}")
@@ -398,7 +405,7 @@ def entry(importing, cell_folder):
     _agree(f"{what}: the test read's split", coordinates.get("split"), TEST)
     _agree(f"{what}: the test read's seed", coordinates.get("seed"), annotate["seed"])
     _agree(f"{what}: the test read's rung", coordinates.get("rung"), annotate["rung"])
-    _agree(f"{what}: the test read's grain", list(given.get("grain", {}).values()), [grain])
+    _agree(f"{what}: the test read's grain", _grains(importing, test), [grain])
     if arm not in [a for arms in given.get("entry", {}).values() for a in arms]:
         raise NotImported(f"{what}: the test read does not name the arm {arm}")
     settings = dict(sorted(given.get("setting", {}).items()))
@@ -442,7 +449,7 @@ def entry(importing, cell_folder):
         sweep = importing.run_writing(
             reading, corpus_folder, Path(table).parent, f"{what}: the validation scoring"
         )
-        if [grain] in list(importing.by_class(SCENARIO, sweep).get("grain", {}).values()):
+        if grain in _grains(importing, sweep):
             scoring = sweep
             validation = importing.run_writing(
                 reading,
@@ -454,6 +461,13 @@ def entry(importing, cell_folder):
         raise NotImported(f"{what}: no validation table of its freeze is at the grain {grain}")
     read_on_validation = importing.by_class(SCENARIO, validation)
     _agree(f"{what}: the validation read's split", read_on_validation["coordinate"]["split"], VAL)
+    # An entry's grain is the grain of its test read (owner's ruling, 2026-12-04), and its
+    # cut was chosen at that grain: the validation read was made at it, as its scoring was.
+    if grain not in _grains(importing, validation):
+        raise NotImported(
+            f"{what}: the validation read's grain: {_grains(importing, validation)!r} where "
+            f"the test read was made at {grain!r}"
+        )
     validation_settings = dict(sorted(read_on_validation.get("setting", {}).items()))
     differs = differing(validation_settings, settings)
     # the truth the validation scoring read: the pulls recorded beside it

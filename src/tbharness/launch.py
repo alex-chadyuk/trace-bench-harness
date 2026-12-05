@@ -1,7 +1,13 @@
 """Launching a method process: the one way an algorithm runs.
 
     <environment's python> <program> --stage train|predict --entry <roster entry>
-        --grain <grain> --split <split> --inputs DIR --settings FILE --out DIR
+        --grain <grain> --split <split> --seed <the corpus's seed>
+        --inputs DIR --settings FILE --out DIR
+
+The grain, the split and the corpus's seed are told to the program: they are coordinates and
+conditions of the result, which the harness knows, and not settings of the algorithm. The
+seed is always the seed of the corpus the step reads; a method that draws random numbers
+draws them from it (owner's ruling, 2026-12-04).
 
 The process runs in a container (`isolate.docker`), described once by `container` below. The
 same description is used for the preflight and for the process itself:
@@ -145,10 +151,13 @@ def container(image, command, inputs, settings_file, code, environment, box, cap
     )
 
 
-def command(adapter, entry, built, stage, grain, split):
-    """The command of a method process, in container paths only."""
+def command(adapter, entry, built, stage, grain, split, seed):
+    """The command of a method process, in container paths only. `seed` is the seed of the
+    corpus the step reads."""
     if stage not in STAGES:
         raise LaunchRefused(f"stage {stage!r} is not one of {STAGES}")
+    if type(seed) is not int or seed < 0:
+        raise LaunchRefused(f"seed {seed!r} is not a corpus's seed, a non-negative integer")
     return [
         str(built.python),
         f"{ADAPTER}/{adapter.program}",
@@ -156,6 +165,7 @@ def command(adapter, entry, built, stage, grain, split):
         *("--entry", entry.name),
         *("--grain", grain),
         *("--split", split),
+        *("--seed", str(seed)),
         *("--inputs", INPUTS),
         *("--settings", SETTINGS),
         *("--out", f"{BOX}/out"),
@@ -283,7 +293,7 @@ def launch(
     listing = canon.folder_listing(inputs)
     described = container(
         image,
-        command(adapter, entry, built, stage, grain, split),
+        command(adapter, entry, built, stage, grain, split, corpus.seed),
         inputs,
         settings_file,
         adapter.folder,

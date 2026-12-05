@@ -25,7 +25,6 @@ SETTINGS = {
     "num_sequences": 0,
     "sequence_sample": "head",
     "max_len": 64,
-    "seed": 0,
 }
 # (ops, outcomes) per sequence of the test split. Tokens are op:outcome.
 SEQUENCES = [

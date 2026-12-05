@@ -33,8 +33,14 @@ holds the same edges, in the same order, with the same scores to the last bit, a
 harness's ranking file: 30 of 30 for each floor. On xs seed 0 the scores re-score, through
 `tbh score`, to the landed ranking scores exactly, at both grains.
 
-**The settings list is provisional.** It is the earlier floor read's five arguments under
-their names (`ordering`, `num_sequences`, `sequence_sample`, `max_len`, `seed`). `seed` is the
-seed of the sequence sample and is read by the uniform sample only; it is not the corpus's
-seed. The list is fixed when the import's classification of the earlier harness's arguments is
-reviewed; nothing has landed under version 1.
+6. **The seed is told, not set.** The earlier floor read took `--seed` as an argument of its
+   own and used it for the uniform sequence sample only. Here the harness tells the program
+   its corpus's seed (`--seed`), as it tells it the grain and the split, and the uniform
+   sample is seeded with that. Every landed run of the earlier harness used the head sample,
+   which draws nothing, and recorded a seed equal to its corpus's.
+
+**The settings list** is the earlier floor read's four settings under their names: `ordering`,
+`num_sequences`, `sequence_sample`, `max_len`. It is version 0's list, as the import's
+classification defines it (owner's rulings, 2026-12-04), so a version 1 run at the same values
+sits at the imported result's coordinates. Nothing landed under version 1 before the list was
+fixed.

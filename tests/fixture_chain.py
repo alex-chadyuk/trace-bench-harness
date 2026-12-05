@@ -112,7 +112,6 @@ FIXED = {
     "num_sequences": "0",
     "sequence_sample": '"head"',
     "max_len": "64",
-    "seed": "0",
 }
 
 
@@ -215,7 +214,7 @@ import argparse, json
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
-for name in ("stage", "entry", "grain", "split", "inputs", "settings", "out"):
+for name in ("stage", "entry", "grain", "split", "seed", "inputs", "settings", "out"):
     parser.add_argument(f"--{name}", required=True)
 args = parser.parse_args()
 settings = json.loads(Path(args.settings).read_text())
