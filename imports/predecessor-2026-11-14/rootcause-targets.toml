@@ -1,0 +1,199 @@
+# The root-cause roster of version 0, and each roster entry's target configuration.
+#
+# Under one arm the earlier harness landed several separately scored configurations. The
+# owner ruled on 2026-12-05 (`classification.toml`, the last ruled item; the account is
+# `docs/import-root-cause.md`): each roster entry has one target configuration per axis,
+# which is its benchmarking conditions at version 0; every other landed configuration of the
+# arm is the same roster entry at other conditions, in the record and in no comparison
+# table. The roster is the earlier registry's arms, not their readings, and CausalRCA is two
+# entries, one per latency series.
+#
+# This table states it, arm by arm, and `tbh import targets` checks it against the tag: every
+# landed score file of the root-cause tree sits in a folder this table names; every folder
+# it names is landed; every axis of an entry has exactly one target; and no rank record
+# states another value of a setting than the table gives its configuration.
+#
+#   name      the roster entry
+#   arm       the earlier arm's folder under a corpus's results
+#   names     arguments that name the entry, which its rank records must state (`series`)
+#   case      its configurations scored once per fault case     (score-rca.json)
+#   trace     its configurations scored once per failed trace   (score-trace.json)
+#   graph     its configurations on the graph axis              (score-service.json)
+#
+# A configuration is `{ folder, is, settings }`: the folder of its score file under the arm's
+# folder (`.` is the arm's folder itself); `target`, `other`, or `validation` for a scoring on
+# the validation split, which is a step of a freeze and no result; and its settings, of the
+# four root-cause arguments that are settings (`reading`, `subtract`, `select`, `cap`). A
+# published arm takes none of them. Where an earlier record is silent on a setting, the
+# table's value is the reading of the earlier source that the ruling rests on: the first two
+# sample-graph arms landed before the arguments existed, on `hop1`.
+
+# --- published arms, and the rule control: the one landed configuration ----------------------
+[[entries]]
+name = "rca/baro"
+arm = "rca-baro"
+case = [{ folder = ".", is = "target", settings = {} }]
+
+[[entries]]
+name = "rca/baro-bocpd"
+arm = "rca-baro-bocpd"
+case = [{ folder = ".", is = "target", settings = {} }]
+
+[[entries]]
+name = "rca/circa"
+arm = "rca-circa"
+case = [{ folder = ".", is = "target", settings = {} }]
+
+[[entries]]
+name = "rca/circa-topology"
+arm = "rca-circa-topology"
+case = [{ folder = ".", is = "target", settings = {} }]
+
+[[entries]]
+name = "rca/pc-pagerank"
+arm = "rca-pc-pagerank"
+case = [{ folder = ".", is = "target", settings = {} }]
+
+[[entries]]
+name = "rca/rcd"
+arm = "rca-rcd"
+case = [{ folder = ".", is = "target", settings = {} }]
+
+[[entries]]
+name = "rca/tracerca"
+arm = "rca-tracerca"
+case = [{ folder = ".", is = "target", settings = {} }]
+
+[[entries]]
+name = "control/rule"
+arm = "control-rule"
+case = [{ folder = ".", is = "target", settings = {} }]
+
+# --- CausalRCA: two roster entries, one per series; on the graph axis the cut frozen on seed 0 --
+[[entries]]
+name = "rca/causalrca/latency-50"
+arm = "rca-causalrca"
+names = { series = "latency-50" }
+case = [{ folder = "latency-50", is = "target", settings = {} }]
+graph = [
+    { folder = "latency-50/graph-test", is = "target", settings = {} },
+    { folder = "latency-50/graph-val", is = "validation", settings = {} },
+]
+
+[[entries]]
+name = "rca/causalrca/latency-95"
+arm = "rca-causalrca"
+names = { series = "latency-95" }
+case = [{ folder = "latency-95", is = "target", settings = {} }]
+graph = [
+    { folder = "latency-95/graph-test", is = "target", settings = {} },
+    { folder = "latency-95/graph-val", is = "validation", settings = {} },
+]
+
+# --- the earliest-error control: one configuration on each axis --------------------------------
+[[entries]]
+name = "control/trace-earliest"
+arm = "control-trace-earliest"
+case = [{ folder = ".", is = "target", settings = { select = "window", cap = 500 } }]
+trace = [{ folder = "trace", is = "target", settings = { select = "post-nonok", cap = 0 } }]
+
+# --- the first two sample-graph arms: landed on hop1, the target is hop0 -------------------------
+[[entries]]
+name = "rca/trace"
+arm = "rca-trace"
+case = [
+    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
+    { folder = ".", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
+    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+[[entries]]
+name = "rca/trace-core"
+arm = "rca-trace-core"
+case = [
+    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
+    { folder = ".", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
+    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+# --- the five context arms: three readings, each with and without the pre-fault subtraction ------
+[[entries]]
+name = "rca/trace-ig-overwrite"
+arm = "rca-trace-ig-overwrite"
+case = [
+    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
+    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0-subpre", is = "other", settings = { reading = "hop0", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop1-subpre", is = "other", settings = { reading = "hop1", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "source-subpre", is = "other", settings = { reading = "source", subtract = "pre", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+[[entries]]
+name = "rca/trace-cmi-overwrite"
+arm = "rca-trace-cmi-overwrite"
+case = [
+    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
+    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0-subpre", is = "other", settings = { reading = "hop0", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop1-subpre", is = "other", settings = { reading = "hop1", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "source-subpre", is = "other", settings = { reading = "source", subtract = "pre", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+[[entries]]
+name = "rca/trace-ig-keep"
+arm = "rca-trace-ig-keep"
+case = [
+    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
+    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0-subpre", is = "other", settings = { reading = "hop0", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop1-subpre", is = "other", settings = { reading = "hop1", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "source-subpre", is = "other", settings = { reading = "source", subtract = "pre", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+[[entries]]
+name = "rca/trace-cmi-keep"
+arm = "rca-trace-cmi-keep"
+case = [
+    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
+    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0-subpre", is = "other", settings = { reading = "hop0", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop1-subpre", is = "other", settings = { reading = "hop1", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "source-subpre", is = "other", settings = { reading = "source", subtract = "pre", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+[[entries]]
+name = "rca/trace-atomic-cmi-keep"
+arm = "rca-trace-atomic-cmi-keep"
+case = [
+    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
+    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0-subpre", is = "other", settings = { reading = "hop0", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop1-subpre", is = "other", settings = { reading = "hop1", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "source-subpre", is = "other", settings = { reading = "source", subtract = "pre", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+]

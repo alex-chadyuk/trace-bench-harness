@@ -6,7 +6,7 @@ from pathlib import Path
 from .. import coords
 from ..bench import call, pins
 from ..cli import add_group
-from ..importer import classify, dryrun, entries, index, source
+from ..importer import classify, dryrun, entries, index, source, targets
 from ..scenarios import structure
 from ..transfer import local, objectstore
 
@@ -54,6 +54,14 @@ def _run_classify(args):
         f"{len(table['review'])} review items: {len(table['review']) - len(still_open)} ruled, "
         f"{len(still_open)} open"
     )
+    return 0
+
+
+def _run_targets(args):
+    trees = _exported(args)
+    table = targets.load(args.root, args.name)
+    counts = targets.check(table, classify.load(args.root, args.name), trees[targets.SCENARIO])
+    print(json.dumps(counts, sort_keys=True))
     return 0
 
 
@@ -178,6 +186,19 @@ def register(commands):
     )
     _common(classified)
     classified.set_defaults(handler=_run_classify)
+
+    targeted = group.add_parser(
+        "targets",
+        help="check the root-cause roster and its target configurations against the tag",
+        description=(
+            "Refuses, naming it: a landed root-cause score file in a folder the targets "
+            "table does not name; a configuration the table names that is landed nowhere; "
+            "an axis of a roster entry without exactly one target; and a rank record that "
+            "states another value of a setting than the table gives its configuration."
+        ),
+    )
+    _common(targeted)
+    targeted.set_defaults(handler=_run_targets)
 
     dry = group.add_parser(
         "dry-run",

@@ -4,9 +4,11 @@
 methods' code and the earlier harness to be analysed, and for the target configuration of
 version 0 to be identified and proposed. This is that account, and its proposal is now the
 ruling, with the proposed answer to each of the three choices that were the owner's. The
-short form is the last `[[review]]` item of
-`imports/predecessor-2026-11-14/classification.toml`. Nothing of the root-cause scenario is
-imported before the scenario's roster is written.
+short form is the last ruled `[[review]]` item of
+`imports/predecessor-2026-11-14/classification.toml`. The roster and the targets are now a
+tracked table, checked against the tag (below, *The targets table*). Nothing of the
+root-cause scenario is imported yet: its entry writer comes next, and three things it needs
+are proposed at the end of this document for the owner to rule on.
 
 What was read, on 2026-12-04: the earlier harness's root-cause source, both of its plans with
 every dated addendum, its tables and findings, and its 2,361 root-cause run records, all at
@@ -133,10 +135,45 @@ What that makes of the eight arguments:
 | `extras` | `mechanics` (was `setting`) | What an arm reads is declared by its adapter; the export's other files do not depend on it |
 | `axis` | `entry` (as now) | It names the scored object |
 
-The import states the targets in a table of its own, beside the classification, when the
-root-cause family is written. The dry run declares exactly those as each entry's first
-benchmarking conditions, and stops at an arm that has several landed conditions and no
-target.
+The import states the targets in a table of its own, beside the classification (next
+section). The dry run will declare exactly those as each entry's first benchmarking
+conditions.
+
+## The targets table
+
+`imports/predecessor-2026-11-14/rootcause-targets.toml` is the root-cause roster of version
+0 and its targets: 18 roster entries from the earlier registry's 17 arms (CausalRCA is two).
+For each entry it gives the arm's folder and, on each axis the arm landed on, every landed
+configuration: the folder of its score file, whether it is the `target`, an `other`
+configuration of the same entry, or a `validation` scoring, and its values of the four
+arguments that are settings.
+
+```
+tbh import targets --root . --name predecessor-2026-11-14 --tree <folder>
+```
+
+holds the table against the exported tag and fails closed. It refuses, naming it:
+
+- a landed score file in a folder the table does not name. An arm with several landed
+  configurations and no word on one of them stops here;
+- a configuration the table names that is landed nowhere;
+- an axis of a roster entry without exactly one target (refused when the table is read);
+- a rank record that states another value of a setting than the table gives its
+  configuration, or a setting the table gives it none of; and a record that names another
+  entry (`series`) than the one it is listed under.
+
+On the tag (2026-12-05) the table fits: 59 configurations (case: 18 targets and 29 others;
+per trace: 8 targets; graph: 2 targets and 2 validation scorings), which cover all 915 landed
+score files of the root-cause tree (735, 150 and 30). The first run of the check found the
+table wrong, not the records: the per-trace rank records of the five context arms state
+`subtract = none`, which the ruling's words give on both axes and the first draft of the
+table had left out per trace.
+
+**Four configurations are stated by the table alone.** The rank records of `rca/trace` and
+`rca/trace-core`, as first landed and per trace, carry none of the settings: the arms
+landed before the arguments existed. That the first landing is `hop1`, at `window` and 500,
+is the reading of the earlier source and plan the ruling rests on; the table says so in its
+header, and the check lists the four.
 
 ## The three choices that were the owner's
 
@@ -157,11 +194,48 @@ The evidence did not settle these. The owner took the proposed answer to each.
    context arms were read, and registered `source` as a further row. **Ruled: `hop0`.** A
    target is not chosen again on results.
 
-## Not settled here
+## Proposed for what the ruling left open
 
-- How a per-trace entry carries the three readings that one run and one score file hold.
-- How a published arm's per-trace row, which lives in other arms' score files, is carried.
-- The graph axis of CausalRCA, whose cut is chosen on one seed and read on the other four.
+The ruling left three things to the roster and the writer. The table above does not decide
+them. Each is proposed here, with what was measured on the tag on 2026-12-05; none is built.
 
-These belong to the root-cause roster and its entry writer, which come next for this
-scenario.
+**1. A per-trace entry and the readings one score file holds.** On the case axis each reading
+has a ranking and a score file of its own, so each is an entry. Per trace it is otherwise:
+one run of an arm ranks every failed trace under every reading, and one score file holds the
+readings as rows (`rca/<arm>/hop0`, `/hop1`, and `/source` for the five context arms).
+Proposed: **one per-trace entry per roster entry, at the target's conditions.** Its score is
+the score file, carried whole, as every imported score is. Its number in a table is the row
+of the target reading, `hop0`, which 95 of the 125 score records of the seven arms name as
+primary (the other 30, of the first two arms, name none). The rows of the other readings are
+in the carried file and are no entries: nothing was scored separately for them, and a score
+file in two entries is what `closure` counts as a fault.
+
+**2. Rows that are no run of their arm.** 125 of the 150 per-trace score files (every one of
+the seven sample-graph arms) hold, beside the arm's own rows, rows the scoring step computed
+there. The ruling's account named the first kind; the second was found when the table was
+written.
+
+- *Broadcast rows* (1,110): a published arm's case ranking applied to every failed trace of
+  the case, `broadcast/<arm>`: ten rows a file where all are there, for seven published
+  arms, the two CausalRCA series and the rule control.
+- *Rows with no arm folder at all* (625): `control/trace-callees` (two readings),
+  `control/trace-random` and `floor/trace-topology` (two readings). Each row says what it
+  was computed from (`callees`, `random`, `topology`); none has a ranking, a rank record or a
+  score file of its own.
+
+Proposed: **neither kind is an entry at version 0.** They are carried inside the per-trace
+entries of the seven arms, whose score files hold them, and each such entry's unscored block
+lists the row names it carries. The roster gains no entry for them now. At version 1 a
+case-level entry's per-trace number is a scoring call on its own ranking, and the two
+controls and the floor are entries only if the owner wants them on the roster: that is a
+question of the root-cause adapters (M7 and M12), not of the import.
+
+**3. The graph axis of CausalRCA.** For each series and rung the cut was chosen once, on the
+validation split of seed 0 over 15 candidate values, written to a freeze file of its own,
+and read on the test split of seeds 1 to 4. Proposed: **a graph-axis entry for each of the
+four test seeds,** with that freeze; seed 0's score file is a validation scoring, a step of
+the freeze, and is listed as not imported with that reason. A cell of four seeds is
+exploratory by the PRD's own rule (five to publish) and says so: the graph axis of version
+0 then has no headline row, which is what the earlier harness landed. The entry's unscored
+block names the corpus the cut was chosen on, since format 0's freeze has no field for a
+validation step on another corpus.
