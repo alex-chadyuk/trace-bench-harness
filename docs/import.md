@@ -57,13 +57,15 @@ The tools need a local clone of the earlier harness's repository that holds the 
 tbh import export   --root . --name predecessor-2026-11-14 --tree <new folder> --clone <clone>
 tbh import index    --root . --name predecessor-2026-11-14 --tree <folder> --out <index.json>
 tbh import classify --root . --name predecessor-2026-11-14 --tree <folder>
+tbh import targets  --root . --name predecessor-2026-11-14 --tree <folder>
 ```
 
 `export` writes the commit's tracked result files to a folder, with `git archive`: the
 clone's working tree, with its untracked run folders, is not read. `index` lists every run
 record by command and argument; the index holds local paths among the earlier arguments'
 values, so it is written outside the repository and never tracked. `classify` checks the
-table against the tag and prints how many arguments fall in each class.
+table against the tag and prints how many arguments fall in each class. `targets` checks
+the root-cause roster and its target configurations against the tag (below, *Root cause*).
 
 At the tag there are 8,256 run records of 32 commands, with 386 pairs of command and
 argument under 145 distinct names. The draft classifies all of them.
@@ -145,8 +147,11 @@ targets, arm by arm, with what was read to find them:
 [root cause: the target configuration of version 0](import-root-cause.md). Of the eight
 root-cause arguments, `reading`, `subtract`, `select` and `cap` are settings; `series` names
 the entry (CausalRCA is two roster entries); `phase` names a step; `extras` is mechanics.
-**Nothing of the root-cause scenario is imported yet:** its roster and its entry writer come
-first.
+The roster and the targets are a tracked table, `rootcause-targets.toml`, beside the
+classification: 18 roster entries, 59 landed configurations, checked against the tag by
+`tbh import targets`. **Nothing of the root-cause scenario is imported yet:** its entry
+writer comes next, and three things it needs are proposed in that document for the owner to
+rule on.
 
 ## From a landed cell to an entry
 
@@ -518,6 +523,7 @@ Every other count is zero.
 
 ## Not built yet
 
-Root cause: its targets table, its roster and its entry writer. No entry is proposed, and
+Root cause: its entry writer. The targets table, which is also its roster, is written and
+checked against the tag. No entry is proposed, and
 nothing is written under `record/`, before every family is written and every check passes
 on a host that holds every file.
