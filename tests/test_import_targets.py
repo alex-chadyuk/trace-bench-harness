@@ -55,11 +55,13 @@ TABLE = """
 [[entries]]
 name = "rca/baro"
 arm = "rca-baro"
+grain = "time-series"
 case = [{ folder = ".", is = "target", settings = {} }]
 
 [[entries]]
 name = "rca/causalrca/latency-50"
 arm = "rca-causalrca"
+grain = "time-series"
 names = { series = "latency-50" }
 case = [{ folder = "latency-50", is = "target", settings = {} }]
 graph = [
@@ -70,6 +72,7 @@ graph = [
 [[entries]]
 name = "rca/trace"
 arm = "rca-trace"
+grain = "request"
 case = [
     { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
     { folder = ".", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
@@ -226,6 +229,8 @@ def test_an_argument_the_classification_does_not_name_stops_the_check(earlier):
     [
         ('arm = "rca-baro"', 'arm = "rca-baro"\nmore = 1', "a field that is not one of"),
         ('name = "rca/baro"', 'name = "rca/trace"', "rca/trace is listed twice"),
+        ('grain = "request"', 'grain = "session"', "its grain is one of"),
+        ('grain = "request"\n', "", "its grain is one of"),
         (
             'folder = "hop0", is = "target"',
             'folder = ".", is = "target"',
@@ -234,8 +239,8 @@ def test_an_argument_the_classification_does_not_name_stops_the_check(earlier):
         ('is = "validation"', 'is = "maybe"', "is one of"),
         ('folder = "hop0"', 'folder = "../hop0"', "is not a folder under the arm's"),
         (
-            'case = [{ folder = ".", is = "target", settings = {} }]\n\n',
-            "\n",
+            'grain = "time-series"\ncase = [{ folder = ".", is = "target", settings = {} }]\n\n',
+            'grain = "time-series"\n\n',
             "no configuration on any axis",
         ),
     ],

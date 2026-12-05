@@ -321,6 +321,27 @@ def test_an_imported_step_with_no_replica_named_says_so_and_is_not_refused():
         formats.read(document, "the entry")
 
 
+def test_an_imported_result_the_earlier_harness_froze_nothing_for_says_so():
+    """Owner's ruling, 2026-12-05: a method that chose nothing on validation has no freeze in
+    the earlier harness, and its imported entry states `freeze: null`. Its test read's start
+    is still recorded. A result this harness ran always carries a freeze (format 1)."""
+    document = format_0()
+    document["freeze"] = None
+    entry = formats.read(document, "the entry")
+    assert entry.freeze is None and entry.extra["freeze_source"] is None
+    assert entry.test_read_started == document["test_read_started"]
+    document["test_read_started"] = None
+    with pytest.raises(EntryRefused, match="test_read_started is missing: a test read records"):
+        formats.read(document, "the entry")
+
+
+def test_an_imported_validation_read_carries_neither_a_freeze_nor_a_start():
+    document = format_0()
+    document["coordinates"]["split"] = "val"
+    with pytest.raises(EntryRefused, match="the entry.freeze is given for a validation read"):
+        formats.read(document, "the entry")
+
+
 def test_an_imported_freeze_is_earlier_than_its_test_read():
     """Scenario 11, imported half: with no content link, the order is checked on the two times
     the earlier harness recorded."""

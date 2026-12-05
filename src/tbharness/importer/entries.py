@@ -68,7 +68,7 @@ from pathlib import Path
 
 from .. import canon, conditions, manifest, select
 from ..scenarios import structure
-from . import classify, inventory
+from . import classify, inventory, reruns, targets
 from . import index as indexing
 from .source import ImportRefused
 
@@ -85,7 +85,7 @@ SCORE_FILES = {
         "score-ranking.json": structure.RANKING,
         "seqscore.json": None,
     },
-    "rootcause": {"score-rca.json": None, "score-trace.json": None},
+    targets.SCENARIO: {targets.AXES[axis]: targets.OBJECTS[axis] for axis in targets.AXES},
 }
 # The earlier harness's file names for a cell's two prediction files, in the folder of its
 # test read (`constants.PREDICTION_JSON_FMT`, `RANKING_JSON_FMT` there).
@@ -236,13 +236,16 @@ class Reading:
 
 
 class Import:
-    """One import: its source, its classification, the exported tag, and the folder that
-    holds prediction files of the earlier harness's runs, laid out as its work folders
-    were."""
+    """One import: its source, its classification, the runs that were made again, the
+    root-cause roster with its targets, the exported tag, and the folder that holds
+    prediction files of the earlier harness's runs, laid out as its work folders were."""
 
-    def __init__(self, source, table, exported, held):
+    def __init__(self, source, table, rerun_table, targets_table, exported, held):
         self.source = source
         self.table = table
+        self.rerun_table = rerun_table
+        self.targets_table = targets_table
+        self._results = {}
         self.exported = Path(exported)
         self.held = Path(held)
         self._records = {}
@@ -326,6 +329,20 @@ class Import:
         if corpus_folder not in self._named:
             self._named[corpus_folder] = inventory.named(corpus_folder)
         return self._named[corpus_folder]
+
+    def rerun(self, corpus_folder, wrote):
+        """The run that was made again of the read of one corpus that wrote to `wrote`:
+        `(re-run, its read)`, or None (`reruns.repeating`)."""
+        results, *corpus = Path(corpus_folder).relative_to(self.tree(SCENARIO)).parts
+        return reruns.repeating(self.rerun_table, results, "/".join(corpus), str(wrote).rstrip("/"))
+
+    def results_hash(self, record):
+        """The SHA-256 of a run record's `results.json`, as hex: what a later record of the
+        earlier harness states of the record it read."""
+        if record not in self._results:
+            data = (Path(record) / indexing.RESULTS).read_bytes()
+            self._results[record] = hashlib.sha256(data).hexdigest()
+        return self._results[record]
 
     def held_hash(self, wrote, name):
         """The SHA-256 of a held file a run wrote, as hex, or None if it is not held."""
@@ -518,11 +535,11 @@ def score_files(importing):
     return found
 
 
-def place_of(importing, run):
+def place_of(importing, scenario, run):
     """Where a step ran, as format 0 says it: the replica its record names, off the cloud
     where the name is not a replica's file (the earlier harness's word for a local run), or
     that no replica was named."""
-    named = importing.by_class(SCENARIO, run).get("place", {})
+    named = importing.by_class(scenario, run).get("place", {})
     if not named:
         return manifest.NO_REPLICA_NAMED
     (name,) = named.values()
@@ -534,11 +551,11 @@ def place_of(importing, run):
     return place
 
 
-def step_of(importing, name, run, hashes):
+def step_of(importing, scenario, name, run, hashes):
     return {
         "step": name,
         "command": run.command,
-        "place": place_of(importing, run),
+        "place": place_of(importing, scenario, run),
         "started": run.meta["started"],
         "finished": run.meta["finished"],
         "harness_commit": run.meta["git_commit"]["sha"],
@@ -643,8 +660,10 @@ def _held(importing, reading, corpus_folder, wrote, scored_object, names):
     """One prediction file of a cell: `(what the entry says of it, its path among the held
     files or None)`. Where a tracked manifest of the earlier harness names the file, the
     entry carries the hash that harness recorded, held or not, and names the manifest among
-    its source records. Otherwise a held file is hashed here. Its receipt is written when
-    the entry lands, by the check of the staged copy."""
+    its source records. Otherwise a held file is hashed here. A file that is neither, of a
+    read that was made again, is the re-run's: the entry carries the hash the re-run's
+    manifest states and says that the file is a re-run's. Its receipt is written when the
+    entry lands, by the check of the staged copy."""
     name = HELD_FILES[scored_object].format(**names)
     file = importing.held / wrote / name
     file = file if file.is_file() and not file.is_symlink() else None
@@ -659,7 +678,14 @@ def _held(importing, reading, corpus_folder, wrote, scored_object, names):
         item = {"hash": canon.PREFIX + digest, "bytes": size}
         return {**item, "hashed": inventory.BY_THE_PREDECESSOR}, file
     if file is None:
-        return {"held": False, "reason": "not among the files held at the import"}, None
+        again = importing.rerun(corpus_folder, wrote)
+        listed = reruns.stated(again[1], name) if again else None
+        if listed is None:
+            return {"held": False, "reason": "not among the files held at the import"}, None
+        file = importing.held / again[1]["wrote"] / name
+        file = file if file.is_file() and not file.is_symlink() else None
+        item = {"hash": canon.PREFIX + listed[0], "bytes": listed[1]}
+        return {**item, "hashed": reruns.FROM_A_RERUN}, file
     content_hash, size = canon.file_hash(file)
     return {"hash": content_hash, "bytes": size, "hashed": inventory.AT_IMPORT}, file
 
@@ -963,21 +989,32 @@ def entry(importing, cell_folder):
     pulls = _pulls(importing, reading, corpus_folder, scoring, validation)
     revisions = sorted({(pull.arguments["repo"], pull.arguments["revision"]) for pull in pulls})
 
-    steps = [step_of(importing, name, run, hashes) for name, run, hashes in training_steps]
-    steps += [step_of(importing, "validation-read", validation, read_hashes.get(VAL, {}))]
-    steps += [step_of(importing, "validation-pull", pull, {}) for pull in pulls]
-    steps += [
-        step_of(importing, "validation-scoring", scoring, scoring_hashes),
-        step_of(importing, "freeze", freeze_run, table_hashes),
-        step_of(importing, "test-read", test, read_hashes.get(TEST, {})),
-        step_of(importing, "score", score_step, {}),
+    steps = [
+        step_of(importing, SCENARIO, name, run, hashes) for name, run, hashes in training_steps
     ]
-    steps.sort(key=lambda step: step["started"])  # stable: equal starts keep the order above
+    steps += [step_of(importing, SCENARIO, "validation-read", validation, read_hashes.get(VAL, {}))]
+    steps += [step_of(importing, SCENARIO, "validation-pull", pull, {}) for pull in pulls]
+    steps += [
+        step_of(importing, SCENARIO, "validation-scoring", scoring, scoring_hashes),
+        step_of(importing, SCENARIO, "freeze", freeze_run, table_hashes),
+        step_of(importing, SCENARIO, "test-read", test, read_hashes.get(TEST, {})),
+        step_of(importing, SCENARIO, "score", score_step, {}),
+    ]
     names = {"grain": grain, "arm": arm.replace("/", "-"), "path": path, "cut": cut}
     held = {
         scored_object: _held(importing, reading, corpus_folder, wrote, scored_object, names)
         for scored_object in HELD_FILES
     }
+    # a file of a read that was made again: the entry says so, and names the re-run
+    from_rerun = sorted(
+        scored_object
+        for scored_object, (item, _) in held.items()
+        if item.get("hashed") == reruns.FROM_A_RERUN
+    )
+    again = importing.rerun(corpus_folder, wrote) if from_rerun else None
+    if again is not None:
+        steps.append(reruns.step(*again))
+    steps.sort(key=lambda step: step["started"])  # stable: equal starts keep the order above
     scores = {}
     for file_name, scored_object in SCORE_FILES[SCENARIO].items():
         if scored_object is None:
@@ -1011,6 +1048,8 @@ def entry(importing, cell_folder):
     carried = {"annotate": unscored, "freeze_cell": freeze["cells"][cell], "test_read": test_read}
     if family == REFERENCE:
         carried["training_view"] = training_view
+    if again is not None:
+        carried["rerun"] = {"name": again[0]["name"], "wrote": again[1]["wrote"]}
     document = {
         "format": 0,
         "coordinates": {
@@ -1082,9 +1121,11 @@ def entry(importing, cell_folder):
         "main_results": results == MAIN,  # a study family's entry sets no benchmarking conditions
         "held": {scored_object: file for scored_object, (_, file) in held.items()},
         "wrote": {
-            scored_object: f"{wrote}/{HELD_FILES[scored_object].format(**names)}"
+            scored_object: (again[1]["wrote"] if scored_object in from_rerun else wrote)
+            + f"/{HELD_FILES[scored_object].format(**names)}"
             for scored_object in HELD_FILES
         },
+        "from_rerun": from_rerun,
         "not_ruled_to_differ": sorted(set(differs) - set(importing.table["validation"]["differs"])),
     }
     return document, facts

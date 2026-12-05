@@ -19,7 +19,8 @@ from pathlib import Path
 import pytest
 
 from tbharness import canon, cli, conditions, manifest, summary
-from tbharness.importer import classify, dryrun, entries, inventory, source
+from tbharness.importer import classify, dryrun, entries, inventory, reruns, rootcause, source
+from tbharness.importer import targets as targeting
 from tbharness.importer.source import ImportRefused
 from tbharness.record import declared, formats
 from tbharness.scenarios import structure
@@ -28,6 +29,7 @@ from tbharness.transfer.local import FolderStore
 
 NAME = "earlier-2026"
 NOW = "2026-12-04T05:00:00Z"
+AGAIN = "floors-again-26-12-03"  # the replica of a run that was made again
 COMMIT = "9" * 40
 STRUCTURE, ROOTCAUSE = "bench/structure", "bench/rootcause"
 SOURCE = f"""
@@ -62,6 +64,7 @@ revision = "coordinate"
 grain = "grain"
 grains = "grain"
 arms = "entry"
+arm = "entry"
 cell = "entry"
 method = "entry"
 floor_taus = "sweep"
@@ -70,6 +73,18 @@ replica = "place"
 output_folder = "mechanics"
 run_dir = "mechanics"
 sweep_dir = "mechanics"
+reading = "setting"
+corpus_dir = "coordinate"
+export_record = "provenance"
+rank_record = "provenance"
+bootstrap_b = "scoring"
+bootstrap_seed = "scoring"
+prior_rung_record = "mechanics"
+staging_ledger = "mechanics"
+dest = "mechanics"
+tier = "mechanics"
+out = "mechanics"
+workers = "mechanics"
 
 [commands]
 
@@ -78,10 +93,32 @@ differs = []
 
 [fixed]
 """
+# The root-cause roster of the fixture: one arm of a family the import does not write yet.
+TARGETS = """
+[[entries]]
+name = "rca/x"
+arm = "rca-x"
+grain = "request"
+case = [{ folder = ".", is = "target", settings = { reading = "hop0" } }]
+"""
 ARMS = ("floor/bigram", "floor/topology")
 CUTS = {"floor/bigram": 0.0, "floor/topology": 0.07}
 SETTINGS = {"max_len": 64, "num_sequences": 0, "ordering": "end", "sequence_sample": "head"}
 SEEDS = range(5)
+# What an export record of the fixture says of the export: the fields of the benchmark's own.
+EXPORTER = {
+    "cases": [{"dir": "case-00", "inject_time": 1, "end_time": 2}],
+    "config_hash": "c0ffee",
+    "corpus_tool_version": "0.3.0",
+    "labels_fields_read": ["inject_time_s", "end_time_s"],
+    "labels_not_read": ["labels/faults.json"],
+    "metrics": ["count", "error"],
+    "rule": {"N": 10},
+    "rung": "xs",
+    "shard_s": 900,
+    "width_s": 30,
+    "window_s": 3600,
+}
 METHOD, METHOD_ARM, METHOD_CUT = "lmt", "lmt/topology", 0.07
 METHOD_ARGS = ["epochs=200", "device=auto", "seed=0"]
 SEARCHED, GRID = 10000, [1000, 10000, 100000]
@@ -228,6 +265,8 @@ class Earlier:
         (self.root / "imports" / NAME).mkdir(parents=True)
         (self.root / "imports" / NAME / "source.toml").write_text(SOURCE)
         (self.root / "imports" / NAME / "classification.toml").write_text(TABLE)
+        (self.root / "imports" / NAME / reruns.FILE).write_text("# no run was made again\n")
+        (self.root / "imports" / NAME / targeting.FILE).write_text(TARGETS)
         for seed in SEEDS:
             self._corpus(seed)
         self._table()
@@ -852,8 +891,138 @@ class Earlier:
 
     def importing(self):
         return entries.Import(
-            source.load(self.root, NAME), classify.load(self.root, NAME), self.folder, self.held
+            source.load(self.root, NAME),
+            classify.load(self.root, NAME),
+            reruns.load(self.root, NAME),
+            targeting.load(self.root, NAME),
+            self.folder,
+            self.held,
         )
+
+    def rc_corpus(self, seed):
+        return self.folder / ROOTCAUSE / "results" / "xs" / "latent" / f"seed={seed}"
+
+    def rootcause(self, name="rca/y", grain="time-series"):
+        """Add a published root-cause arm to the tag, on every corpus: an export and a fetch
+        of the corpus, and the arm's rank record, its ranking keyed by case, its score and
+        its score record, each record stating the hash of the one it read. And its row of
+        the targets table: the one configuration it landed, with no setting."""
+        arm = name.replace("/", "-")
+        for seed in SEEDS:
+            corpus_id, corpus = f"xs/latent/seed={seed}", self.rc_corpus(seed)
+            if not (corpus / "export").exists():
+                self._run(
+                    corpus / "pull-rca",
+                    "pull",
+                    {"dest": "corpora", "output_folder": f"results/{corpus_id}/pull-rca"}
+                    | {"repo": "example/bench", "revision": "v0.3.0", "tier": "rca"}
+                    | {"rung": "xs", "seed": seed, "variant": "latent"},
+                    {"corpus": f"instances/{corpus_id}"},
+                    _meta("pull", 29),
+                )
+                self._run(
+                    corpus / "export",
+                    "export",
+                    {"corpus_dir": f"corpora/instances/{corpus_id}", "out": f"exports/xs-s{seed}"}
+                    | {"output_folder": f"results/{corpus_id}/export", "rung": "xs", "workers": 2},
+                    {"corpus_id": corpus_id, "export_dir": "/srv/work/exports", "rung": "xs"}
+                    | {
+                        "stage": "export",
+                        "exporter": dict(EXPORTER, corpus_dir_name=f"seed={seed}"),
+                    },
+                    _meta("export", 30),
+                )
+            folder = corpus / arm
+            self._run(
+                folder / "rank",
+                "rank",
+                {"arm": name, "export_record": f"results/{corpus_id}/export", "rung": "xs"}
+                | {"output_folder": f"results/{corpus_id}/{arm}/rank"}
+                | {"prior_rung_record": "smallest-rung", "staging_ledger": "plans/ledger.json"},
+                {"arm": name, "corpus_id": corpus_id, "rung": "xs", "stage": "rank"}
+                | {"cases": [{"case_dir": "case-00"}], "code": {"commit": "5" * 40, "repo": "x/y"}}
+                | {"export_record_sha256": _sha(corpus / "export" / "run" / "results.json")}
+                | {"misses_by_reason": {}, "n_cases": 2, "n_empty_rankings": 0}
+                | {"n_filled_cells": 0, "n_metrics_lt_min_pre": 0, "n_unranked_cases": 0}
+                | {"ranking_file": "ranking-positional.json", "ranking_sha256": "a" * 64}
+                | {"staging": {"form": "smallest-rung", "previous_rung": None, "rung": "xs"}},
+                _meta("rank", 31),
+            )
+            _write(folder / "ranking.json", {"cases": {f"xs_svc-{seed}_crash_0": ["svc-a", arm]}})
+            score = {
+                "axis": "ranking",
+                "bootstrap": {"b": 2000, "seed": 0, "level": 0.95, "intervals": {}},
+                "cases": [],
+                "corpus_dir_name": f"seed={seed}",
+                "metrics": {"ac@1": 0.5, "avg@5": 0.1 * (seed + 1), "n_cases": 2},
+                "n_missing": 0,
+                "random": {"ac@1": 0.2, "n_candidates": 5},
+            }
+            _write(folder / "score-rca.json", score)
+            self._run(
+                folder,
+                "score-rca",
+                {
+                    "bootstrap_b": 2000,
+                    "bootstrap_seed": 0,
+                    "rank_record": f"results/{corpus_id}/{arm}/rank",
+                }
+                | {"corpus_dir": f"corpora/instances/{corpus_id}"}
+                | {"output_folder": f"results/{corpus_id}/{arm}"},
+                {"arm": name, "corpus_id": corpus_id, "rung": "xs", "stage": "score-rca"}
+                | {key: score[key] for key in ("bootstrap", "metrics", "random")}
+                | {"n_missing": 0, "n_unranked_cases": 0}
+                | {"rank_record_sha256": _sha(folder / "rank" / "run" / "results.json")}
+                | {"ranking_sha256": _sha(folder / "ranking.json")}
+                | {"score_rca_sha256": _sha(folder / "score-rca.json")},
+                _meta("score-rca", 32),
+            )
+        with open(self.root / "imports" / NAME / targeting.FILE, "a") as handle:
+            handle.write(
+                f'\n[[entries]]\nname = "{name}"\narm = "{arm}"\ngrain = "{grain}"\n'
+                'case = [{ folder = ".", is = "target", settings = {} }]\n'
+            )
+        return name
+
+    def made_again(self, seed, change=None):
+        """Make the test read of one corpus a read whose files are held nowhere and that
+        was run again: its held files move to the re-run's folder, and the re-runs table
+        lists them as the re-run's manifest would. `change` edits the table's read."""
+        landed, wrote = self.work(seed, "test-request"), f"out/floors-again-xs-s{seed}/test-request"
+        (self.held / wrote).parent.mkdir(parents=True)
+        shutil.move(self.held / landed, self.held / wrote)
+        read = {
+            "results": "results",
+            "corpus": f"xs/latent/seed={seed}",
+            "landed": landed,
+            "wrote": wrote,
+            "started": "2026-12-03T10:00:00Z",
+            "finished": "2026-12-03T10:00:01Z",
+            "files": [
+                {"name": file.name, "sha256": _sha(file), "bytes": file.stat().st_size}
+                for file in sorted((self.held / wrote).glob("*.json"))
+            ],
+        }
+        if change:
+            change(read)
+        files = ", ".join(
+            f'{{ name = "{f["name"]}", sha256 = "{f["sha256"]}", bytes = {f["bytes"]} }}'
+            for f in read["files"]
+        )
+        table = self.root / "imports" / NAME / reruns.FILE
+        if "[[reruns]]" not in table.read_text():
+            table.write_text(
+                f'[[reruns]]\nname = "floors-again"\nreplica = "{AGAIN}"\ncommand = "floors"\n'
+                f'harness_commit = "{"8" * 40}"\nmanifest_sha256 = "{"7" * 64}"\n'
+                'why = "the files of the landed reads are held nowhere"\n'
+            )
+        with open(table, "a") as handle:
+            handle.write(
+                "\n[[reruns.reads]]\n"
+                + "".join(f'{key} = "{value}"\n' for key, value in read.items() if key != "files")
+                + f"files = [{files}]\n"
+            )
+        return wrote
 
     def dry_run(self, name, rescore=None):
         staging = self.tmp / f"staging-{name}"
@@ -897,6 +1066,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "not walked",
         "one conditions",
         "places",
+        "re-runs",
         "re-scoring",
         "table parity",
         "timing",
@@ -920,6 +1090,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "files": 20,
         inventory.BY_THE_PREDECESSOR: 0,
         inventory.AT_IMPORT: 20,
+        reruns.FROM_A_RERUN: 0,
         "not held": 0,
         "by_rung": {"xs": report["reported"][dryrun.SAVED_PREDICTIONS]["by_rung"]["xs"]},
     }
@@ -932,8 +1103,8 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     listed = json.loads((out / dryrun.NOT_IMPORTED).read_text())["not_imported"]
     assert [(item["reason"], item["count"]) for item in listed] == [
         (dryrun.PER_SEQUENCE, 5),
+        (rootcause.TRACE_READERS, 1),
         ("family not imported yet: unwritten", 1),
-        (dryrun.ROOT_CAUSE, 1),
     ]
     assert len(list((out / "record").rglob("v0-*.json"))) == 10
     # one conditions digest for the five seeds of a roster entry
@@ -1343,7 +1514,7 @@ def test_the_command_prints_one_count_per_check(earlier, capsys):
     # every count is zero, so the exit status is 0
     assert cli.main(["import", "dry-run", *common, "--out", out, "--now", NOW]) == 0
     printed = capsys.readouterr().out
-    assert "11 landed cells; 10 entries written" in printed
+    assert "11 landed cells and 1 landed root-cause configurations; 10 entries written" in printed
     assert "     0  closure (of 27)" in printed and "not run yet: " not in printed
     assert "     0  inventory (of 20)" in printed
     assert "     0  re-scoring (of 0)" in printed  # no corpus's truth is held there
@@ -1973,3 +2144,181 @@ def test_a_manifest_is_found_under_each_of_the_names_the_earlier_harness_gave_on
     found = inventory.manifests(tmp_path)
     assert [manifest.name for manifest, _ in found] == sorted(names)
     assert found[0][1] == {"out/a/artifacts-score2.json": ("a" * 64, 1)}
+
+
+# --- a read that was made again (owner's ruling, 2026-12-05) ------------------------------------
+def _from_rerun(document):
+    return {
+        scored_object
+        for scored_object, item in document["predictions"].items()
+        if item.get("hashed") == reruns.FROM_A_RERUN
+    }
+
+
+def test_a_file_of_a_read_made_again_is_said_so_and_its_entry_names_the_rerun(earlier):
+    wrote = earlier.made_again(1)
+    document, facts = entries.entry(earlier.importing(), earlier.cell(1, "floor/bigram"))
+    assert _from_rerun(document) == {structure.TYPE_LEVEL, structure.RANKING}
+    file = earlier.held / wrote / "ranking-request-floor-bigram-none.json"
+    assert document["predictions"][structure.RANKING] == {
+        "hash": canon.PREFIX + _sha(file),
+        "bytes": file.stat().st_size,
+        "hashed": "from a re-run",
+    }
+    assert facts["held"][structure.RANKING] == file
+    assert facts["wrote"][structure.RANKING] == f"{wrote}/{file.name}"
+    assert facts["from_rerun"] == sorted([structure.TYPE_LEVEL, structure.RANKING])
+    # the entry names the re-run: a step with its replica, its commit and its manifest
+    (step,) = [step for step in document["steps"] if step["step"] == "re-run"]
+    assert step == {
+        "step": "re-run",
+        "command": "floors",
+        "place": f"replica:{AGAIN}",
+        "started": "2026-12-03T10:00:00Z",
+        "finished": "2026-12-03T10:00:01Z",
+        "harness_commit": "8" * 40,
+        "hashes": {"manifest_sha256": "7" * 64},
+    }
+    assert document["steps"][-1] == step  # the last thing that happened
+    assert document["unscored"]["rerun"] == {"name": "floors-again", "wrote": wrote}
+    # the landed read is still the entry's test read, and the freeze is still earlier
+    assert document["test_read_started"] < step["started"]
+    # an entry of another corpus says nothing of a re-run
+    other, other_facts = entries.entry(earlier.importing(), earlier.cell(2, "floor/bigram"))
+    assert _from_rerun(other) == set() and other_facts["from_rerun"] == []
+    assert "rerun" not in other["unscored"]
+
+
+def test_a_rerun_file_shown_to_be_the_landed_results_passes_and_lands(earlier):
+    earlier.made_again(1)
+    report = earlier.dry_run("a")
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) and report["passes"] is True
+    assert report["checks"]["re-runs"]["of"] == 4  # two files of two cells of one read
+    saved = report["reported"][dryrun.SAVED_PREDICTIONS]
+    assert (saved[inventory.AT_IMPORT], saved[reruns.FROM_A_RERUN]) == (16, 4)
+    landed = [
+        json.loads(path.read_text())
+        for path in (earlier.tmp / "out-a" / "record").rglob("v0-*.json")
+    ]
+    again = [document for document in landed if _from_rerun(document)]
+    assert len(again) == 2 and all("receipt" in item for item in again[0]["predictions"].values())
+    # it reads back through the record's own reader
+    assert formats.read(again[0], "the entry").predictions[structure.RANKING]["held"] is True
+
+
+def test_a_rerun_file_where_truth_is_not_held_is_counted(earlier):
+    earlier.made_again(4)  # the corpus of seed 4 is not scored again here
+    report = earlier.dry_run("a")
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {"re-runs": 4}
+    assert report["passes"] is False
+    assert all(
+        "not scored again here" in fault for fault in report["checks"]["re-runs"]["examples"]
+    )
+
+
+def test_a_rerun_file_that_does_not_give_the_landed_score_is_counted(earlier):
+    earlier.made_again(1)
+
+    def one_differs(document, scored_object, file):
+        output = landed_again(document, scored_object, file)
+        if _from_rerun(document) and scored_object == structure.RANKING:
+            output["auroc"]["directed"] += 1e-12
+        return output
+
+    report = earlier.dry_run("a", rescore=one_differs)
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {"re-scoring": 2, "re-runs": 2}
+    assert all(
+        "does not give the landed score" in fault
+        for fault in report["checks"]["re-runs"]["examples"]
+    )
+
+
+def test_a_rerun_ranking_whose_cut_is_not_its_prediction_is_counted(earlier):
+    wrote = earlier.made_again(1)
+    _edit(
+        earlier.held / wrote / "prediction-request-floor-bigram-none-frozen.json",
+        lambda saved: saved["directed"].pop(),
+    )
+    # the table states the file as it was written, so the held one is no longer that content
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    assert counts["inventory"] == 1 and counts["re-runs"] >= 1 and report["passes"] is False
+
+
+def test_a_rerun_whose_cut_differs_is_counted_under_both_checks(earlier):
+    earlier.made_again(1)
+
+    def cut_differs(document, held):
+        return True if _from_rerun(document) else dryrun_cut(document, held)
+
+    dryrun_cut = dryrun.cut_differs
+    dryrun.cut_differs = cut_differs
+    try:
+        report = earlier.dry_run("a")
+    finally:
+        dryrun.cut_differs = dryrun_cut
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {"cut parity": 2, "re-runs": 4}
+    assert all(
+        "its ranking, cut, is not its prediction" in fault
+        for fault in report["checks"]["re-runs"]["examples"]
+    )
+
+
+def test_a_held_landed_file_is_taken_and_not_the_reruns(earlier):
+    wrote = earlier.made_again(1)
+    landed = earlier.held / earlier.work(1, "test-request")
+    shutil.copytree(earlier.held / wrote, landed)
+    document, facts = entries.entry(earlier.importing(), earlier.cell(1, "floor/bigram"))
+    assert {item["hashed"] for item in document["predictions"].values()} == {inventory.AT_IMPORT}
+    assert facts["from_rerun"] == [] and facts["held"][structure.RANKING].parent == landed
+    assert [step for step in document["steps"] if step["step"] == "re-run"] == []
+
+
+def test_a_rerun_file_nobody_holds_is_listed_to_fetch_from_the_reruns_replica(earlier):
+    wrote = earlier.made_again(1)
+    (earlier.held / wrote / "ranking-request-floor-topology-none.json").unlink()
+    report = earlier.dry_run("a")
+    assert _counts(report)["inventory"] == 1 and _counts(report)["landing"] == 1
+    (item,) = json.loads((earlier.tmp / "out-a" / inventory.TO_FETCH).read_text())["to_fetch"]
+    assert item["file"] == f"{wrote}/ranking-request-floor-topology-none.json"
+    assert item["place"] == f"replica:{AGAIN}"
+
+
+@pytest.mark.parametrize(
+    ("change", "fault"),
+    [
+        (lambda read: read.update(extra="x"), "a read holds exactly"),
+        (lambda read: read.update(wrote="/srv/out/again"), "is not a folder of the earlier"),
+        (lambda read: read.update(landed="out/../elsewhere"), "is not a folder of the earlier"),
+        (lambda read: read.update(started="yesterday"), "is not a UTC time"),
+        (lambda read: read["files"][0].update(sha256="abc"), "is not a SHA-256"),
+        (lambda read: read["files"].append(dict(read["files"][0])), "is listed twice"),
+        (lambda read: read["files"][0].update(name="a/b.json"), "is not a file's name"),
+        (lambda read: read["files"].clear(), "lists no file"),
+    ],
+)
+def test_a_reruns_table_that_is_not_one_is_refused(earlier, change, fault):
+    earlier.made_again(1, change)
+    with pytest.raises(ImportRefused, match=fault):
+        reruns.load(earlier.root, NAME)
+
+
+def test_a_landed_read_repeated_twice_is_refused(earlier):
+    earlier.made_again(1)
+    table = earlier.root / "imports" / NAME / reruns.FILE
+    text = table.read_text()
+    table.write_text(text + text[text.index("\n[[reruns.reads]]") :])
+    with pytest.raises(ImportRefused, match="is repeated twice"):
+        reruns.load(earlier.root, NAME)
+
+
+def test_the_imports_reruns_table_loads_and_names_forty_files():
+    """The real table, against the repository's own files: one re-run of the ten start-view
+    reads, with the two files of each floor."""
+    table = reruns.load(Path(__file__).resolve().parents[1], "predecessor-2026-11-14")
+    (again,) = table["reruns"]
+    assert again["command"] == "floors" and len(again["reads"]) == 10
+    assert {read["results"] for read in again["reads"]} == {"results-start"}
+    assert sum(len(read["files"]) for read in again["reads"]) == 40
+    assert len({item["sha256"] for read in again["reads"] for item in read["files"]}) == 40
+    assert manifest.is_place(f"replica:{again['replica']}", imported=True)

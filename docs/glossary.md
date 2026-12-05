@@ -545,6 +545,19 @@ the two. In the earlier harness it is a dated file per corpus,
 directed F1 on validation, at the default floor, over the whole grid of context, particles and
 threshold; ties go to fewer particles, then less context, then the larger threshold.
 
+**freeze: null** (this harness). What an imported entry states when the earlier harness froze
+nothing for its result: a method that chose nothing on validation, run at values its code
+fixes (owner's ruling, 2026-12-05). Format 0 only; the start of the test read is recorded all
+the same. A result this harness runs always carries a freeze.
+
+**from a re-run** (this harness). Said of a prediction file of an imported result that the
+landed run did not leave and a run of the earlier harness, made again at the same commit with
+the same arguments, wrote. The entry carries the hash the re-run's manifest states and a step,
+`re-run`, that names the re-run's replica. The file is taken only if the import's dry run
+shows it to be the landed result's: scored again it gives the landed score exactly, and its
+ranking cut at the imported cut is its prediction (the check `re-runs`). Not a declared
+re-run, which is a new result of this harness.
+
 **full** (method: reference). The probe layout of the core probe, with a sampled past. Opposed
 to *atomic*.
 
@@ -915,6 +928,12 @@ that marks rows after the injection (the **F-node**) is added to the discretised
 localised PC search returns its neighbours as the ranking. Ten seeded runs per case,
 run-averaged.
 
+**re-runs table** (this harness). `imports/<import>/reruns.toml`: what the import knows of
+each run of the earlier harness that was made again, since such a run is not among the tracked
+files of the imported commit. The replica, the command, the commit, the hash of the re-run's
+manifest, and for each landed read it repeats the two folders, the times and the prediction
+files with their hashes.
+
 **re-scoring** (this harness). Scoring a saved prediction file again, with the benchmark's
 scorer in its scoring environment, and comparing the output with the landed score exactly: the
 same keys, types and bits.
@@ -1197,6 +1216,12 @@ settings.
 an event on one node can excite events on nodes within a few hops of it in a topology. A
 hill-climbing search over edges under a penalised likelihood. The topology is a hard mask, and
 the method returns a graph, not scores.
+
+**time-series** (this harness). The grain of a root-cause roster entry that reads the series
+the export bins requests into, one per service, in place of traces (owner's ruling,
+2026-12-05). An entry that reads traces carries `request`. A `time-series` entry carries the
+export's bin width as a setting, `bin_width_s`: the earlier harness fixed one width a rung.
+The targets table states each roster entry's grain.
 
 **time_scale** (method: CausalNET). The factor that turns milliseconds into CausalNET's own
 time unit. `auto` keeps the window at the two units its shipped configuration uses.
