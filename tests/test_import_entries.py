@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from tbharness import canon, cli, conditions, manifest, summary
-from tbharness.importer import classify, dryrun, entries, inventory, source
+from tbharness.importer import classify, dryrun, entries, inventory, reruns, source
 from tbharness.importer.source import ImportRefused
 from tbharness.record import declared, formats
 from tbharness.scenarios import structure
@@ -28,6 +28,7 @@ from tbharness.transfer.local import FolderStore
 
 NAME = "earlier-2026"
 NOW = "2026-12-04T05:00:00Z"
+AGAIN = "floors-again-26-12-03"  # the replica of a run that was made again
 COMMIT = "9" * 40
 STRUCTURE, ROOTCAUSE = "bench/structure", "bench/rootcause"
 SOURCE = f"""
@@ -228,6 +229,7 @@ class Earlier:
         (self.root / "imports" / NAME).mkdir(parents=True)
         (self.root / "imports" / NAME / "source.toml").write_text(SOURCE)
         (self.root / "imports" / NAME / "classification.toml").write_text(TABLE)
+        (self.root / "imports" / NAME / reruns.FILE).write_text("# no run was made again\n")
         for seed in SEEDS:
             self._corpus(seed)
         self._table()
@@ -852,8 +854,52 @@ class Earlier:
 
     def importing(self):
         return entries.Import(
-            source.load(self.root, NAME), classify.load(self.root, NAME), self.folder, self.held
+            source.load(self.root, NAME),
+            classify.load(self.root, NAME),
+            reruns.load(self.root, NAME),
+            self.folder,
+            self.held,
         )
+
+    def made_again(self, seed, change=None):
+        """Make the test read of one corpus a read whose files are held nowhere and that
+        was run again: its held files move to the re-run's folder, and the re-runs table
+        lists them as the re-run's manifest would. `change` edits the table's read."""
+        landed, wrote = self.work(seed, "test-request"), f"out/floors-again-xs-s{seed}/test-request"
+        (self.held / wrote).parent.mkdir(parents=True)
+        shutil.move(self.held / landed, self.held / wrote)
+        read = {
+            "results": "results",
+            "corpus": f"xs/latent/seed={seed}",
+            "landed": landed,
+            "wrote": wrote,
+            "started": "2026-12-03T10:00:00Z",
+            "finished": "2026-12-03T10:00:01Z",
+            "files": [
+                {"name": file.name, "sha256": _sha(file), "bytes": file.stat().st_size}
+                for file in sorted((self.held / wrote).glob("*.json"))
+            ],
+        }
+        if change:
+            change(read)
+        files = ", ".join(
+            f'{{ name = "{f["name"]}", sha256 = "{f["sha256"]}", bytes = {f["bytes"]} }}'
+            for f in read["files"]
+        )
+        table = self.root / "imports" / NAME / reruns.FILE
+        if "[[reruns]]" not in table.read_text():
+            table.write_text(
+                f'[[reruns]]\nname = "floors-again"\nreplica = "{AGAIN}"\ncommand = "floors"\n'
+                f'harness_commit = "{"8" * 40}"\nmanifest_sha256 = "{"7" * 64}"\n'
+                'why = "the files of the landed reads are held nowhere"\n'
+            )
+        with open(table, "a") as handle:
+            handle.write(
+                "\n[[reruns.reads]]\n"
+                + "".join(f'{key} = "{value}"\n' for key, value in read.items() if key != "files")
+                + f"files = [{files}]\n"
+            )
+        return wrote
 
     def dry_run(self, name, rescore=None):
         staging = self.tmp / f"staging-{name}"
@@ -897,6 +943,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "not walked",
         "one conditions",
         "places",
+        "re-runs",
         "re-scoring",
         "table parity",
         "timing",
@@ -920,6 +967,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "files": 20,
         inventory.BY_THE_PREDECESSOR: 0,
         inventory.AT_IMPORT: 20,
+        reruns.FROM_A_RERUN: 0,
         "not held": 0,
         "by_rung": {"xs": report["reported"][dryrun.SAVED_PREDICTIONS]["by_rung"]["xs"]},
     }
@@ -1973,3 +2021,181 @@ def test_a_manifest_is_found_under_each_of_the_names_the_earlier_harness_gave_on
     found = inventory.manifests(tmp_path)
     assert [manifest.name for manifest, _ in found] == sorted(names)
     assert found[0][1] == {"out/a/artifacts-score2.json": ("a" * 64, 1)}
+
+
+# --- a read that was made again (owner's ruling, 2026-12-05) ------------------------------------
+def _from_rerun(document):
+    return {
+        scored_object
+        for scored_object, item in document["predictions"].items()
+        if item.get("hashed") == reruns.FROM_A_RERUN
+    }
+
+
+def test_a_file_of_a_read_made_again_is_said_so_and_its_entry_names_the_rerun(earlier):
+    wrote = earlier.made_again(1)
+    document, facts = entries.entry(earlier.importing(), earlier.cell(1, "floor/bigram"))
+    assert _from_rerun(document) == {structure.TYPE_LEVEL, structure.RANKING}
+    file = earlier.held / wrote / "ranking-request-floor-bigram-none.json"
+    assert document["predictions"][structure.RANKING] == {
+        "hash": canon.PREFIX + _sha(file),
+        "bytes": file.stat().st_size,
+        "hashed": "from a re-run",
+    }
+    assert facts["held"][structure.RANKING] == file
+    assert facts["wrote"][structure.RANKING] == f"{wrote}/{file.name}"
+    assert facts["from_rerun"] == sorted([structure.TYPE_LEVEL, structure.RANKING])
+    # the entry names the re-run: a step with its replica, its commit and its manifest
+    (step,) = [step for step in document["steps"] if step["step"] == "re-run"]
+    assert step == {
+        "step": "re-run",
+        "command": "floors",
+        "place": f"replica:{AGAIN}",
+        "started": "2026-12-03T10:00:00Z",
+        "finished": "2026-12-03T10:00:01Z",
+        "harness_commit": "8" * 40,
+        "hashes": {"manifest_sha256": "7" * 64},
+    }
+    assert document["steps"][-1] == step  # the last thing that happened
+    assert document["unscored"]["rerun"] == {"name": "floors-again", "wrote": wrote}
+    # the landed read is still the entry's test read, and the freeze is still earlier
+    assert document["test_read_started"] < step["started"]
+    # an entry of another corpus says nothing of a re-run
+    other, other_facts = entries.entry(earlier.importing(), earlier.cell(2, "floor/bigram"))
+    assert _from_rerun(other) == set() and other_facts["from_rerun"] == []
+    assert "rerun" not in other["unscored"]
+
+
+def test_a_rerun_file_shown_to_be_the_landed_results_passes_and_lands(earlier):
+    earlier.made_again(1)
+    report = earlier.dry_run("a")
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) and report["passes"] is True
+    assert report["checks"]["re-runs"]["of"] == 4  # two files of two cells of one read
+    saved = report["reported"][dryrun.SAVED_PREDICTIONS]
+    assert (saved[inventory.AT_IMPORT], saved[reruns.FROM_A_RERUN]) == (16, 4)
+    landed = [
+        json.loads(path.read_text())
+        for path in (earlier.tmp / "out-a" / "record").rglob("v0-*.json")
+    ]
+    again = [document for document in landed if _from_rerun(document)]
+    assert len(again) == 2 and all("receipt" in item for item in again[0]["predictions"].values())
+    # it reads back through the record's own reader
+    assert formats.read(again[0], "the entry").predictions[structure.RANKING]["held"] is True
+
+
+def test_a_rerun_file_where_truth_is_not_held_is_counted(earlier):
+    earlier.made_again(4)  # the corpus of seed 4 is not scored again here
+    report = earlier.dry_run("a")
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {"re-runs": 4}
+    assert report["passes"] is False
+    assert all(
+        "not scored again here" in fault for fault in report["checks"]["re-runs"]["examples"]
+    )
+
+
+def test_a_rerun_file_that_does_not_give_the_landed_score_is_counted(earlier):
+    earlier.made_again(1)
+
+    def one_differs(document, scored_object, file):
+        output = landed_again(document, scored_object, file)
+        if _from_rerun(document) and scored_object == structure.RANKING:
+            output["auroc"]["directed"] += 1e-12
+        return output
+
+    report = earlier.dry_run("a", rescore=one_differs)
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {"re-scoring": 2, "re-runs": 2}
+    assert all(
+        "does not give the landed score" in fault
+        for fault in report["checks"]["re-runs"]["examples"]
+    )
+
+
+def test_a_rerun_ranking_whose_cut_is_not_its_prediction_is_counted(earlier):
+    wrote = earlier.made_again(1)
+    _edit(
+        earlier.held / wrote / "prediction-request-floor-bigram-none-frozen.json",
+        lambda saved: saved["directed"].pop(),
+    )
+    # the table states the file as it was written, so the held one is no longer that content
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    assert counts["inventory"] == 1 and counts["re-runs"] >= 1 and report["passes"] is False
+
+
+def test_a_rerun_whose_cut_differs_is_counted_under_both_checks(earlier):
+    earlier.made_again(1)
+
+    def cut_differs(document, held):
+        return True if _from_rerun(document) else dryrun_cut(document, held)
+
+    dryrun_cut = dryrun.cut_differs
+    dryrun.cut_differs = cut_differs
+    try:
+        report = earlier.dry_run("a")
+    finally:
+        dryrun.cut_differs = dryrun_cut
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {"cut parity": 2, "re-runs": 4}
+    assert all(
+        "its ranking, cut, is not its prediction" in fault
+        for fault in report["checks"]["re-runs"]["examples"]
+    )
+
+
+def test_a_held_landed_file_is_taken_and_not_the_reruns(earlier):
+    wrote = earlier.made_again(1)
+    landed = earlier.held / earlier.work(1, "test-request")
+    shutil.copytree(earlier.held / wrote, landed)
+    document, facts = entries.entry(earlier.importing(), earlier.cell(1, "floor/bigram"))
+    assert {item["hashed"] for item in document["predictions"].values()} == {inventory.AT_IMPORT}
+    assert facts["from_rerun"] == [] and facts["held"][structure.RANKING].parent == landed
+    assert [step for step in document["steps"] if step["step"] == "re-run"] == []
+
+
+def test_a_rerun_file_nobody_holds_is_listed_to_fetch_from_the_reruns_replica(earlier):
+    wrote = earlier.made_again(1)
+    (earlier.held / wrote / "ranking-request-floor-topology-none.json").unlink()
+    report = earlier.dry_run("a")
+    assert _counts(report)["inventory"] == 1 and _counts(report)["landing"] == 1
+    (item,) = json.loads((earlier.tmp / "out-a" / inventory.TO_FETCH).read_text())["to_fetch"]
+    assert item["file"] == f"{wrote}/ranking-request-floor-topology-none.json"
+    assert item["place"] == f"replica:{AGAIN}"
+
+
+@pytest.mark.parametrize(
+    ("change", "fault"),
+    [
+        (lambda read: read.update(extra="x"), "a read holds exactly"),
+        (lambda read: read.update(wrote="/srv/out/again"), "is not a folder of the earlier"),
+        (lambda read: read.update(landed="out/../elsewhere"), "is not a folder of the earlier"),
+        (lambda read: read.update(started="yesterday"), "is not a UTC time"),
+        (lambda read: read["files"][0].update(sha256="abc"), "is not a SHA-256"),
+        (lambda read: read["files"].append(dict(read["files"][0])), "is listed twice"),
+        (lambda read: read["files"][0].update(name="a/b.json"), "is not a file's name"),
+        (lambda read: read["files"].clear(), "lists no file"),
+    ],
+)
+def test_a_reruns_table_that_is_not_one_is_refused(earlier, change, fault):
+    earlier.made_again(1, change)
+    with pytest.raises(ImportRefused, match=fault):
+        reruns.load(earlier.root, NAME)
+
+
+def test_a_landed_read_repeated_twice_is_refused(earlier):
+    earlier.made_again(1)
+    table = earlier.root / "imports" / NAME / reruns.FILE
+    text = table.read_text()
+    table.write_text(text + text[text.index("\n[[reruns.reads]]") :])
+    with pytest.raises(ImportRefused, match="is repeated twice"):
+        reruns.load(earlier.root, NAME)
+
+
+def test_the_imports_reruns_table_loads_and_names_forty_files():
+    """The real table, against the repository's own files: one re-run of the ten start-view
+    reads, with the two files of each floor."""
+    table = reruns.load(Path(__file__).resolve().parents[1], "predecessor-2026-11-14")
+    (again,) = table["reruns"]
+    assert again["command"] == "floors" and len(again["reads"]) == 10
+    assert {read["results"] for read in again["reads"]} == {"results-start"}
+    assert sum(len(read["files"]) for read in again["reads"]) == 40
+    assert len({item["sha256"] for read in again["reads"] for item in read["files"]}) == 40
+    assert manifest.is_place(f"replica:{again['replica']}", imported=True)

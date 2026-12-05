@@ -9,7 +9,7 @@
   "cut": {"fields": {"rule": "str", "value": "number"}},
   "freeze": {"fields": {"path": "str", "commit": "str", "time": "time", "cut": {"one_of": ["null", {"ref": "cut"}]}, "chosen": "object", "validation_settings": "object"}},
   "step": {"fields": {"step": "str", "command": "str", "place": "str", "started": "time", "finished": "time", "harness_commit": "str", "hashes": {"map": "hex64"}}},
-  "held": {"fields": {"hash": "hash", "bytes": "int", "hashed": {"enum": ["by the predecessor", "at import"]}, "receipt": {"fields": {"checked": "time"}}}},
+  "held": {"fields": {"hash": "hash", "bytes": "int", "hashed": {"enum": ["by the predecessor", "at import", "from a re-run"]}, "receipt": {"fields": {"checked": "time"}}}},
   "not_held": {"fields": {"held": {"const": false}, "reason": "str"}},
   "scored": {"fields": {"source": {"ref": "source_file"}, "output": "any"}}
  },
