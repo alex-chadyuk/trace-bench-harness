@@ -7,8 +7,10 @@ ruling, with the proposed answer to each of the three choices that were the owne
 short form is the last ruled `[[review]]` item of
 `imports/predecessor-2026-11-14/classification.toml`. The roster and the targets are now a
 tracked table, checked against the tag (below, *The targets table*). Nothing of the
-root-cause scenario is imported yet: its entry writer comes next, and three things it needs
-are proposed at the end of this document for the owner to rule on.
+root-cause scenario is imported yet: its entry writer comes next. Of the three things it
+needs, the owner approved two on 2026-12-05 (*What the ruling left open*) and asked for the
+third to be looked into first: the rows that are no run of their arm. That account and a
+proposal for the root-cause baselines are the last section.
 
 What was read, on 2026-12-04: the earlier harness's root-cause source, both of its plans with
 every dated addendum, its tables and findings, and its 2,361 root-cause run records, all at
@@ -194,48 +196,191 @@ The evidence did not settle these. The owner took the proposed answer to each.
    context arms were read, and registered `source` as a further row. **Ruled: `hop0`.** A
    target is not chosen again on results.
 
-## Proposed for what the ruling left open
+## What the ruling left open
 
 The ruling left three things to the roster and the writer. The table above does not decide
-them. Each is proposed here, with what was measured on the tag on 2026-12-05; none is built.
+them. Two are ruled; the third is the next section.
 
-**1. A per-trace entry and the readings one score file holds.** On the case axis each reading
-has a ranking and a score file of its own, so each is an entry. Per trace it is otherwise:
-one run of an arm ranks every failed trace under every reading, and one score file holds the
-readings as rows (`rca/<arm>/hop0`, `/hop1`, and `/source` for the five context arms).
-Proposed: **one per-trace entry per roster entry, at the target's conditions.** Its score is
-the score file, carried whole, as every imported score is. Its number in a table is the row
-of the target reading, `hop0`, which 95 of the 125 score records of the seven arms name as
-primary (the other 30, of the first two arms, name none). The rows of the other readings are
-in the carried file and are no entries: nothing was scored separately for them, and a score
-file in two entries is what `closure` counts as a fault.
+**1. A per-trace entry and the readings one score file holds. Ruled on 2026-12-05, as
+proposed.** On the case axis each reading has a ranking and a score file of its own, so each
+is an entry. Per trace it is otherwise: one run of an arm ranks every failed trace under
+every reading, and one score file holds the readings as rows (`rca/<arm>/hop0`, `/hop1`, and
+`/source` for the five context arms). **One per-trace entry per roster entry, at the
+target's conditions.** Its score is the score file, carried whole, as every imported score
+is. Its number in a table is the row of the target reading, `hop0`, which 95 of the 125
+score records of the seven arms name as primary (the other 30, of the first two arms, name
+none). The rows of the other readings are in the carried file and are no entries: nothing
+was scored separately for them, and a score file in two entries is what `closure` counts as
+a fault.
 
-**2. Rows that are no run of their arm.** 125 of the 150 per-trace score files (every one of
-the seven sample-graph arms) hold, beside the arm's own rows, rows the scoring step computed
-there. The ruling's account named the first kind; the second was found when the table was
-written.
+**2. Rows that are no run of their arm.** Not ruled: the owner asked for the motivation of
+these rows and for a way to represent the root-cause baselines. See the next section.
 
-- *Broadcast rows* (1,110): a published arm's case ranking applied to every failed trace of
-  the case, `broadcast/<arm>`: ten rows a file where all are there, for seven published
-  arms, the two CausalRCA series and the rule control.
-- *Rows with no arm folder at all* (625): `control/trace-callees` (two readings),
-  `control/trace-random` and `floor/trace-topology` (two readings). Each row says what it
-  was computed from (`callees`, `random`, `topology`); none has a ranking, a rank record or a
-  score file of its own.
+**3. The graph axis of CausalRCA. Ruled on 2026-12-05, as proposed.** For each series and
+rung the cut was chosen once, on the validation split of seed 0 over 15 candidate values,
+written to a freeze file of its own, and read on the test split of seeds 1 to 4. **A
+graph-axis entry for each of the four test seeds,** with that freeze; seed 0's score file is
+a validation scoring, a step of the freeze, and is listed as not imported with that reason.
+A cell of four seeds is exploratory by the PRD's own rule (five to publish) and says so: the
+graph axis of version 0 then has no headline row, which is what the earlier harness landed.
+The entry's unscored block names the corpus the cut was chosen on, since format 0's freeze
+has no field for a validation step on another corpus.
 
-Proposed: **neither kind is an entry at version 0.** They are carried inside the per-trace
-entries of the seven arms, whose score files hold them, and each such entry's unscored block
-lists the row names it carries. The roster gains no entry for them now. At version 1 a
-case-level entry's per-trace number is a scoring call on its own ranking, and the two
-controls and the floor are entries only if the owner wants them on the roster: that is a
-question of the root-cause adapters (M7 and M12), not of the import.
+## The root-cause baselines
 
-**3. The graph axis of CausalRCA.** For each series and rung the cut was chosen once, on the
-validation split of seed 0 over 15 candidate values, written to a freeze file of its own,
-and read on the test split of seeds 1 to 4. Proposed: **a graph-axis entry for each of the
-four test seeds,** with that freeze; seed 0's score file is a validation scoring, a step of
-the freeze, and is listed as not imported with that reason. A cell of four seeds is
-exploratory by the PRD's own rule (five to publish) and says so: the graph axis of version
-0 then has no headline row, which is what the earlier harness landed. The entry's unscored
-block names the corpus the cut was chosen on, since format 0's freeze has no field for a
-validation step on another corpus.
+The owner's question of 2026-12-05, before ruling on the rows that are no run of their arm:
+why `control/trace-callees`, `control/trace-random` and `floor/trace-topology` exist, whether
+the same baseline is repeated in several files, and how the root-cause baselines should be
+represented. The owner's recollection: they are baselines that show how hard the benchmark
+is by measuring it with a simple heuristic; they need not sit in one table with the
+benchmarked methods, and they must appear next to the headline.
+
+What was read, on 2026-12-05: the earlier harness's registry of arms, its two plans with
+their dated addenda, its per-trace scoring and report stages, all at the imported commit;
+the benchmark's per-trace scorer at the pinned commit; and every landed score file of the
+root-cause tree. Nothing was run but counts over the exported tag.
+
+### What they are
+
+The recollection is right, and the earlier harness says so in its registry: a class of its
+own, *floor-control*, "declared inputs, no learning", opened before the first root-cause run
+for the controls every root-cause table carries beside the methods, and added to with each
+axis since. The class has seven members, and they are of two kinds.
+
+**Two rank.** A program of the earlier harness reads what a method may read and writes a
+ranking, which is scored as any method's is.
+
+| Row | Axis | What it is |
+|---|---|---|
+| `control/rule` | case | A three-rule alert counter on the exported series |
+| `control/trace-earliest` | case, trace | The service that holds the earliest failed span of a trace |
+
+Both have a folder, a ranking, a rank record and a score file, and both are roster entries
+in the targets table already.
+
+**Five are computed by the scorer, with no ranking.** The benchmark's scorer is called
+without a prediction and answers from the corpus itself. No program of any method ran, and
+none of the five has a folder, a ranking or a score file of its own.
+
+| Row | Axis | What the scorer computes | Why it was registered |
+|---|---|---|---|
+| `control/random` | case | The expected hit rate of a uniformly random ranking of the corpus's services. Analytic, never sampled | Chance |
+| `control/trace-random` | trace | The same expectation over the services of one trace, and over its positions | Chance, per failed request |
+| `control/trace-callees`, readings `hop1` and `hop0` | trace | The expected hit rate of a random ranking of only the services below a failed span in the trace's call tree | The plan calls it the predict-all audit of the axis: what naming everything under the failure earns |
+| `floor/trace-topology`, readings `hop1` and `hop0` | trace | The sample-graph arms' own reading rule, run on the trace's true call tree in place of a learned graph | What an instrumented call tree gives. The plan reads the distance from an arm to this row as the price of learning the graph |
+| `floor/topology` | graph | The deployment's call topology, coarsened to services, scored as a service graph | The data-free reference of the graph axis |
+
+The two readings are the two readings of the rule the sample-graph arms apply (`hop1`:
+services below a failed span; `hop0`: the failed span's own service too), so that each
+reading of an arm has its reference under the same reading. `control/trace-random` has no
+reading: it does not look at the failed spans. The registry's own comment calls the callees
+"direct"; the scorer takes the whole subtree below each failed span, as the plan says.
+
+The earlier plan used them as the owner remembers. A hypothesis registered for rung l asks
+each arm read there to beat the best of the earliest-error control, the callees expectation
+and the random expectation by a stated margin, and calls those three "the heuristics an
+operator already has". Others ask that no arm beats the call-tree floor, and that an arm
+comes within a stated margin of it.
+So `control/trace-random` and `control/trace-callees` bound the axis from below, and
+`floor/trace-topology` from the other side: it is not a difficulty baseline but a reference
+that knows the structure the arms have to learn. Its name follows the structure benchmark,
+where the topology floor is the reference class too.
+
+### Whether they are repeated
+
+They are, and that is how they landed: the earlier scoring step computed them again in every
+score file it wrote, and its report read them from the first arm it was given and checked
+that the copies agree. Measured on the tag:
+
+| Row | Where it is carried | Copies | Distinct by corpus |
+|---|---|---|---|
+| `control/random` | the `random` block of every case-level score file | 735 | 25, and one per rung: it depends on the number of services only |
+| `floor/topology` | the `floor_topology` block of every graph-axis score file | 30 | 15: two series a corpus |
+| `control/trace-random`, `control/trace-callees` (two rows), `floor/trace-topology` (two rows) | rows of the per-trace score file of each of the seven sample-graph arms | 625: five rows in 125 files | 125: five rows on 25 corpora |
+
+A corpus's per-trace rows are carried seven times at rungs xs, s and m and twice at l and
+xl. The 25 per-trace score files of `control/trace-earliest` carry none: it was scored for
+its own rows only.
+
+**The copies are not all byte for byte equal, and the difference is explained.** A
+sample-graph arm reads a trace through a window that starts after `c` context positions, a
+value its freeze chose, and the scorer writes five fields that follow the window into every
+row it computes beside the arm: `c` itself, the position hits (`p@1`, `p@3`), and two
+counts (traces skipped as too short, root-cause positions inside the context). On 16 of the
+25 corpora every arm has the same `c` and a row has one content; on 6 it has two and on 3
+it has three, one for each `c` among the arms. Outside those five fields every row has one
+content on every one of the 25 corpora, which is the check the earlier report made. Every
+service-level number, the hit rates the earlier tables print, is the same in every copy. What
+moves with `c` is the position-level expectation of `control/trace-random` and the two
+counts.
+
+The broadcast rows (a published arm's case ranking applied to every failed trace) are
+repeated the same way: 1,110 copies of 180 rows. Each names the SHA-256 of the ranking it
+was computed from, and in 1,110 of 1,110 that is the tracked ranking of the arm's own
+case-level result on that corpus.
+
+### Proposed: how to represent them
+
+**A baseline is one of two things, by whether a program ranked.**
+
+1. **A control that ranks is a roster entry.** `control/rule` and `control/trace-earliest`
+   are so already: an entry each, a built-in adapter at version 1 as the PRD has it, a row
+   among the rows of its table, marked as a control.
+
+2. **A number the scorer computes with no prediction is a reference row, and is no roster
+   entry, at version 0 or later.** It is a property of a corpus under a scorer, not of a
+   method: there is no adapter to version, no conditions, no freeze, no prediction to save
+   or publish, and nothing to run behind the barrier. `floor/trace-topology` could not be
+   run there at all, since it reads the true call tree, which no method process may see.
+   Making the five into entries would give them an address made of nothing.
+
+3. **A reference row is recorded once per corpus, not once per arm.** One reference record
+   per corpus, benchmark version and scored object, beside the export manifests:
+   `record/_reference/rootcause/<bench>/<rung>/<variant>/seed=<k>/<object>`. It holds each
+   reference row of that object: its name, the scoring call that gives it (the scorer's
+   mode and the reading), and the scorer's output for it. A field that follows an arm's
+   window is held by context length, so nothing landed is dropped and nothing is chosen.
+
+4. **At the import, the record is taken from the landed copies and the copies are checked.**
+   A tracked table beside the targets table names the five reference rows and where each
+   is carried. The dry run reads every copy, and stops at a row of a score file that is
+   neither a reading of the file's arm, a broadcast row, nor a named reference; at two
+   copies of one corpus that differ outside the window fields; and at two copies of one
+   context length that differ at all. The reference record lists the score files it was read
+   from, by path and hash. The score files stay whole in their entries, so `closure` does
+   not change.
+
+5. **In a table, a reference block stands beside the headline block.** Every root-cause
+   table of a scored object prints, next to its headline rows and over the same rungs and
+   columns, the reference rows of that object, each summarized as an entry's cell is. A
+   reference row is not ranked among the methods and enters no paired comparison. The
+   reporter refuses to write a table for a corpus whose reference record is missing, so a
+   headline cannot appear without them. Per trace, at the target reading: the random
+   expectation, the callees expectation `hop0` and the call-tree floor `hop0`; the `hop1`
+   references stay in the record for the `hop1` rows. At the case level: the random
+   expectation. On the graph axis: the topology floor.
+
+6. **At version 1, a reference record is written by a truth-side step of the harness,**
+   one scoring call per corpus and scorer version, and no score file repeats it. The calls
+   are added to the root-cause scoring program with the root-cause scenario (M7).
+
+7. **Broadcast rows, as first proposed, with one addition.** They are no entries at version
+   0. Since each names by hash the ranking it was computed from, the import can say whose
+   it is: the per-trace reference record lists a corpus's broadcast rows under the roster
+   entry each belongs to, and the per-trace table may then show the published arms in its
+   reference block, which is how the earlier harness reported them. At version 1 a
+   case-level entry's per-trace number is a scoring call on its own ranking and belongs to
+   that entry.
+
+**What this asks of the PRD and the plan,** for the owner:
+
+- Non-Negotiable 2's *built-in* form names "a floor, a reference row or a control" and
+  keeps each "as an ordinary adapter". That fits a control that ranks. A row the scorer
+  computes with no prediction has no adapter, and the PRD has no word for it.
+- The plan's record layout (D2) has no folder for a reference record, and the reporter (M5)
+  no reference block.
+- A reference record needs a small written form of its own, fixed like the entry formats
+  before anything lands.
+
+None of it is built. The entry writer does not depend on the answer: under every answer the
+per-trace score files are carried whole in the per-trace entries of the seven arms.
