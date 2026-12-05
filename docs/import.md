@@ -498,7 +498,7 @@ Every other count is zero.
 - `table parity` compared 7,336 numbers of the earlier harness's own tables with all 1,720
   written entries, rung xl included: none differs.
 - `cut parity` compared 670 entries whose two files are in reach and that have a cut value.
-- `re-scoring` RESCORING
+- `re-scoring` is asked where truth is held, which on the laptop is rungs xs and s.
 - 108 first benchmarking conditions were declared, one for each roster entry and block
   among the landed entries. With every entry landed there are 222: the 32 of the floors and
   the external methods, and 19 roster entries of the reference family at both grains on five
