@@ -1,4 +1,4 @@
-# What each argument of the earlier harness is to this one. A DRAFT for the owner's review.
+# What each argument of the earlier harness is to this one.
 #
 # The earlier harness recorded 8,256 runs of 32 commands in the trees this import reads (the
 # main results, the freezes, the four study families and its own tables). Their arguments
@@ -7,8 +7,11 @@
 #
 # The first draft was written from the recorded arguments alone. On 2026-12-03 every kept
 # row, and every dropped row that could hide a setting, was read against the earlier
-# harness's source and plans at the imported commit. What that reading found is beside each
-# question under `[[review]]`, as `found`; rows it changed say so.
+# harness's source and plans at the imported commit; on 2026-12-04 the rows still open were
+# read again, against the source, the records and the earlier tables. The owner ruled on
+# part of the table on 2026-12-04. Under `[[review]]` each item says what was `found`, then
+# either what was `ruled` or the `question` still open with what is `proposed`. A row under
+# an open question is not settled, and no entry that depends on it is proposed.
 #
 #   setting      a fixed setting of the algorithm: kept, under this name, in an entry's
 #                conditions at adapter version 0
@@ -32,7 +35,7 @@
 [arguments]
 # --- settings of the methods ----------------------------------------------------------------
 ordering = "setting"                # which of a corpus's view orderings is read
-num_sequences = "setting"           # sequences read; differs by rung, grain AND split: see review
+num_sequences = "setting"           # sequences read; the test read's value (see [validation])
 sequence_sample = "setting"
 max_len = "setting"
 max_lag = "setting"
@@ -82,7 +85,7 @@ subtract = "setting"
 # --- chosen on validation, and what was swept ----------------------------------------------
 context = "chosen"                  # c
 particles = "chosen"                # N
-guidance = "chosen"                 # g = min(the sweep's cap, c): follows from c; see review
+guidance = "chosen"                 # g = min(the sweep's cap, c): follows from c (ruled 2026-12-04)
 settings = "chosen"                 # an external method's training size: a list of one at test
 contexts = "sweep"
 particles_grid = "sweep"
@@ -102,7 +105,7 @@ corpus = "coordinate"
 corpus_dir = "coordinate"
 rung = "coordinate"
 variant = "coordinate"
-seed = "coordinate"                 # always equal to the corpus's seed; see the first review item
+seed = "coordinate"                 # always equal to the corpus's seed (ruled 2026-12-04)
 split = "coordinate"
 repo = "coordinate"                 # the dataset
 revision = "coordinate"             # the dataset's revision
@@ -215,9 +218,18 @@ max_lag = "scoring"
 [commands."rootcause.graph-axis"]
 taus = "cut"                        # one value at the test read: the frozen cut of the graph axis
 
-# Rows the owner is asked to look at. None is settled by this draft. `found` is what the
-# earlier harness's source, plans and records show (read 2026-12-03); `question` is what is
-# still the owner's to decide.
+# The settings a cell's validation read was given another value of than its test read. The
+# test read's value is the setting; the validation read's value is kept in the entry's
+# freeze (`validation_settings`). A setting that differs between the two reads and is not
+# listed here keeps the import from passing (owner's ruling, 2026-12-04).
+[validation]
+differs = ["num_sequences"]
+
+# The owner's review. `found` is what the earlier harness's source, plans, records and tables
+# show (read 2026-12-03 and 2026-12-04). An item holds either what was `ruled`, with its
+# date, or the `question` still open and what is `proposed` for it.
+
+# --- ruled ----------------------------------------------------------------------------------
 [[review]]
 arguments = ["seed"]
 found = """One name, three meanings. In `freeze`, `pull` and the root-cause commands it is the \
@@ -227,88 +239,189 @@ sequence sample, which no landed run used (every record has `sequence_sample = h
 initial weights, the order of training batches and the particle sampling of every probe, \
 so every landed result of the reference method and its baselines depends on it. The earlier \
 plans fix it to the corpus's seed, and it equals the corpus's seed in all 2,126 records \
-that carry it. The first draft said its only reader was the floors' unused sample: wrong."""
-question = """Kept a coordinate, for a different reason than the first draft gave: its value \
-never differs from the corpus's seed, and as a setting it would put each seed of a cell at \
-its own conditions, so no cell would have five seeds. Version 0's rule is then "a method's \
-random seed is its corpus's seed". Two things follow and need a decision. (1) A version 1 \
-adapter has no `seed` setting, so the harness must hand the corpus's seed to the method's \
-program: the adapter contract has no such argument today. (2) The floors' version 1 \
-adapter drops its `seed` setting; its uniform sample would take the handed seed."""
+that carry it."""
+ruled = """2026-12-04: kept a coordinate. As a setting it would put each seed of a cell at \
+its own conditions, and no cell would have five seeds."""
 
 [[review]]
-arguments = ["num_sequences", "shapley_sequences"]
+arguments = ["num_sequences"]
 found = """Not one value per result. From rung s up, the validation read and the test read of \
 the same cell took different values: 10,000 and 20,000 at the request grain, 5,000 and \
 10,000 at the session grain (0, the whole split, at xs). So the cut was chosen on a sample \
-half the size of the one the test read used, by the earlier plans' design. The Shapley \
-probe has its own sample (2,000 request, 500 session), recorded as `shapley_sequences` on \
-the validation sweep and as `num_sequences` on its test read."""
-question = """An entry's conditions hold one value per setting, and this harness gives the \
-validation and test steps of a run the same settings. Which is it for version 0: (a) the \
-test read's value is the setting and the validation read's value is recorded with the \
-freeze, so a version 1 run at "the same settings" reads validation at the test size; \
-(b) two settings, one per split, which version 1 must then keep; (c) not a setting: a \
-sample size per split that the plan states, like a budget. The dry run reports every \
-cell whose two reads differ and proposes no entry for them until this is decided."""
+half the size of the one the test read used, by the earlier plans' design. The floors, the \
+three external methods and the reference method's probes all follow it."""
+ruled = """2026-12-04: the test read's value is the setting. The validation read's value is \
+recorded beside the freeze: an entry's freeze holds it as `validation_settings`, and \
+`[validation]` lists the settings that may differ so. A version 1 run at the same settings \
+reads validation at the test read's size."""
 
 [[review]]
-arguments = ["context", "particles", "guidance", "settings"]
-found = """`context` and `particles` are chosen on validation: the freeze records c and N \
-for each cell. `guidance` is not chosen by itself: the sweep takes a cap (3 in every \
-record) and each cell uses g = min(cap, c). An external method's `settings` is its one \
-searched value: a grid on a validation read, the one frozen value on a test read. `noise` \
-was in this group and is not chosen: the earlier harness derives it from the path \
-(shipped and fixed-kl read all tokens, fixed reads real tokens), in its code and in every \
-freeze, so it is now classified as naming the entry."""
-question = """Is `guidance` kept among the chosen values, as the earlier freeze records it, \
-with its cap (3) stated in the import's description of version 0? The cap is recorded \
-only as the sweep's `guidance`, which an entry does not carry."""
+arguments = ["noise", "entropy_order", "prior_rung_record", "per_lag_files", "guidance"]
+found = """`noise` is not chosen on validation: the earlier harness derives it from the entry's \
+path (shipped and fixed-kl read all tokens, fixed reads real tokens), in its code and in \
+every freeze. `entropy_order` is the order of an entropy floor that is logged beside the \
+validation loss; neither training nor the choice of checkpoint reads it. \
+`prior_rung_record` is the earlier staging gate, not a source. `per_lag_files` is how many \
+per-lag files a step wrote or scored for the lab's per-lag diagnostics. `guidance` is not \
+chosen by itself: the sweep takes a cap (3 in every record) and each cell uses \
+g = min(cap, c)."""
+ruled = """2026-12-04: approved as classified. `noise` names the entry; `entropy_order` and \
+`prior_rung_record` are mechanics; `per_lag_files` is mechanics on the method step and a \
+score-side argument elsewhere; `guidance` is kept among the chosen values, as the earlier \
+freeze records it, and its cap (3) is stated in the import's description of version 0."""
+
+# --- open, with a proposal --------------------------------------------------------------------
+[[review]]
+arguments = ["seed", "method_args"]
+found = """Two things follow from the seed staying a coordinate, and one fact limits them. \
+(1) Version 0's rule for the reference method and its baselines is "the run's random seed \
+is its corpus's seed". (2) The floors' version 1 adapter declares a `seed` setting that \
+version 0 does not have. (3) Two external methods do not follow the rule: LMT ran with \
+`seed=0` and CausalNET with `seed=42` on all five corpus seeds, as items of `method_args`; \
+THP has no random seed."""
+question = """A version 1 adapter keeps version 0's list of settings, so it has no `seed` \
+setting, and a method that draws random numbers needs the corpus's seed from somewhere. \
+The adapter contract has no such argument today, and the contract is the PRD's Interface."""
+proposed = """(a) The harness hands the corpus's seed to every method program as a required \
+argument, beside the grain and the split: a coordinate the program is told, never a \
+setting. (b) The floors' version 1 adapter drops its `seed` setting and its uniform sample \
+takes the handed seed; nothing has landed under version 1, so the list can still change \
+without a new version. (c) An external method's own seed stays what it was, a fixed item of \
+`method_args`, and its program ignores the handed seed at the imported settings. Needs the \
+owner's word because (a) amends the Interface."""
+
+[[review]]
+arguments = ["shapley_sequences", "num_sequences"]
+found = """The Shapley probe has a sample of its own, the same at validation and at test: \
+2,000 sequences at the request grain and 500 at the session grain from rung s up, the whole \
+split at xs. The validation sweep records it as `shapley_sequences` (beside the other \
+probes' `num_sequences`, which the sweep records as a list of one value per grain); the \
+probe's test read records it as `num_sequences`."""
+question = """Under the ruling on `num_sequences` an entry's condition is the test read's \
+`num_sequences`. What is `shapley_sequences` then?"""
+proposed = """It stays classified a setting and is never a condition: it is the validation \
+read's value of `num_sequences` for a Shapley cell. The writer of the reference method's \
+family compares a Shapley cell's test read with `shapley_sequences` and every other cell's \
+with the sweep's `num_sequences` at its grain; a Shapley cell's two reads then agree and \
+its freeze records no difference."""
+
+[[review]]
+arguments = ["settings", "context", "particles"]
+found = """`context` and `particles` are chosen on validation: the freeze records c and N for \
+each cell. An external method's `settings` is its one searched value: a grid on a \
+validation read, the one frozen value on a test read. What the number means differs by \
+method and is recorded as `setting_name` in the read's results: `prior_weight_milli` \
+(LMT: the weight of the prior, in thousandths), `decay_ms` (THP: the decay time, in \
+milliseconds) and `window_ms` (CausalNET: the largest time lag, in milliseconds)."""
+question = """Confirm these three as the chosen values of version 0."""
+proposed = """Confirm. An external method's entry carries the recorded `setting_name` in its \
+unscored block, so that the number can be read without the earlier source."""
 
 [[review]]
 arguments = ["method_args"]
 found = """The earlier harness's own words for it: the plan's fixed settings, passed to the \
-method's runner verbatim. The lists hold a method's own random seed (`seed=42`, CausalNET) \
-and a device word (`device=auto`), which is mechanics inside a setting."""
-question = """An external method's own arguments are kept as one list of `name=value` \
-strings under the earlier name. The alternative is one named setting each, which version 1 \
-would then have to keep. Either way: is `device=auto` kept as it was given?"""
+method's runner verbatim. Three facts from the runners and the 120 records. (1) The \
+recorded list is not the whole configuration: each runner fills what the list leaves out \
+from defaults in its own code. THP's four items are all given. LMT's list gives 13 of 15 \
+(`q_default=0.5` and `fit=torch` are filled). CausalNET's gives 5 of 8 (`time_scale=auto`, \
+`graph_init=mask` and `batch_size=512` are filled); every fit's own record holds the \
+filled list. A ninth CausalNET item, `init_off`, was added to the runner after the landed \
+runs and is in no landed record. (2) The lists hold a method's own random seed \
+(`seed=0` LMT, `seed=42` CausalNET) and a device word: `device=cpu` (LMT) and \
+`device=auto` (CausalNET), which resolved to `cuda` in all 80 landed fits. (3) One item \
+differs by rung: CausalNET's `epochs` is 200 at xs and 50 at s."""
+question = """Is an external method's configuration kept as one list of `name=value` strings \
+under the earlier name, or as one named setting each? And is `device=auto` kept as given?"""
+proposed = """One list, exactly as given, `device=auto` included. A named setting each would \
+put the method's own `seed` beside the coordinate of the same name and would have this \
+import choose names and types the earlier harness never recorded; an item removed by hand \
+is a recorded value changed. Three things go with it. The import's description of version \
+0 names, per method, the items the runner filled, with their values. Each entry carries \
+the fits' own filled lists in its unscored block, without the resolved device word, which \
+an entry may not hold. A version 1 adapter of these methods declares every item with no \
+default, so its list is complete, and takes no device item: where it runs is its host."""
 
 [[review]]
 arguments = ["adam_beta1", "steps", "val_batches", "checkpoint_every", "model_choice"]
-found = """All read by training or by the choice of checkpoint (`model_choice = argmin-val` \
-needs `checkpoint_every` equal to `val_every`). `entropy_order`, an argument of the same \
-command, is not a setting: it is the order of an entropy floor that is logged and reported \
-beside the validation loss, and neither training nor the choice of checkpoint reads it."""
+found = """All 20 training arguments are read by training or by the choice of checkpoint \
+(`model_choice = argmin-val` needs `checkpoint_every` equal to `val_every`). They hold one \
+set of values in all 35 training records: the 25 corpora of the main results and the 10 of \
+the start-view family."""
 question = """The 20 training arguments of the reference method's sequence model are \
 settings of every roster entry that reads that model. Confirm."""
+proposed = """Confirm. A floor or an external method reads no model and carries none of them."""
+
+[[review]]
+arguments = ["grain"]
+found = """The sequence model is trained once per corpus, on the session view, and every arm \
+that reads it does so at both grains: all 35 `prepare` and all 35 `pretrain` records carry \
+`grain = session`, in the main results and the start-view family alike. For those two \
+commands the argument is the grain of the training view, not the grain of an entry, and \
+the table classifies it by name as the entry's grain."""
+question = """A request-grain entry of the reference method is built from a training record \
+that says `session`. What is that argument to version 0?"""
+proposed = """A row by command for `prepare` and `pretrain` that classifies it as naming the \
+entry, as `noise` is: the training view is fixed by what the roster entry is (an arm that \
+reads the shared session-view model), it has one value in every record, and the import's \
+description of version 0 states it. A setting named `grain` is the alternative and is not \
+proposed: a version 1 program is already told the entry's grain under that name."""
 
 [[review]]
 arguments = ["phase", "reading", "select", "series", "subtract", "cap", "extras", "axis"]
 found = """Under one root-cause arm the earlier harness landed several separately scored \
-rankings: one per `reading` (hop0, hop1, source), each with and without `subtract = pre`, \
-on the ranking axis (`select = window`, `cap = 500`), and one on the trace axis \
-(`select = post-nonok`, `cap = 0`). A `phase = pre` ranking is not a result: it is the \
-input of a `subtract = pre` ranking. `series` (latency-50, latency-95) splits CausalRCA's \
-results the same way. `extras` says which optional files the export wrote."""
-question = """These are classified settings, which makes each reading of an arm the same \
-roster entry at different conditions; only one of them can then be the entry's \
-benchmarking conditions. If the earlier tables show the readings as rows of their own, \
-`reading`, `subtract` and `series` name the entry instead. To settle against the earlier \
-tables before the root-cause family is imported; nothing is imported from it until then."""
+rankings, each in a folder of its own with a score file of its own: one per `reading` \
+(hop0, hop1, source), each with and without `subtract = pre` (`hop0-subpre`, ...), on the \
+ranking axis, and one per reading on the trace axis; CausalRCA has one per `series` \
+(latency-50, latency-95). The earlier tables hold each as a row of its own, one file per \
+row: `rca-trace-hop0`, `rca-trace-source`, `rca-trace-cmi-keep-hop1`, \
+`rca-causalrca-latency-50`; a trace-axis score file keys its rows `<arm>/<reading>`. The \
+two arms landed first keep an unsuffixed row, which is their hop1 reading. Subtraction is on \
+the ranking axis only. \
+`select` and `cap` say which traces of a case are read and how many (in start order; 0 is \
+all); both change the result, and each has one value per axis in every record: `window` \
+and 500 on the ranking axis, `post-nonok` and 0 on the trace axis. A `phase = pre` ranking \
+has no score: it sits inside the folder of the `subtract = pre` ranking that reads it. \
+`extras` adds optional files to an exported case folder (the topology, the spans) and \
+leaves the other files unchanged; two arms need those files to run at all."""
+question = """Classified settings, these make each reading of an arm the same roster entry at \
+different conditions, and only one of them could be the entry's benchmarking conditions. \
+Do `reading`, `subtract` and `series` name the entry instead? And what are the rest?"""
+proposed = """`reading`, `subtract` and `series` name the entry: the earlier tables show each \
+as a row, so the roster entry is the arm with its reading (and `subpre`, and its series). \
+`phase` names a step of an entry: `post` is the scored ranking and `pre` the step a \
+`subtract = pre` entry reads; neither is a setting. `select` and `cap` stay settings. \
+`axis` stays as it is, naming the scored object; since `select` and `cap` differ by axis, \
+a ranking-axis result and a trace-axis result of one row are two entries, and the roster \
+names them apart. `extras` becomes mechanics: what an arm reads is declared by its adapter. \
+Nothing is imported from the root-cause scenario before the owner has ruled on these and \
+its roster is written."""
 
 [[review]]
-arguments = ["cells_sequences", "probe_amp", "max_lag", "per_lag_files"]
+arguments = ["cells_sequences", "probe_amp", "max_lag"]
 found = """`probe_amp` is the numeric precision of the probe's forward passes and `max_lag` \
 (in `sweep` and `discover`) bounds the lags of the type-level projection: both change the \
 ranking, so both are settings. `cells_sequences` is how many sequences have their \
-per-sequence matrices written (0, all, in every record): it shapes what per-sequence \
-scoring can cover and not the type-level result. `per_lag_files` in `discover` is how many \
-per-lag files the method step wrote for the lab's per-lag diagnostics."""
+per-sequence matrices stored (0, all, in all 734 records). It does more than shape what \
+per-sequence scoring can cover: a cell with the shipped cut is cut from the stored \
+matrices, so a value other than 0 would change that cell's type-level prediction. The \
+first reading of the source missed that."""
 question = """Is `cells_sequences` a setting (kept, and version 1 must declare it) or \
-mechanics (dropped)? It is kept in this draft."""
+mechanics (dropped)?"""
+proposed = """A setting, as classified: it changes the result of every shipped-cut cell."""
 
 [[review]]
-arguments = ["bootstrap_b", "bootstrap_seed", "per_lag_files", "rule", "threshold"]
+arguments = ["bootstrap_b", "bootstrap_seed", "rule", "threshold", "shards", "null_forcing_ops"]
+found = """Every score-side argument that a landed score depends on is stated by the score \
+file itself, which an entry carries whole: a root-cause score holds its bootstrap's count, \
+seed and level (2,000, 0 and 0.95 in all 885 files), and a trace-axis score its `select` \
+and `cap`. The structure scorer is given the prediction file and the grain and nothing \
+else. `rule` is the per-sequence truth rule (one value in every record) of per-sequence \
+scores, which are not imported yet. `threshold` is the gate of a tolerance check, and \
+`shards` and `null_forcing_ops` belong to the command that built per-sequence truth: no \
+score of an entry reads any of the three."""
 question = """Score-side arguments are not carried by a format-0 entry: its score names the \
 landed file it was read from. The alternative is to keep them in the entry's unscored block."""
+proposed = """Not carried. What a score depends on is already in the entry, inside the score's \
+own output, and the re-scoring check reads the arguments from there. When per-sequence \
+scores are imported, the import first checks that each score file states its rule; if it \
+does not, `rule` is carried then."""

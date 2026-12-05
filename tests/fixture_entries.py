@@ -256,6 +256,7 @@ def format_0(coordinates=None):
             "time": "2026-10-10T01:54:21Z",
             "cut": {"rule": "arg-max directed F1, strict score > tau", "value": 0.0},
             "chosen": {},
+            "validation_settings": {},
         },
         "test_read_started": "2026-10-10T01:58:00Z",
         "budget": {"planned": "no budget stated", "actual": {"amount": 0.514, "unit": "seconds"}},

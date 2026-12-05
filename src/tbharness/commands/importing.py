@@ -49,7 +49,11 @@ def _run_classify(args):
     table = classify.load(args.root, args.name)
     counts = classify.check(table, index.build(trees), trees)
     print(json.dumps({"classified": sum(counts.values()), "by_class": counts}, sort_keys=True))
-    print(f"{len(table['review'])} rows are marked for the owner's review")
+    still_open = classify.open_questions(table)
+    print(
+        f"{len(table['review'])} review items: {len(table['review']) - len(still_open)} ruled, "
+        f"{len(still_open)} open"
+    )
     return 0
 
 
@@ -108,6 +112,9 @@ def _run_dry_run(args):
         print(f"{found['count']:6d}  {name} (of {found['of']})")
         for example in found["examples"]:
             print(f"        {example}")
+    for name, found in report["reported"].items():
+        by_setting = ", ".join(f"{k} {v}" for k, v in found["by_setting"].items()) or "none"
+        print(f"reported, not a check: {name}: {found['entries']} of {found['of']} ({by_setting})")
     for name in report["not_run_yet"]:
         print(f"not run yet: {name}")
     return 0 if report["passes"] else 1

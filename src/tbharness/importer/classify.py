@@ -23,6 +23,15 @@ earlier harness recorded, what it is to this harness:
 The table lists arguments by name, `[arguments]`, for every command that takes one of that
 name, and by command where a command differs, `[commands."<scenario>.<command>"]`.
 
+`[validation]` holds one list, `differs`: the settings that a cell's validation read was
+given another value of than its test read. The test read's value is the setting, and the
+validation read's value is kept in the entry's freeze. A setting that differs between the
+two reads and is not in the list keeps the import from passing.
+
+`[[review]]` items are the owner's: each names arguments and says what a reading of the
+earlier source `found`, then either what was `ruled` or the `question` still open, with what
+is `proposed` for it.
+
 The import fails closed (plan D7). `check` refuses, naming it: an argument found in the
 tag's records that the table does not classify; a row of the table that no record matches,
 so that the table holds nothing unreviewed and nothing dead; and a value that would be kept
@@ -55,7 +64,8 @@ CLASSES = (
     "mechanics",
 )
 KEPT = ("setting", "chosen")  # classes whose values an entry carries as they were given
-FIELDS = ("arguments", "commands", "review")
+FIELDS = ("arguments", "commands", "validation", "review")
+REVIEW_FIELDS = ("arguments", "found", "question", "proposed", "ruled")
 # A value kept in an entry is a number, a name or a list of them. Something that reads as a
 # place on a disk is not: anything with a path separator in it, a home folder, or a file.
 _PATH = re.compile(r"[/\\]|^~|\.(json|npz|pt|safetensors|toml|ya?ml|parquet|py)$")
@@ -64,7 +74,8 @@ _PATH = re.compile(r"[/\\]|^~|\.(json|npz|pt|safetensors|toml|ya?ml|parquet|py)$
 def load(root, name):
     """The classification of the import called `name`, as
     `{"arguments": {name: class}, "commands": {"<scenario>.<command>": {name: class}},
-    "review": [...]}`. Refused if it names a class that is not one."""
+    "validation": {"differs": [name]}, "review": [...]}`. Refused if it names a class that
+    is not one, or holds a review item that is neither ruled nor open."""
     where = Path(root) / IMPORTS / name / FILE
     if not where.is_file():
         raise ImportRefused(f"{where} does not exist")
@@ -86,9 +97,36 @@ def load(root, name):
                 raise ImportRefused(
                     f"{where}: {label}.{argument} is {kind!r}, which is not one of {CLASSES}"
                 )
+    validation = table["validation"]
+    if (
+        not isinstance(validation, dict)
+        or set(validation) != {"differs"}
+        or not isinstance(validation["differs"], list)
+    ):
+        raise ImportRefused(f"{where}: validation holds one list, 'differs'")
+    for argument in validation["differs"]:
+        if table["arguments"].get(argument) != "setting":
+            raise ImportRefused(
+                f"{where}: validation.differs names {argument!r}, which is not classified "
+                "a setting by name"
+            )
     if not isinstance(table["review"], list):
         raise ImportRefused(f"{where}: review is not a list")
+    for number, item in enumerate(table["review"]):
+        what = f"{where}: review item {number + 1}"
+        if not isinstance(item, dict) or set(item) - set(REVIEW_FIELDS):
+            raise ImportRefused(f"{what} holds a field that is not one of {REVIEW_FIELDS}")
+        if "arguments" not in item or ("ruled" in item) == ("question" in item):
+            raise ImportRefused(
+                f"{what} names its arguments and holds either what was ruled or the question "
+                "still open, not both and not neither"
+            )
     return table
+
+
+def open_questions(table):
+    """The review items the owner has not ruled on."""
+    return [item for item in table["review"] if "question" in item]
 
 
 def class_of(table, scenario, command, argument):

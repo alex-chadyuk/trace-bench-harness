@@ -30,6 +30,7 @@ exported = ["results", "freezes"]
 structure = "bench/structure"
 rootcause = "bench/rootcause"
 """
+VALIDATION = "\n[validation]\ndiffers = []\n"
 TABLE = """
 [arguments]
 ordering = "setting"
@@ -118,7 +119,9 @@ def earlier(tmp_path):
     root = tmp_path / "checkout"
     (root / "imports" / NAME).mkdir(parents=True)
     (root / "imports" / NAME / "source.toml").write_text(SOURCE.format(commit=commit))
-    (root / "imports" / NAME / "classification.toml").write_text("review = []\n" + TABLE)
+    (root / "imports" / NAME / "classification.toml").write_text(
+        "review = []\n" + TABLE + VALIDATION
+    )
     return root, clone, commit
 
 
@@ -186,8 +189,10 @@ def test_a_classification_that_covers_the_tag_is_counted_by_class(earlier, tmp_p
     assert classify.class_of(table, "structure", "discover", "tau") is None
 
 
-def _table(root, text):
-    (root / "imports" / NAME / "classification.toml").write_text("review = []\n" + text)
+def _table(root, text, review="review = []\n", validation=None):
+    (root / "imports" / NAME / "classification.toml").write_text(
+        review + text + (VALIDATION if validation is None else validation)
+    )
     return classify.load(root, NAME)
 
 
@@ -285,6 +290,46 @@ def test_this_repositorys_import_names_a_full_commit_and_classifies_with_known_c
     assert len(table["arguments"]) == 145 and len(table["review"]) >= 1
     assert set(table["arguments"].values()) <= set(classify.CLASSES)
     for item in table["review"]:
-        # `found` is what a reading of the earlier harness's source showed, where one was made
-        assert {"arguments", "question"} <= set(item) <= {"arguments", "question", "found"}
+        # an item is ruled, or open with a proposal; `found` is what the earlier source showed
+        assert ("ruled" in item) != ("question" in item), item
+        assert "proposed" in item or "ruled" in item, item
         assert all(name in table["arguments"] for name in item["arguments"]), item
+    assert len(classify.open_questions(table)) < len(table["review"])
+    # the ruling of 2026-12-04: the one setting a validation read may be given another value of
+    assert table["validation"] == {"differs": ["num_sequences"]}
+
+
+def test_the_settings_that_may_differ_on_validation_are_settings(earlier):
+    root, _, _ = earlier
+    for listed, fault in (
+        ('["seed"]', "'seed', which is not classified a setting"),
+        ('["never_recorded"]', "'never_recorded', which is not classified a setting"),
+        ('"max_len"', "validation holds one list"),
+    ):
+        with pytest.raises(ImportRefused, match=fault):
+            _table(root, TABLE, validation=f"\n[validation]\ndiffers = {listed}\n")
+    table = _table(root, TABLE, validation='\n[validation]\ndiffers = ["max_len"]\n')
+    assert table["validation"]["differs"] == ["max_len"]
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        'arguments = ["max_len"]',  # neither ruled nor open
+        'arguments = ["max_len"]\nruled = "kept"\nquestion = "kept?"',  # both
+        'question = "which?"',  # names no argument
+        'arguments = ["max_len"]\nquestion = "kept?"\nanswer = "yes"',  # an unknown field
+    ],
+)
+def test_a_review_item_is_either_ruled_or_open(earlier, item):
+    root, _, _ = earlier
+    with pytest.raises(ImportRefused, match="review item 1"):
+        _table(root, TABLE + f"\n[[review]]\n{item}\n", review="")
+    table = _table(
+        root,
+        TABLE
+        + '\n[[review]]\narguments = ["max_len"]\nruled = "kept"\n'
+        + '\n[[review]]\narguments = ["seed"]\nquestion = "kept?"\nproposed = "yes"\n',
+        review="",
+    )
+    assert [item["arguments"] for item in classify.open_questions(table)] == [["seed"]]

@@ -16,7 +16,8 @@ a count that must be zero:
     one conditions   a roster entry that sits under more than one conditions digest at one
                      rung and grain, so that its seeds do not form one cell
     two reads        an entry whose validation read and test read were given different
-                     settings: one conditions cannot say both
+                     values of a setting that the classification does not list as one that
+                     may differ between them
     places           an entry that holds a local path, a device or a host name
     cut parity       an entry whose saved ranking, cut at the imported cut by this harness,
                      is not its saved prediction, edge for edge and score for score
@@ -29,6 +30,11 @@ a count that must be zero:
 
 No entry is proposed, and nothing is written under the repository's `record/`, before every
 count is zero and the checks listed as not run yet have been built and are zero too.
+
+One number is reported and is not a check: how many entries hold, in their freeze, a setting
+whose value at the validation read was another one than the test read's, by setting. The
+earlier harness chose a cut on a smaller sample than its test read used, from the second
+rung up; the classification lists the settings that may differ so.
 """
 
 from __future__ import annotations
@@ -47,6 +53,7 @@ from .source import ImportRefused
 NOT_IMPORTED = "not-imported.json"
 REPORT = "report.json"
 EXAMPLES = 5
+VALIDATION_DIFFERS = "validation read given another value of a setting"
 NOT_RUN_YET = ("the inventory of saved predictions by content hash",)
 TABLES = "tables"
 # The axes of an earlier table that the benchmark's scorer computed, and the scored object
@@ -312,13 +319,21 @@ def run(importing, out, staging, now, rescore):
     check(
         "two reads",
         [
-            facts["cell"]
+            f"{facts['cell']}: {', '.join(facts['not_ruled_to_differ'])}"
             for document, facts in written
-            if canon.canonical(facts["validation_settings"])
-            != canon.canonical(document["conditions"]["settings"])
+            if facts["not_ruled_to_differ"]
         ],
         len(written),
     )
+    by_setting = {}
+    for document, _ in written:
+        for name in document["freeze"]["validation_settings"]:
+            by_setting[name] = by_setting.get(name, 0) + 1
+    validation_differs = {
+        "entries": sum(bool(d["freeze"]["validation_settings"]) for d, _ in written),
+        "of": len(written),
+        "by_setting": dict(sorted(by_setting.items())),
+    }
     check(
         "places",
         [
@@ -365,6 +380,7 @@ def run(importing, out, staging, now, rescore):
             "entries with neither or one": len(written) - len(compared),
         },
         "checks": checks,
+        "reported": {VALIDATION_DIFFERS: validation_differs},
         "not_run_yet": list(NOT_RUN_YET),
         "passes": all(c["count"] == 0 for c in checks.values()) and not NOT_RUN_YET,
     }

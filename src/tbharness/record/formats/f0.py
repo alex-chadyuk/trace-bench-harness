@@ -9,6 +9,11 @@ An imported step for which no replica was recorded says so (`no replica named`) 
 refused. With no content link between freeze and test read, the order is checked on the two
 times the earlier harness recorded: the freeze's must be the earlier (acceptance scenario 11).
 
+The earlier harness gave a cell's validation read another value of some settings than its
+test read (a smaller sample, from the second rung up). An entry's conditions hold the test
+read's values; its freeze holds, as `validation_settings`, each setting whose value at the
+validation read was another one, with that value. It is empty where the two reads agree.
+
 Read back, every field that format 1 carries and this format does not is `NOT_RECORDED`.
 
 This format is a draft until the first imported entry lands; from then on it does not change.
@@ -121,7 +126,9 @@ def read(document, what):
             "earlier_harness": versions["harness"],
             "freeze_source": None
             if document["freeze"] is None
-            else {key: document["freeze"][key] for key in ("path", "commit")},
+            else {
+                key: document["freeze"][key] for key in ("path", "commit", "validation_settings")
+            },
             "step_records": document["steps"],
             "score_sources": {name: s["source"] for name, s in document["scores"].items()},
             "unscored": document["unscored"],
