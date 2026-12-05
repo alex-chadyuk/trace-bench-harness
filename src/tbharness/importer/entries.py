@@ -18,9 +18,9 @@ validation reads another value of a setting (a smaller sample): each such settin
 the entry's freeze with the validation read's value, and the classification lists the
 settings that may differ so (`[validation]`).
 
-Two families are written so far: the floors, in the main results and in every study family
-that holds them, and the three external methods. A cell of another family is listed as not
-imported, with that as its reason.
+Three families are written: the floors, the three external methods, and the reference
+method with its baselines, each in the main results and in every study family that holds
+it. A cell of another family is listed as not imported, with that as its reason.
 
 An external method searched one value on validation (the argument `settings`: a grid at the
 validation read, the one frozen value at the test read). That value is the entry's chosen
@@ -30,8 +30,26 @@ value, in its freeze; the entry's unscored block says what the number means
 A freeze names each validation table it read by its folder and by the hash of its bytes.
 Where the folder is the one a validation scoring recorded, that is the link. Where the
 freeze ran on another machine over a copy, the folder is one no run wrote to, and the link
-is the hash: the one validation scoring of the corpus whose table, among the held files,
-has the bytes the freeze states. Such a step carries the hash (`val_table`).
+is the hash: the one validation scoring of the corpus whose table has the bytes the freeze
+states. A tracked manifest of the earlier harness says so where one names both the scoring's
+own record and its table; otherwise the table is looked for among the held files. Such a
+step carries the hash (`val_table`).
+
+A score step names the folder it read, and a validation scoring the folder of the read it
+scored. Where that folder is one a run of the corpus recorded writing to, the folder is the
+link. Where the step ran on another machine over a copy, it is not, and the link is what
+the read itself names: the one read of the corpus on the test split whose cut arguments
+name the cell, or the one read on the validation split, at the cell's grain, that names
+its roster entry. A read found so must agree with the score record on everything both
+state.
+
+An entry of the reference method or of one of its baselines reads a trained sequence model.
+The cell names the model by the hash of its weights; the one training record that states
+that hash is the entry's training step, in the cell's own result folder or, for a study
+family that trained none, in the main results of the same corpus. The training arguments
+are settings of the entry (owner's ruling, 2026-12-04), the grain of the training view is
+a fact of version 0 (2026-12-05) and is named in the unscored block, and the training
+budget the earlier harness registered is the entry's planned budget.
 
 The earlier harness kept its main results in one folder of its tree and each study family
 in a folder beside it (`results`, `results-start`, ...). An entry of a study family is
@@ -76,8 +94,32 @@ HELD_FILES = {
     structure.RANKING: "ranking-{grain}-{arm}-{path}.json",
 }
 REPLICA_FILE = ".tfvars"
-FLOORS, EXTERNAL = "floors", "external"
-FAMILIES = {"floor": FLOORS, "external": EXTERNAL}  # annotate's arm_class -> a written family
+FLOORS, EXTERNAL, REFERENCE = "floors", "external", "reference"
+# annotate's arm_class -> a written family; a baseline is an entry of the reference adapter
+FAMILIES = {"floor": FLOORS, "external": EXTERNAL, "reference": REFERENCE, "baseline": REFERENCE}
+# The reference family. A cell names its read by the probe and the noise; its chosen values
+# sit in the earlier harness's slots c, N and g; a cut argument says `shipped` where the
+# algorithm cuts by its own rule.
+CHOSEN_SLOTS = {"context": "c", "particles": "N", "guidance": "g"}
+SHIPPED = "shipped"
+PROBES = "probes"  # what a sweep of the reference family ran over: the probes it names
+MODEL_HASH = "model_sha256"  # the hash of the trained model's weights, on every step that read it
+PREPARE_HASH = "prepare_json_sha256"
+TRAINING, FREEZE_COMMAND = "pretrain", "freeze"
+# The validation sample: a list of one value per grain; the Shapley probe has its own.
+SAMPLE, SHAPLEY_SAMPLE, SHAPLEY = "num_sequences", "shapley_sequences", "shapley"
+BUDGET_FIELDS = ("configs_tried_on_val", "total_steps", "wall_clock_s")
+BUDGET_UNIT = "training steps"
+# The counts a reference read states of itself, carried in the unscored block.
+REFERENCE_FACTS = (
+    "n_cells",
+    "n_pairs",
+    "n_probed",
+    "n_sequences",
+    "n_skipped_short",
+    "n_stored",
+    "tok_pos",
+)
 # An external method's one searched value: the argument that holds it, and where the earlier
 # harness put it in a freeze cell and in annotate.json (its `N` slot).
 SEARCHED, SEARCHED_SLOT = "settings", "N"
@@ -203,7 +245,9 @@ class Import:
         self.table = table
         self.exported = Path(exported)
         self.held = Path(held)
+        self._records = {}
         self._runs = {}
+        self._manifests = {}
         self._named = {}
         self._hashes = {}
 
@@ -231,17 +275,51 @@ class Import:
             found.setdefault(kind, {})[name] = value
         return found
 
+    def records(self, corpus_folder):
+        """Every run record under one corpus's results, sorted: `[(the record's folder, its
+        command, its arguments)]`."""
+        if corpus_folder not in self._records:
+            found = []
+            for arguments in sorted(Path(corpus_folder).rglob(indexing.ARGUMENTS)):
+                document = _json(arguments)
+                found.append((arguments.parent, document["command"], document["arguments"]))
+            self._records[corpus_folder] = found
+        return self._records[corpus_folder]
+
     def runs_writing(self, corpus_folder):
         """`{the folder a run wrote to, as it recorded it: [its record's folder]}` for every
         run record under one corpus's results."""
         if corpus_folder not in self._runs:
             found = {}
-            for arguments in sorted(Path(corpus_folder).rglob(indexing.ARGUMENTS)):
-                wrote = _json(arguments)["arguments"].get("output_folder")
+            for folder, _, arguments in self.records(corpus_folder):
+                wrote = arguments.get("output_folder")
                 if isinstance(wrote, str):
-                    found.setdefault(wrote.rstrip("/"), []).append(arguments.parent)
+                    found.setdefault(wrote.rstrip("/"), []).append(folder)
             self._runs[corpus_folder] = found
         return self._runs[corpus_folder]
+
+    def manifest_naming(self, corpus_folder, folder, wrote):
+        """The tracked manifest of the corpus that names a run's own record: `(its path, what
+        it names)`, or None. It is the one that states, for the record's `run_meta.json`
+        under the folder the run wrote to, the hash of the tracked file. That file holds the
+        run's times, so two runs that wrote to one folder name are told apart by it."""
+        if not isinstance(wrote, str):
+            return None
+        key = f"{wrote.rstrip('/')}/{RUN}/{indexing.META}"
+        digest = hashlib.sha256((folder / indexing.META).read_bytes()).hexdigest()
+        if corpus_folder not in self._manifests:
+            self._manifests[corpus_folder] = inventory.manifests(corpus_folder)
+        found = [
+            (manifest, files)
+            for manifest, files in self._manifests[corpus_folder]
+            if files.get(key, (None, None))[0] == digest
+        ]
+        if len(found) > 1:
+            raise NotImported(
+                f"{len(found)} manifests of the corpus name the record of the run that wrote "
+                f"to {wrote}"
+            )
+        return found[0] if found else None
 
     def named(self, corpus_folder):
         """The files the tracked manifests under one corpus's results name (`inventory.named`)."""
@@ -263,17 +341,34 @@ class Import:
         """The run that wrote one validation table of a freeze, and the hashes its step
         carries: `(run, hashes)`. `table` is the path the freeze run names and `stated` the
         SHA-256 the freeze file states for it. The path is the link where a run of the corpus
-        wrote to its folder; otherwise the hash is, over the held tables of the corpus's
-        validation scorings."""
+        wrote to its folder. Otherwise the hash is: first as a tracked manifest states it,
+        for the table of a scoring whose own record the same manifest names; then over the
+        held tables of the corpus's validation scorings."""
         runs = self.runs_writing(corpus_folder)
         if str(Path(table).parent).rstrip("/") in runs:
             return self.run_writing(reading, corpus_folder, Path(table).parent, what), {}
-        found = [
-            folder
+        scorings = [
+            (wrote, folder, name)
             for wrote, folders in sorted(runs.items())
             for folder in folders
             if isinstance(name := _json(folder / indexing.RESULTS).get(VAL_TABLE), str)
-            and self.held_hash(wrote, name) == stated
+        ]
+        stating = []
+        for wrote, folder, name in scorings:
+            tied = self.manifest_naming(corpus_folder, folder, wrote)
+            if tied is not None and tied[1].get(f"{wrote}/{name}", (None, None))[0] == stated:
+                stating.append((folder, tied[0]))
+        if len(stating) == 1:
+            ((folder, manifest),) = stating
+            reading.json(manifest)
+            return reading.run(folder), {VAL_TABLE: stated}
+        if len(stating) > 1:
+            raise NotImported(
+                f"{what}: a manifest states the hash of its freeze's table for {len(stating)} "
+                "validation scorings of the corpus"
+            )
+        found = [
+            folder for wrote, folder, name in scorings if self.held_hash(wrote, name) == stated
         ]
         if len(found) != 1:
             raise NotImported(
@@ -282,6 +377,107 @@ class Import:
                 "the freeze states"
             )
         return reading.run(found[0]), {VAL_TABLE: stated}
+
+    def classed(self, command, arguments):
+        """A record's arguments by class, as the table says and with no check: for looking
+        at a record before it is read for an entry, where the import stops at any argument
+        the table does not classify."""
+        found = {}
+        for name, value in arguments.items():
+            kind = classify.class_of(self.table, SCENARIO, command, name)
+            found.setdefault(kind, {})[name] = value
+        return found
+
+    def table_holds(self, scoring, stated, arm, path, grain):
+        """Whether the table a validation scoring wrote holds a row of one roster entry at
+        one grain. The table is read among the held files, and only if its bytes have the
+        hash a freeze states for it; a table that is not held, or is another one, holds
+        nothing here."""
+        wrote = str(scoring.arguments["output_folder"]).rstrip("/")
+        name = scoring.results.get(VAL_TABLE)
+        if not isinstance(name, str) or self.held_hash(wrote, name) != stated:
+            return False
+        rows = _json(self.held / wrote / name).get("cells", [])
+        return any(
+            (row.get("arm"), row.get("path"), row.get("grain")) == (arm, path, grain)
+            for row in rows
+        )
+
+    def reads(self, corpus_folder, split):
+        """The records of a corpus that were made on one split: `[(folder, arguments by
+        class)]`."""
+        found = []
+        for folder, command, arguments in self.records(corpus_folder):
+            given = self.classed(command, arguments)
+            if given.get("coordinate", {}).get("split") == split:
+                found.append((folder, given))
+        return found
+
+    def test_read(self, reading, corpus_folder, score_step, cell, what):
+        """The test read a score step read. Where the folder the score step names is one a
+        run of the corpus wrote to, that run. Where the score step ran on another machine
+        over a copy, the folder is one no run wrote to, and the test read is the one read of
+        the corpus on the test split whose cut arguments name the cell."""
+        wrote = str(score_step.arguments["run_dir"]).rstrip("/")
+        if wrote in self.runs_writing(corpus_folder):
+            return self.run_writing(reading, corpus_folder, wrote, what)
+        found = [
+            folder
+            for folder, given in self.reads(corpus_folder, TEST)
+            if cell in _cells_cut(given.get("cut", {}))
+        ]
+        if len(found) != 1:
+            raise NotImported(
+                f"{what}: the score step names a folder no run of the corpus wrote to, and "
+                f"{len(found)} reads of the corpus on the test split name the cell"
+            )
+        return reading.run(found[0])
+
+    def validation_read(self, corpus_folder, scoring, grain, named, what):
+        """The folder of the record of the validation read a validation scoring scored.
+        Where the folder the scoring names is one a run of the corpus wrote to, that run's.
+        Otherwise the one read of the corpus on the validation split, at the grain, that
+        names the roster entry (`named`: the name its reads know it by)."""
+        wrote = str(scoring.arguments["sweep_dir"]).rstrip("/")
+        folders = self.runs_writing(corpus_folder).get(wrote)
+        if folders is None:
+            folders = [
+                folder
+                for folder, given in self.reads(corpus_folder, VAL)
+                if grain in _listed(given.get("grain", {})) and named in _read_names(given)
+            ]
+            if len(folders) != 1:
+                raise NotImported(
+                    f"{what}: the validation scoring names a folder no run of the corpus "
+                    f"wrote to, and {len(folders)} reads of the corpus on the validation split "
+                    f"name {named} at the grain {grain}"
+                )
+        if len(folders) != 1:
+            raise NotImported(
+                f"{what}: {len(folders)} run records of the corpus wrote to the folder it names"
+            )
+        return folders[0]
+
+    def training(self, reading, tree, corpus_folder, corpus, model, what):
+        """The training of the model a cell names by the hash of its weights: `(the
+        preparation's run, the training's run)`. The one training record that states the
+        hash, in the cell's own result folder or, where that folder holds none, in the main
+        results of the same corpus."""
+        for folder in dict.fromkeys((corpus_folder, tree / MAIN / corpus)):
+            found = [
+                record
+                for record, command, _ in self.records(folder)
+                if command == TRAINING and _json(record / indexing.RESULTS).get(MODEL_HASH) == model
+            ]
+            if found:
+                break
+        if len(found) != 1:
+            raise NotImported(
+                f"{what}: {len(found)} training records of the corpus state the hash of its model"
+            )
+        training = reading.run(found[0])
+        (prepared,) = self.by_class(SCENARIO, training)["provenance"].values()
+        return self.run_writing(reading, folder, prepared, f"{what}: the preparation"), training
 
     def run_writing(self, reading, corpus_folder, wrote, what):
         """The one run record of a corpus that wrote to the folder `wrote`."""
@@ -362,17 +558,85 @@ def _agree(what, found, expected):
         raise NotImported(f"{what}: {found!r} where the cell says {expected!r}")
 
 
+def _listed(arguments):
+    """The items of a record's arguments of one class, each list unfolded."""
+    return [
+        item
+        for value in arguments.values()
+        for item in (value if isinstance(value, list) else [value])
+    ]
+
+
+def _read_names(given):
+    """What a read's record says it read, from its arguments by class: the arms or the probe
+    it names, and for a sweep of the reference family the probes it ran over."""
+    swept = given.get("sweep", {}).get(PROBES, [])
+    return _listed(given.get("entry", {})) + _listed({PROBES: swept})
+
+
+def _cells_cut(cut_arguments):
+    """`[(cell, what its cut argument says)]` from a record's `<cell>=<value>` arguments."""
+    return {
+        key: value
+        for key, _, value in (str(item).rpartition("=") for item in _listed(cut_arguments))
+        if key
+    }
+
+
 def _cut_of(cut_arguments, cell):
-    """The cut a method step applied to one cell, from its `<cell>=<value>` arguments."""
-    values = []
-    for items in cut_arguments.values():
-        for item in items if isinstance(items, list) else [items]:
-            key, _, value = str(item).rpartition("=")
-            if key == cell:
-                values.append(float(value))
+    """The cut a method step applied to one cell, from its `<cell>=<value>` arguments: a
+    number, or None where the argument says the algorithm cut by its own rule."""
+    values = [
+        value
+        for key, _, value in (str(item).rpartition("=") for item in _listed(cut_arguments))
+        if key == cell
+    ]
     if len(values) != 1:
         raise NotImported(f"the test read names the cut of {cell} {len(values)} times")
-    return values[0]
+    return None if values[0] == SHIPPED else float(values[0])
+
+
+def _number(value):
+    return None if value is None else float(value)
+
+
+def _names_file(recorded, path):
+    """Whether a record names a tracked file of the earlier repository: by its path there,
+    or by an absolute path on the machine that wrote the record, which ends with it."""
+    return recorded == path or (
+        isinstance(recorded, str) and recorded.startswith("/") and recorded.endswith(f"/{path}")
+    )
+
+
+def _validation_settings(given, grain, probe):
+    """The settings a validation read of the reference family was given, as a test read
+    states them. A sweep records its sample as a list of one value per grain, and the sample
+    of the Shapley probe under a name of its own (0: the sweep's sample); a test read
+    records one number (owner's ruling, 2026-12-04)."""
+    settings = dict(given.get("setting", {}))
+    grains = _listed(given.get("grain", {}))
+
+    def at_grain(values):
+        values = values if isinstance(values, list) else [values]
+        return values[0] if len(values) == 1 else values[grains.index(grain)]
+
+    shapley = settings.pop(SHAPLEY_SAMPLE, None)
+    if SAMPLE in settings:
+        settings[SAMPLE] = at_grain(settings[SAMPLE])
+    if probe == SHAPLEY and shapley is not None and at_grain(shapley) != 0:
+        settings[SAMPLE] = at_grain(shapley)
+    return dict(sorted(settings.items()))
+
+
+def _planned(annotate, training, what):
+    """The planned budget of an entry that reads a trained model: the training steps the
+    earlier harness registered before any run. The score record's budget is the training
+    record's own."""
+    budget = annotate["budget"]
+    if not isinstance(budget, dict) or set(budget) != set(BUDGET_FIELDS):
+        raise ImportRefused(f"{what}: a budget that is not {BUDGET_FIELDS}")
+    _agree(f"{what}: the budget of the training record", training.results["budget"], budget)
+    return {"amount": budget["total_steps"], "unit": BUDGET_UNIT}
 
 
 def _held(importing, reading, corpus_folder, wrote, scored_object, names):
@@ -436,6 +700,44 @@ def _without_device(facts):
     return {**facts, "fits": fits}
 
 
+def _pulls(importing, reading, corpus_folder, scoring, validation):
+    """The fetches of the corpus that an entry's validation steps read: those recorded beside
+    the validation scoring. Where a tracked manifest names the scoring's own record, the
+    scoring ran on a machine whose whole output the manifest lists, and a fetch is that
+    machine's, or the validation read's machine's, only if one of the two manifests names
+    its record too: another machine's fetch into a folder of the same name is not."""
+    beside = [
+        folder
+        for folder in sorted(scoring.folder.parent.parent.glob(f"*/{RUN}"))
+        if _json(folder / indexing.ARGUMENTS)["command"] == "pull"
+    ]
+    manifests = {
+        tied[0]
+        for run in (scoring, validation)
+        if (
+            tied := importing.manifest_naming(
+                corpus_folder, run.folder, run.arguments.get("output_folder")
+            )
+        )
+    }
+    if importing.manifest_naming(
+        corpus_folder, scoring.folder, scoring.arguments.get("output_folder")
+    ):
+        beside = [
+            folder
+            for folder in beside
+            if (
+                tied := importing.manifest_naming(
+                    corpus_folder,
+                    folder,
+                    _json(folder / indexing.ARGUMENTS)["arguments"].get("output_folder"),
+                )
+            )
+            and tied[0] in manifests
+        ]
+    return [reading.run(folder) for folder in beside]
+
+
 def _unscored(annotate, what):
     unknown = sorted(set(annotate) - set(ANNOTATE_UNSCORED) - set(ANNOTATE_ELSEWHERE))
     if unknown:
@@ -471,21 +773,27 @@ def entry(importing, cell_folder):
     if annotate["split"] != TEST:
         raise NotImported(f"{what}: scored on the {annotate['split']} split")
     unscored = _unscored(annotate, what)
-    if annotate["budget"] is not None:
-        raise NotImported(f"{what}: states a budget, which the import does not write yet")
+    if (annotate["budget"] is not None) != (family == REFERENCE):
+        raise NotImported(
+            f"{what}: states a budget, which only an entry that reads a trained model does"
+            if family != REFERENCE
+            else f"{what}: reads a trained model and states no budget"
+        )
 
-    # the score step, and the test read it says it read
+    # the score step, and the test read it read
     score_step = reading.run(cell_folder / RUN)
-    wrote = score_step.arguments["run_dir"]
-    test = importing.run_writing(reading, corpus_folder, wrote, f"{what}: the test read")
+    test = importing.test_read(reading, corpus_folder, score_step, cell, f"{what}: the test read")
+    wrote = str(test.arguments["output_folder"]).rstrip("/")
     given = importing.by_class(SCENARIO, test)
     coordinates = given.get("coordinate", {})
     _agree(f"{what}: the test read's split", coordinates.get("split"), TEST)
     _agree(f"{what}: the test read's seed", coordinates.get("seed"), annotate["seed"])
     _agree(f"{what}: the test read's rung", coordinates.get("rung"), annotate["rung"])
     _agree(f"{what}: the test read's grain", _grains(importing, test), [grain])
-    if arm not in given.get("entry", {}).get("arms", []):
-        raise NotImported(f"{what}: the test read does not name the arm {arm}")
+    # the name the entry's reads know it by: its arm, or the probe the arm reads
+    named = annotate["probe"] if family == REFERENCE else arm
+    if named not in _read_names(given):
+        raise NotImported(f"{what}: the test read does not name {named}")
     settings = dict(sorted(given.get("setting", {}).items()))
     chosen = dict(sorted(given.get("chosen", {}).items()))
     if family == FLOORS and chosen:
@@ -500,8 +808,9 @@ def entry(importing, cell_folder):
     if cell not in freeze["cells"]:
         raise NotImported(f"{what}: its freeze has no cell {cell}")
     value = _cut_of(given.get("cut", {}), cell)
-    _agree(f"{what}: the cut in the freeze", float(freeze["cells"][cell]["tau"]), value)
-    _agree(f"{what}: the cut in annotate.json", float(frozen["tau"]), value)
+    _agree(f"{what}: the kind of cut", SHIPPED if value is None else "frozen", cut)
+    _agree(f"{what}: the cut in the freeze", _number(freeze["cells"][cell]["tau"]), value)
+    _agree(f"{what}: the cut in annotate.json", _number(frozen["tau"]), value)
     _agree(
         f"{what}: the freeze's commit at the test read", test.results["freeze"], frozen["freeze"]
     )
@@ -511,14 +820,55 @@ def entry(importing, cell_folder):
             "annotate.json": frozen.get(SEARCHED_SLOT),
         }
         searched = _searched(what, chosen, slots)
+    training_steps, planned, model = [], "no budget stated", {}
+    if family == REFERENCE:
+        # everything the score record and the read both state must be one thing
+        said = {"probe": annotate["probe"], "noise": annotate["noise"]}
+        _agree(f"{what}: what the test read names", given.get("entry", {}), said)
+        _agree(
+            f"{what}: the read the score record names",
+            annotate["files"]["discover_run"],
+            Path(wrote).name,
+        )
+        _agree(f"{what}: the chosen values of the test read", sorted(chosen), sorted(CHOSEN_SLOTS))
+        for where, slots in (("the freeze", freeze["cells"][cell]), ("annotate.json", frozen)):
+            _agree(
+                f"{what}: the chosen values in {where}",
+                {name: slots.get(slot) for name, slot in sorted(CHOSEN_SLOTS.items())},
+                chosen,
+            )
+            if where == "the freeze":
+                _agree(f"{what}: what its freeze cell names", {n: slots.get(n) for n in said}, said)
+        model = {MODEL_HASH: annotate[MODEL_HASH]}
+        _agree(f"{what}: the model of the test read", test.results[MODEL_HASH], model[MODEL_HASH])
+        # the model's training: its arguments are settings of the entry
+        prepared, training = importing.training(
+            reading, tree, corpus_folder, corpus, model[MODEL_HASH], what
+        )
+        trained = importing.by_class(SCENARIO, training)
+        _agree(f"{what}: the training's seed", trained["coordinate"].get("seed"), annotate["seed"])
+        for setting, given_value in sorted(trained.get("setting", {}).items()):
+            if setting in settings:
+                _agree(f"{what}: {setting} at the training", given_value, settings[setting])
+            settings[setting] = given_value
+        settings = dict(sorted(settings.items()))
+        prepared_with = importing.by_class(SCENARIO, prepared).get("setting", {})
+        for setting, given_value in sorted(prepared_with.items()):
+            _agree(f"{what}: {setting} at the preparation", given_value, settings.get(setting))
+        planned = _planned(annotate, training, what)
+        _agree(f"{what}: the planned training steps", planned["amount"], settings.get("steps"))
+        training_view = {"ordering": training.arguments["ordering"], **trained[classify.FIXED]}
+        training_steps = [
+            ("prepare", prepared, {PREPARE_HASH: training.results["prepare_record"][PREPARE_HASH]}),
+            ("training", training, model),
+        ]
 
     # the validation steps the freeze names: its own run, then each table's sweep and read
     wrote_it = [
         folder
-        for folders in importing.runs_writing(corpus_folder).values()
-        for folder in folders
-        if _json(folder / indexing.ARGUMENTS)["command"] == "freeze"
-        and _json(folder / indexing.RESULTS).get("freeze") == freeze_path
+        for folder, command, _ in importing.records(corpus_folder)
+        if command == FREEZE_COMMAND
+        and _names_file(_json(folder / indexing.RESULTS).get("freeze"), freeze_path)
     ]
     if len(wrote_it) != 1:
         raise NotImported(f"{what}: {len(wrote_it)} freeze runs of the corpus wrote {freeze_path}")
@@ -529,21 +879,37 @@ def entry(importing, cell_folder):
     table_hashes = {
         f"val_tables[{index}]": table["sha256"] for index, table in enumerate(freeze["val_tables"])
     }
-    scoring, scoring_hashes, validation = None, {}, None
+    scored = []
     for table, stated in zip(tables, freeze["val_tables"], strict=True):
         sweep, linked = importing.validation_scoring(
             reading, corpus_folder, table, stated["sha256"], f"{what}: the validation scoring"
         )
-        if grain in _grains(importing, sweep):
-            scoring, scoring_hashes = sweep, linked
-            validation = importing.run_writing(
-                reading,
-                corpus_folder,
-                sweep.arguments["sweep_dir"],
-                f"{what}: the validation read",
-            )
-    if scoring is None:
+        if grain not in _grains(importing, sweep):
+            continue
+        folder = importing.validation_read(
+            corpus_folder, sweep, grain, named, f"{what}: the validation read"
+        )
+        # a study family scored several reads at one grain: the entry's is the one that names it
+        record = _json(folder / indexing.ARGUMENTS)
+        names_read = _read_names(importing.classed(record["command"], record["arguments"]))
+        if family != REFERENCE or named in names_read:
+            scored.append((sweep, linked, folder, stated["sha256"]))
+    if not scored:
         raise NotImported(f"{what}: no validation table of its freeze is at the grain {grain}")
+    if family == REFERENCE and len(scored) > 1:
+        # two scorings that each read a copy, so that no folder says which read each scored:
+        # the cell's table is the one that holds its rows
+        scored = [
+            found for found in scored if importing.table_holds(found[0], found[3], arm, path, grain)
+        ]
+        if len(scored) != 1:
+            raise NotImported(
+                f"{what}: its freeze names several validation tables at the grain {grain} of "
+                f"a read that names {named}, and {len(scored)} of them, among the held files, "
+                "hold a row of the cell"
+            )
+    scoring, scoring_hashes, folder, _ = scored[-1]
+    validation = reading.run(folder)
     read_on_validation = importing.by_class(SCENARIO, validation)
     _agree(f"{what}: the validation read's split", read_on_validation["coordinate"]["split"], VAL)
     # An entry's grain is the grain of its test read (owner's ruling, 2026-12-04), and its
@@ -554,8 +920,35 @@ def entry(importing, cell_folder):
             f"the test read was made at {grain!r}"
         )
     validation_settings = dict(sorted(read_on_validation.get("setting", {}).items()))
-    differs = differing(validation_settings, settings)
     read_hashes = {}
+    if family == REFERENCE:
+        validation_settings = _validation_settings(read_on_validation, grain, named)
+        _agree(
+            f"{what}: the model of the validation read",
+            validation.results[MODEL_HASH],
+            model[MODEL_HASH],
+        )
+        swept = read_on_validation.get("sweep", {})
+        searched_there = {
+            "context": chosen["context"] in swept["contexts"],
+            # a probe that draws no particles records none
+            "particles": chosen["particles"] in [0, *swept["particles_grid"]],
+            "guidance": chosen["guidance"] == min(swept["guidance"], chosen["context"]),
+            "noise": annotate["noise"] in swept["noises"],
+        }
+        if not all(searched_there.values()):
+            raise NotImported(
+                f"{what}: its validation read did not search its "
+                f"{', '.join(name for name, found in searched_there.items() if not found)}"
+            )
+        read_hashes = {TEST: model, VAL: model}
+        # the settings compared between the two reads are the reads' own: the model's
+        # training is one for both, by the hash both state
+        differs = differing(
+            validation_settings, {name: settings[name] for name in given.get("setting", {})}
+        )
+    else:
+        differs = differing(validation_settings, settings)
     if family == EXTERNAL:
         # the value frozen is one the validation read searched, with the same method code
         grid = read_on_validation.get("chosen", {}).get(SEARCHED)
@@ -567,15 +960,11 @@ def entry(importing, cell_folder):
             )
         read_hashes = {TEST: {METHOD_HASH: test.results[METHOD_HASH]}}
         read_hashes[VAL] = {METHOD_HASH: validation.results[METHOD_HASH]}
-    # the truth the validation scoring read: the pulls recorded beside it
-    pulls = [
-        reading.run(folder)
-        for folder in sorted(scoring.folder.parent.parent.glob(f"*/{RUN}"))
-        if _json(folder / indexing.ARGUMENTS)["command"] == "pull"
-    ]
+    pulls = _pulls(importing, reading, corpus_folder, scoring, validation)
     revisions = sorted({(pull.arguments["repo"], pull.arguments["revision"]) for pull in pulls})
 
-    steps = [step_of(importing, "validation-read", validation, read_hashes.get(VAL, {}))]
+    steps = [step_of(importing, name, run, hashes) for name, run, hashes in training_steps]
+    steps += [step_of(importing, "validation-read", validation, read_hashes.get(VAL, {}))]
     steps += [step_of(importing, "validation-pull", pull, {}) for pull in pulls]
     steps += [
         step_of(importing, "validation-scoring", scoring, scoring_hashes),
@@ -607,12 +996,21 @@ def entry(importing, cell_folder):
         scores[structure.TYPE_LEVEL]["output"],
     )
     entry_conditions = {"settings": settings, "grain": grain, "data": conditions.WHOLE}
-    test_read = {
-        "facts": _without_device(test.results["facts"][arm]),
-        "inputs": test.results["inputs"][arm],
-    }
+    if family == REFERENCE:
+        test_read = {
+            "cell": test.results["cells"][cell],
+            "facts": {name: test.results[name] for name in REFERENCE_FACTS if name in test.results},
+        }
+    else:
+        test_read = {
+            "facts": _without_device(test.results["facts"][arm]),
+            "inputs": test.results["inputs"][arm],
+        }
     if family == EXTERNAL:
         test_read |= {name: test.results[name] for name in METHOD_FACTS}
+    carried = {"annotate": unscored, "freeze_cell": freeze["cells"][cell], "test_read": test_read}
+    if family == REFERENCE:
+        carried["training_view"] = training_view
     document = {
         "format": 0,
         "coordinates": {
@@ -646,17 +1044,25 @@ def entry(importing, cell_folder):
             "path": freeze_path,
             "commit": frozen["freeze"]["sha"],
             "time": freeze["frozen_at"],
-            "cut": {"rule": CUT_RULE, "value": value},
+            "cut": None if value is None else {"rule": CUT_RULE, "value": value},
             "chosen": chosen,
             "validation_settings": differs,
         },
         "test_read_started": test.meta["started"],
         "budget": {
-            "planned": "no budget stated",
+            "planned": planned,
             "actual": {
                 "amount": math.fsum(
                     run.meta["wall_clock_s"]
-                    for run in (validation, *pulls, scoring, freeze_run, test, score_step)
+                    for run in (
+                        *(run for _, run, _ in training_steps),
+                        validation,
+                        *pulls,
+                        scoring,
+                        freeze_run,
+                        test,
+                        score_step,
+                    )
                 ),
                 "unit": "seconds",
             },
@@ -665,11 +1071,7 @@ def entry(importing, cell_folder):
         "steps": steps,
         "predictions": {scored_object: item for scored_object, (item, _) in held.items()},
         "scores": scores,
-        "unscored": {
-            "annotate": unscored,
-            "freeze_cell": freeze["cells"][cell],
-            "test_read": test_read,
-        },
+        "unscored": carried,
         "supersedes": None,
     }
     document["imported_from"]["records"] = reading.records()
@@ -680,7 +1082,7 @@ def entry(importing, cell_folder):
         "main_results": results == MAIN,  # a study family's entry sets no benchmarking conditions
         "held": {scored_object: file for scored_object, (_, file) in held.items()},
         "wrote": {
-            scored_object: f"{str(wrote).rstrip('/')}/{HELD_FILES[scored_object].format(**names)}"
+            scored_object: f"{wrote}/{HELD_FILES[scored_object].format(**names)}"
             for scored_object in HELD_FILES
         },
         "not_ruled_to_differ": sorted(set(differs) - set(importing.table["validation"]["differs"])),

@@ -13,8 +13,10 @@ carry, under the earlier names.
   and the earlier harness's own tables. The import reads tracked files of that commit and
   nothing else.
 - `classification.toml`: what each argument of the earlier harness is to this one. The owner
-  ruled on it twice on 2026-12-04 and on its last two open rows on 2026-12-05. No row is
-  open.
+  ruled on it twice on 2026-12-04 and on its last two open rows on 2026-12-05. One question
+  is open, found when the reference method's family was written: whether `cells_sequences`
+  may be a setting the validation read was not given (below, *The reference method and its
+  baselines*).
 
 ## The classification
 
@@ -157,15 +159,43 @@ earlier harness recorded, and no others:
 2. the test read names its **freeze** file and the cut it applied to the cell; the freeze
    file, the score record and the test read must state the same cut;
 3. the freeze run names its validation tables; the run that wrote each is the **validation
-   scoring**, and the run that wrote what it read is the **validation read**.
+   scoring**, and the run that wrote what it read is the **validation read**;
+4. an entry that reads a trained model names it by the hash of its weights; the one training
+   record that states that hash is its **training**, and the run that wrote what the training
+   read is its **preparation**.
+
+A folder links two records only where one of them recorded writing to it. The earlier
+harness often ran a step on another machine over a copy of an earlier step's folder, and the
+copy's name is then one no run wrote to. Two things link records there, and both are
+recorded, never inferred from a name:
+
+- **a hash a tracked file states.** A freeze file states the SHA-256 of each validation
+  table it read (next paragraph). A cell states the hash of its model.
+- **what a read itself names.** A test read's cut arguments name every cell it wrote
+  (`<cell>=<cut>`), and a validation read names the probes, or the arms, it read and its
+  grain. Where a score step names a folder no run wrote to, its test read is the one read
+  of the corpus on the test split that names the cell. Where a validation scoring does, its
+  validation read is the one read of the corpus on the validation split, at the cell's
+  grain, that names the roster entry. None, or two, and the cell is not walked. A read found
+  so must agree with the score record on everything both state: the freeze with its commit,
+  the cut, the chosen values, the model, and the name of the read's own folder, which the
+  score record keeps.
+
+A record may name a tracked file, or a result folder, by an absolute path of the machine it
+ran on. Only the path's tail is compared, with the path the earlier repository tracks, and
+none of it reaches an entry.
 
 A freeze names a validation table twice: its run record gives the table's folder, and the
 freeze file gives the SHA-256 of the table's bytes. Where the folder is one a run of the
 corpus recorded writing to, the folder is the link (the floors). Where the freeze ran on
 another machine over a copy of the table, the folder is one that no run wrote to, and the
-hash is the link: the one validation scoring of the corpus whose table, among the held
-files, has exactly the bytes the freeze states. The validation-scoring step of such an entry
-carries that hash (`val_table`). No table that matches, or two, and the cell is not walked.
+hash is the link: the one validation scoring of the corpus whose table has exactly the bytes
+the freeze states. A tracked manifest says so where one names the table with that hash and
+names the scoring's own record too, by the hash of its `run_meta.json`: that file holds the
+run's times, so two machines that wrote to a folder of one name are told apart. Where no
+manifest names the scoring, the table is looked for among the held files. The
+validation-scoring step of such an entry carries the hash (`val_table`). No table that
+matches, or two, and the cell is not walked.
 
 Every argument of every record on the way is looked up in the classification. Settings of
 the test read become the entry's conditions; the cut and the freeze's time and commit become
@@ -181,16 +211,19 @@ where it names something else (the earlier harness's word for a run on the lapto
 `no replica named` where it names nothing.
 
 The earlier harness recorded no hash of a prediction file in a run record. For a run folder
-it pushed to its object store it did track a manifest (`artifacts.json`): every file with its
+it pushed to its object store it did track a manifest (`artifacts.json`,
+`<name>-artifacts.json` or `artifacts-<name>.json`; 182 at the tag): every file with its
 size and the SHA-256 of its bytes, and never a location. Where such a manifest names a
 prediction file, the entry carries that hash (`hashed: by the predecessor`), whether or not
 the import holds the file, and names the manifest among its source records. A file that no
 manifest names is hashed at the import, if it is held, and the entry says so; a file that is
 neither is `held: false` with the reason.
 
-Two families are written so far: **the floors** and **the external methods**. A cell of
-another family is listed in `not-imported.json` with that as its reason, and so is a
-per-sequence score, until it is settled how version 1 produces per-sequence predictions.
+Three families are written, and they are every landed cell of the structure scenario: **the
+floors**, **the external methods**, and **the reference method with its baselines**. A cell
+of any other family would be listed in `not-imported.json` with that as its reason. A
+per-sequence score is listed there, until it is settled how version 1 produces
+per-sequence predictions.
 
 ## The external methods
 
@@ -268,6 +301,105 @@ to, so the folder links nothing in any of the 60 cells. The hash does in all 60:
 the freeze file names is, byte for byte, the table of that corpus's and that method's own
 validation scoring.
 
+## The reference method and its baselines
+
+The reference method's arms, and the three baselines that read its trained model, are one
+family: an entry of each comes from the same two commands of the earlier harness, a
+validation sweep and a test read of one probe. 1,540 cells: 950 in the main results (150 of
+the reference method and 40 of the baselines at each of the five rungs), 190 in the start
+view (the two smallest rungs, request grain) and 400 in the context family (80 at each rung,
+the reference method only).
+
+**The roster entries.** An entry's name is its arm, its path and its cut, as in every family.
+
+| Where | Roster entries | Number |
+|---|---|---|
+| Main results, start view | `trace/cli` and `trace/cli-atomic` on the paths `shipped`, `fixed` and `fixed-kl`, each at the cuts `frozen` and `shipped`; `trace/core` on the three paths at the cut `frozen` | 15 |
+| Main results, start view | `baseline/granger/shipped/frozen`, `baseline/granger/fixed/frozen`, `baseline/saliency/none/frozen`, `baseline/shapley/none/frozen` | 4 |
+| Context family | `trace/core-ig-overwrite`, `trace/core-cmi-overwrite`, `trace/core-ig-keep` and `trace/core-cmi-keep` at `fixed-kl/frozen`; `trace/cli-atomic-cmi-keep` on the paths `fixed` and `fixed-kl`, each at the cuts `frozen` and `shipped` | 8 |
+
+**The probe.** A read of this family names no arm. It names a probe and a noise (`probe`:
+`core`, `cli-full`, `cli-atomic`, `saliency`, `shapley`, and in the context family
+`core-keep` and `cli-atomic-cmi`; `noise`: `all` or `real`), and each arm reads one probe:
+the Granger baseline reads `core`. The score record and the freeze both state a cell's probe and noise, so the writer
+knows an entry in its reads by its probe, and requires the test read, the score record and
+the freeze cell to state the same two.
+
+**The chosen values.** `context`, `particles` and `guidance` were chosen on validation. The
+test read carries them as arguments, the freeze cell and the score record as `c`, `N` and
+`g`; all three must agree, and the validation read must have searched them: the context
+among its `contexts`, the particles among its `particles_grid` (a probe that draws no
+particles records 0), the guidance equal to the smaller of the sweep's cap and the context.
+
+**The cut.** A `frozen` entry's cut is a number, as in the other families. A `shipped` entry
+is cut by the reference method's own rule: its test read's cut argument says `shipped`, its
+freeze cell holds no value, and the entry's `freeze.cut` is `null`. The rule's eight
+arguments (`shipped_*`) are settings, and what the rule came to on the test read is in the
+unscored block. `cut parity` has no value to apply to such an entry and passes it over: 460
+of the 1,540.
+
+**The model and its training.** The earlier harness trained one sequence model a corpus (35
+training records: the 25 corpora of the main results and the 10 of the start view). A cell
+states the hash of the model's weights; the one training record that states that hash is the
+entry's `training` step, and the record of what it read its `prepare` step. The context
+family trained none: its 400 entries name the training of the main results of their corpus,
+by that hash. The 20 training arguments are settings of the entry, with the 15 its test read
+was given: 35 in all. `max_len` and `ordering` are given to the read, the training and the
+preparation, and must agree. The training view is named in the unscored block
+(`training_view`: its ordering, and the grain `session`, which the classification fixes).
+The `training`, `validation-read` and `test-read` steps each carry the model's hash
+(`model_sha256`).
+
+**The budget.** The earlier harness registered its training budget before any run: 12,000
+training steps at every rung. A score record of this family states the training record's
+own budget (`total_steps`, with the one configuration tried on validation and the training's
+seconds). The entry's planned budget is those steps, `{amount: 12000, unit: "training
+steps"}`; the three numbers stay in the unscored block. The actual spend is the seconds of
+every step the entry depends on, the training and the validation sweep among them, each
+counted whole in every entry that shares it. The floors and the external methods state no
+budget and say `no budget stated`.
+
+**The validation sample.** A sweep records `num_sequences` as a list, one value a grain, and
+the writer compares the test read with the value at the entry's grain: 1,130 entries hold
+another validation value in their freeze. The Shapley probe has a sample of its own
+(`shapley_sequences`), the same at validation and at test: its 45 cells above the smallest
+rung record no difference. **One question is open.** `cells_sequences` is an argument of the
+test read only. The sweep has none: on validation it keeps every per-sequence matrix, which
+is what the test read's value (0, in every record) asks for. The writer counts a setting
+that only one read was given as a difference, so `two reads` counts all 1,540 entries until
+the owner rules; the proposal is to list `cells_sequences` beside `num_sequences` among the
+settings that may differ.
+
+**How the links came out,** over the 1,540 cells:
+
+| Link | By a folder a run wrote to | Otherwise |
+|---|---|---|
+| Score step to test read | 1,080 | 460 by the cell the read names: the main results at l and xl (380) and the context family at xl (80), scored on another machine over a copy |
+| Freeze file to freeze run | 1,140 by the file's path | 400 by an absolute path that ends with it (the context family) |
+| Freeze to validation scoring | 0 | 1,540 by the hash a tracked manifest states. At xl two machines scored each validation read of the main results into one folder name; the freeze's table is the second machine's in all 190 cells, and the first machine's fetch of the corpus is no step of theirs |
+| Validation scoring to validation read | 1,270 | 270 by the probe and the grain the read names: the main results (190) and the context family (80) at xl |
+| Cell to training | 1,140 in the cell's own result folder | 400 in the main results of the same corpus, by the model's hash |
+
+The context family's freeze names four tables, two at each grain, one for each of two
+sweeps. Which of the two is a cell's follows from the sweep that names its probe, at four
+rungs. At xl both scorings read copies, so nothing recorded says which sweep each scored,
+and the cell's table is the one that holds its rows: the table itself, among the held files
+and only if its bytes have the hash the freeze states, lists the arm, the path and the grain
+of every row. 80 cells, 20 tables.
+
+**The unscored block** of an entry holds the lab's diagnostics from its score record (the
+oracle's regime, recall by lag, the memory estimate, the budget, the fitted cut of a
+`shipped` entry), its freeze cell, the counts its test read states of itself, and the
+training view.
+
+**Where their files are.** Every one of the 3,080 prediction files is named by a tracked
+manifest, under the folder its test read wrote to, so every entry carries hashes the earlier
+harness recorded (`hashed: by the predecessor`). They are 2,620 distinct files, 10.94 GiB;
+the ranking of an arm and path is one file for its `frozen` and its `shipped` entry. None is
+held on the laptop in the layout the import reads. The 1,240 files of the two smallest
+rungs (494 MB) were fetched from their replicas' output folders into the staging store on
+2026-12-05; each has the hash its manifest states.
+
 ## Study families
 
 The earlier harness kept its main results in one folder of its tree and each study family in
@@ -278,10 +410,11 @@ start-view floors differ by `ordering = start`), so both are current and neither
 the other. A study's entries set no benchmarking conditions, and they are checked against
 the study's own tables.
 
-Of the four, the start view holds floors, and they are written. The context family holds
-the reference method's arms only. The view-order and sensitivity folders hold no landed cell
-and no score file: the first is a statistic of the data with no method behind it, the second
-is validation reads from which nothing was frozen. Nothing of those two becomes an entry.
+Of the four, the start view holds the floors, the reference method's arms and its
+baselines, and the context family holds five more arms of the reference method: all are
+written. The view-order and sensitivity folders hold no landed cell and no score file: the
+first is a statistic of the data with no method behind it, the second is validation reads
+from which nothing was frozen. Nothing of those two becomes an entry.
 
 ## The dry run
 
@@ -311,7 +444,7 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `benchmarking conditions` | a roster entry in a block of a table whose imported entries are not at one set of conditions, or whose first declaration the record refused |
 | `two reads` | an entry whose validation and test reads were given different values of a setting the table does not list as one that may differ |
 | `places` | an entry that holds a local path, a device or a host name |
-| `cut parity` | an entry whose saved ranking, cut at the imported cut by this harness, is not its saved prediction |
+| `cut parity` | an entry whose saved ranking, cut at the imported cut by this harness, is not its saved prediction. An entry the algorithm cut by its own rule has no cut value and is passed over |
 | `table parity` | a number of the earlier harness's tables that the entries do not give back, bit for bit: a seed's value, or the five-seed mean, spread or a quantile this harness computes. Also an entry that no table holds a row of |
 | `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly |
 | `inventory` | a prediction file that a tracked manifest of the earlier harness names and that is not in the staging store under the hash the manifest states, or a held file that is not the content its manifest names |
@@ -319,7 +452,8 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 The earlier harness wrote more than one table from the same results (the external
 methods' rows are in none of the main tables). `table parity` finds a table by its own run
 record, which names the result folder it was written from, the rung and the variant, and
-compares an entry with every table that holds its row.
+compares an entry with every table that holds its row. It compares every written entry,
+landed or not: the numbers are in the tracked score files.
 
 `re-scoring` is asked only where `--truth` holds the corpus (`<rung>/<variant>/seed=<k>` with
 its `graphs` folder), so the dry run is run on a host that holds truth and has the scoring
@@ -342,39 +476,43 @@ checks it against the listed hash, and puts it in the staging store; the dry run
 again. An entry whose file is not staged does not land, so the dry run cannot pass around a
 missing file.
 
-On the tag (2026-12-05), with the floors' prediction files of the three smallest rungs held
-on the laptop, those of the two largest fetched into the staging store, and the external
-methods' files fetched from their replicas' output folders: 1,720 landed cells (1,110 of
-the main results, 210 of the start view, 400 of the context family), 180 entries, 6,365
-landed score files of which 360 are in an entry and 6,005 are listed. Every count is zero,
-and the command exits with status 0.
+On the tag (2026-12-05), on the laptop: the floors' and the external methods' files as
+before, and of the reference family the files of the two smallest rungs in the staging
+store. 1,720 landed cells (1,110 of the main results, 210 of the start view, 400 of the
+context family), and **every one is walked**: `not walked` is 0 of 1,720. The command exits
+with status 1, on two things that are not faults of the writer.
 
-- 120 entries are floors (100 of the main results, 20 of the start view) and 60 are the
-  external methods' (20 each, the two smallest rungs, both grains).
-- `inventory` covered the 360 prediction files of the 180 entries. 80 carry a hash the earlier
-  harness recorded (the floors at rungs l and xl) and 240 were hashed at the import: 120 of
-  the floors at xs, s and m, which ran on the laptop and were never pushed, and the external
-  methods' 120. **40 are not held:** the start-view floors ran on the laptop too, from a
-  scratch folder that is gone, and they are in no folder of the earlier object store
-  (checked against a full listing on 2026-12-05). Those 20 entries say so and cannot be
-  re-scored.
-- `cut parity` compared the 160 entries whose files are held, and `table parity` 896 numbers
-  over every table written from an entry's result folder.
-- `re-scoring` compared 200 files with truth held for rungs xs and s: both scored objects of
-  the 40 floor entries and the 60 external entries there. The floors' 40 files at rung m were
-  compared on 2026-12-04; rungs l and xl wait for a host that holds their truth.
-- 32 first benchmarking conditions were declared: the two floors at both grains on the five
-  rungs, and the three external methods at both grains on the two rungs they landed on.
-  `tbh record check` on the scratch record then finds 180 entries and no problem.
-- 120 entries hold a validation value of `num_sequences` in their freeze: 90 floors (every
-  rung above the smallest) and the 30 external entries of rung s.
-- The 320 held files are 891 MB as they are and 67 MB compressed. At the largest rung the 40
-  files are 437 MB and 25 MB, 17 times smaller.
-- An entry is 17 to 87 kB, 29 kB on average.
+- **The reference family's files of rungs m, l and xl are not staged:** 1,620 names of 810
+  entries, 1,380 distinct files, 10.48 GiB. `inventory` counts the 1,620, `landing` the 810
+  entries, which do not land without their files, and `closure` their 1,620 score files.
+  The laptop has no room for them: the whole dry run is for a host with disk and truth.
+- **`two reads` counts 1,540:** the open question on `cells_sequences`, above.
+
+Every other count is zero.
+
+- 910 entries land: the 120 floors, the 60 of the external methods, and the 730 of the
+  reference family at xs and s (380 of the main results, 190 of the start view, 160 of the
+  context family).
+- `timing` and `places` cover all 1,720 written entries, `digest` the 910 landed, and
+  `one conditions` 182 groups of five seeds.
+- `table parity` compared 7,336 numbers of the earlier harness's own tables with all 1,720
+  written entries, rung xl included: none differs.
+- `cut parity` compared 670 entries whose two files are in reach and that have a cut value.
+- `re-scoring` RESCORING
+- 108 first benchmarking conditions were declared, one for each roster entry and block
+  among the landed entries. With every entry landed there are 222: the 32 of the floors and
+  the external methods, and 19 roster entries of the reference family at both grains on five
+  rungs.
+- Of the 3,440 prediction files, 3,160 carry a hash the earlier harness recorded, 240 were
+  hashed at the import and 40 are not held (the start view's floors).
+- 1,660 entries hold a validation value of a setting in their freeze: `num_sequences` in
+  1,250, and `cells_sequences` (not given to the validation read) in the 1,540 of the
+  reference family.
+- An entry of the reference family is 22 to 95 kB, 39 kB on average: it carries 35 settings
+  and 33 to 42 source records. A floor's or an external method's is 17 to 87 kB.
 
 ## Not built yet
 
-The other families, in the main results and in the study families that hold them: the
-reference method with its baselines, and root cause. No entry is proposed, and nothing is
-written under `record/`, before every family is written, every check passes and the owner
-has reviewed the schema of entry format 0.
+Root cause: its targets table, its roster and its entry writer. No entry is proposed, and
+nothing is written under `record/`, before every family is written and every check passes
+on a host that holds every file.
