@@ -194,7 +194,8 @@ the freeze states. A tracked manifest says so where one names the table with tha
 names the scoring's own record too, by the hash of its `run_meta.json`: that file holds the
 run's times, so two machines that wrote to a folder of one name are told apart. Where no
 manifest names the scoring, the table is looked for among the held files. The
-validation-scoring step of such an entry carries the hash (`val_table`). No table that
+validation-scoring step of such an entry carries the hash (`val_table`). The owner approved
+the link by hash on 2026-12-05. No table that
 matches, or two, and the cell is not walked.
 
 Every argument of every record on the way is looked up in the classification. Settings of
@@ -498,7 +499,11 @@ Every other count is zero.
 - `table parity` compared 7,336 numbers of the earlier harness's own tables with all 1,720
   written entries, rung xl included: none differs.
 - `cut parity` compared 670 entries whose two files are in reach and that have a cut value.
-- `re-scoring` is asked where truth is held, which on the laptop is rungs xs and s.
+- `re-scoring` compared 1,660 files with truth held for rungs xs and s, in a second run of
+  about three hours: both scored objects of the 100 floor and external entries there and of
+  the 730 entries of the reference family. Every one gives its landed score back exactly.
+  Rungs m, l and xl of the reference family, and l and xl of the floors, wait for a host
+  that holds their truth.
 - 108 first benchmarking conditions were declared, one for each roster entry and block
   among the landed entries. With every entry landed there are 222: the 32 of the floors and
   the external methods, and 19 roster entries of the reference family at both grains on five
