@@ -1,10 +1,12 @@
 # Root cause: the target configuration of version 0
 
-**A proposal, not a ruling.** The owner asked for the root-cause methods' code and the earlier
-harness to be analysed, and for the target configuration of version 0 to be identified and
-proposed. This is that account. Nothing of the root-cause scenario is imported before the
-owner has ruled on it and the scenario's roster is written. The short form is the open
-`[[review]]` item of `imports/predecessor-2026-11-14/classification.toml`.
+**Ruled by the owner on 2026-12-05, as proposed.** The owner asked for the root-cause
+methods' code and the earlier harness to be analysed, and for the target configuration of
+version 0 to be identified and proposed. This is that account, and its proposal is now the
+ruling, with the proposed answer to each of the three choices that were the owner's. The
+short form is the last `[[review]]` item of
+`imports/predecessor-2026-11-14/classification.toml`. Nothing of the root-cause scenario is
+imported before the scenario's roster is written.
 
 What was read, on 2026-12-04: the earlier harness's root-cause source, both of its plans with
 every dated addendum, its tables and findings, and its 2,361 root-cause run records, all at
@@ -101,7 +103,7 @@ commit and are recorded as no argument, so version 0 of a published arm has no s
 Where the suite's port or the earlier adapter departs from a method as published, the
 earlier harness's own deviation record says so.
 
-## The proposal
+## The target configurations
 
 **One target configuration per roster entry and axis.** It is the entry's benchmarking
 conditions at version 0. Every other landed configuration of the arm is the same roster entry
@@ -131,13 +133,14 @@ What that makes of the eight arguments:
 | `extras` | `mechanics` (was `setting`) | What an arm reads is declared by its adapter; the export's other files do not depend on it |
 | `axis` | `entry` (as now) | It names the scored object |
 
-The import would state the targets in a table of its own, beside the classification. The dry
-run would declare exactly those as each entry's first benchmarking conditions, and stop at an
-arm that has several landed conditions and no target.
+The import states the targets in a table of its own, beside the classification, when the
+root-cause family is written. The dry run declares exactly those as each entry's first
+benchmarking conditions, and stops at an arm that has several landed conditions and no
+target.
 
-## Three choices that are the owner's
+## The three choices that were the owner's
 
-The evidence does not settle these. Each has a proposal.
+The evidence did not settle these. The owner took the proposed answer to each.
 
 1. **`rca/trace` and `rca/trace-core`: `hop0`, or `hop1` as landed.** For `hop0`: the plan
    makes it primary for every sample-graph arm on both axes, and one rule then defines the
@@ -145,13 +148,13 @@ The evidence does not settle these. Each has a proposal.
    earlier case-level tables keep it as the arm's own row and read the arms' hypotheses from
    it; and their `hop0` and `source` rankings come from a later probe of the same selection,
    on other hardware at two rungs, because the first probe's work files were gone.
-   **Proposed: `hop0`.**
+   **Ruled: `hop0`.** The as-landed `hop1` rows stay in the record, at other conditions.
 2. **CausalRCA: two roster entries, or one with a target series.** The plan registered two
    rows before any read and names neither; the method takes one series and its paper does
-   not say which. **Proposed: two entries.** One entry would need a series picked now, on
+   not say which. **Ruled: two entries.** One entry would have needed a series picked now, on
    nothing the earlier harness fixed.
 3. **`hop0` or `source` as the target reading.** The plan fixed `hop0` as primary before the
-   context arms were read, and registered `source` as a further row. **Proposed: `hop0`.** A
+   context arms were read, and registered `source` as a further row. **Ruled: `hop0`.** A
    target is not chosen again on results.
 
 ## Not settled here
@@ -160,4 +163,5 @@ The evidence does not settle these. Each has a proposal.
 - How a published arm's per-trace row, which lives in other arms' score files, is carried.
 - The graph axis of CausalRCA, whose cut is chosen on one seed and read on the other four.
 
-These belong to the root-cause roster and its entry writer, which follow the ruling.
+These belong to the root-cause roster and its entry writer, which come next for this
+scenario.

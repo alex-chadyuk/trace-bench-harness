@@ -31,6 +31,7 @@ structure = "bench/structure"
 rootcause = "bench/rootcause"
 """
 VALIDATION = "\n[validation]\ndiffers = []\n"
+FIXED = "\n[fixed]\n"
 TABLE = """
 [arguments]
 ordering = "setting"
@@ -120,7 +121,7 @@ def earlier(tmp_path):
     (root / "imports" / NAME).mkdir(parents=True)
     (root / "imports" / NAME / "source.toml").write_text(SOURCE.format(commit=commit))
     (root / "imports" / NAME / "classification.toml").write_text(
-        "review = []\n" + TABLE + VALIDATION
+        "review = []\n" + TABLE + VALIDATION + FIXED
     )
     return root, clone, commit
 
@@ -189,9 +190,9 @@ def test_a_classification_that_covers_the_tag_is_counted_by_class(earlier, tmp_p
     assert classify.class_of(table, "structure", "discover", "tau") is None
 
 
-def _table(root, text, review="review = []\n", validation=None):
+def _table(root, text, review="review = []\n", validation=None, fixed=FIXED):
     (root / "imports" / NAME / "classification.toml").write_text(
-        review + text + (VALIDATION if validation is None else validation)
+        review + text + (VALIDATION if validation is None else validation) + fixed
     )
     return classify.load(root, NAME)
 
@@ -297,6 +298,24 @@ def test_this_repositorys_import_names_a_full_commit_and_classifies_with_known_c
     assert len(classify.open_questions(table)) < len(table["review"])
     # the ruling of 2026-12-04: the one setting a validation read may be given another value of
     assert table["validation"] == {"differs": ["num_sequences"]}
+    # the rulings of 2026-12-05: no item is open; the sequence model's training view is a
+    # fixed fact of version 0; of the root-cause arguments, the series and the phase name
+    # the entry and a step, and what the export adds is mechanics
+    assert classify.open_questions(table) == []
+    assert table["fixed"] == {
+        "structure.prepare": {"grain": "session"},
+        "structure.pretrain": {"grain": "session"},
+    }
+    for command in ("prepare", "pretrain"):
+        assert classify.class_of(table, "structure", command, "grain") == "fixed"
+    assert classify.class_of(table, "structure", "discover", "grain") == "grain"
+    assert [table["arguments"][name] for name in ("series", "phase", "extras")] == [
+        "entry",
+        "entry",
+        "mechanics",
+    ]
+    for name in ("reading", "subtract", "select", "cap"):
+        assert table["arguments"][name] == "setting"
 
 
 def test_the_settings_that_may_differ_on_validation_are_settings(earlier):
@@ -333,3 +352,73 @@ def test_a_review_item_is_either_ruled_or_open(earlier, item):
         review="",
     )
     assert [item["arguments"] for item in classify.open_questions(table)] == [["seed"]]
+
+
+FIXED_ROW = '\n[commands."structure.discover"]\ngrain = "fixed"\n'
+FIXED_VALUE = '\n[fixed."structure.discover"]\ngrain = "request"\n'
+
+
+def test_a_fixed_argument_has_the_stated_value_in_every_record_of_its_command(earlier, tmp_path):
+    """The owner's ruling of 2026-12-05: an argument that changes the result and has one
+    value in every record of its command is a fact of version 0, which the table states and
+    the check holds every record to."""
+    root, clone, _ = earlier
+    trees = _exported(root, clone, tmp_path)
+    built = index.build(trees)
+    table = _table(root, TABLE + FIXED_ROW, fixed=FIXED_VALUE)
+    assert classify.class_of(table, "structure", "discover", "grain") == "fixed"
+    assert classify.class_of(table, "structure", "floors", "grain") == "grain"
+    assert classify.fixed_value(table, "structure", "discover", "grain") == "request"
+    counts = classify.check(table, built, trees)
+    assert (counts["fixed"], counts["grain"], sum(counts.values())) == (1, 1, 19)
+    # a record that holds another value
+    other = _table(
+        root, TABLE + FIXED_ROW, fixed='\n[fixed."structure.discover"]\ngrain = "session"\n'
+    )
+    with pytest.raises(ImportRefused) as refusal:
+        classify.check(other, built, trees)
+    assert "classified 'fixed' at 'session' and a record holds 'request'" in str(refusal.value)
+    # a stated value that reads as a place on a disk
+    path = _table(
+        root, TABLE + FIXED_ROW, fixed='\n[fixed."structure.discover"]\ngrain = "views/x"\n'
+    )
+    with pytest.raises(ImportRefused, match="the value stated for the fixed argument 'grain'"):
+        classify.check(path, built, trees)
+
+
+def test_a_fixed_argument_is_carried_by_every_record_of_its_command(earlier, tmp_path):
+    root, clone, _ = earlier
+    # the sweep's record carries no `replica`; the floors' does
+    row = '\n[commands."structure.floors"]\nreplica = "fixed"\n'
+    value = '\n[fixed."structure.floors"]\nreplica = "local-a"\n'
+    trees = _exported(root, clone, tmp_path)
+    assert classify.check(_table(root, TABLE + row, fixed=value), index.build(trees), trees)
+    record = trees["structure"] / "results/xs/seed=2/test-read/floors-request/run"
+    record.mkdir(parents=True)
+    (record / "arguments.json").write_text(
+        json.dumps({"command": "floors", "arguments": {"ordering": "end", "seed": 2}})
+    )
+    (record / "results.json").write_text("{}")
+    (record / "run_meta.json").write_text("{}")
+    with pytest.raises(ImportRefused, match="'fixed' and 1 of its records do not carry it"):
+        classify.check(_table(root, TABLE + row, fixed=value), index.build(trees), trees)
+
+
+@pytest.mark.parametrize(
+    ("text", "fixed", "fault"),
+    [
+        (TABLE + FIXED_ROW, FIXED, r"classified 'fixed' and \[fixed\] states no value"),
+        (TABLE, FIXED_VALUE, "which is not classified 'fixed'"),
+        (
+            TABLE.replace('max_len = "setting"', 'max_len = "fixed"'),
+            FIXED,
+            "arguments.max_len is 'fixed'; an argument is fixed for one command",
+        ),
+        (TABLE, '\n[fixed]\ngrain = "session"\n', "fixed is not a table of commands"),
+        (TABLE, "", "'fixed' is missing"),
+    ],
+)
+def test_a_fixed_row_and_its_stated_value_go_together(earlier, text, fixed, fault):
+    root, _, _ = earlier
+    with pytest.raises(ImportRefused, match=fault):
+        _table(root, text, fixed=fixed)
