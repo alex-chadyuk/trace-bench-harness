@@ -6,7 +6,7 @@ from pathlib import Path
 from .. import coords
 from ..bench import call, pins
 from ..cli import add_group
-from ..importer import classify, dryrun, entries, index, source, targets
+from ..importer import classify, dryrun, entries, index, reruns, source, targets
 from ..scenarios import structure
 from ..transfer import local, objectstore
 
@@ -105,6 +105,7 @@ def _run_dry_run(args):
     importing = entries.Import(
         source.load(args.root, args.name),
         classify.load(args.root, args.name),
+        reruns.load(args.root, args.name),
         args.tree,
         args.held,
     )

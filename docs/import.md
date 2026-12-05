@@ -13,10 +13,8 @@ carry, under the earlier names.
   and the earlier harness's own tables. The import reads tracked files of that commit and
   nothing else.
 - `classification.toml`: what each argument of the earlier harness is to this one. The owner
-  ruled on it twice on 2026-12-04 and on its last two open rows on 2026-12-05. One question
-  is open, found when the reference method's family was written: whether `cells_sequences`
-  may be a setting the validation read was not given (below, *The reference method and its
-  baselines*).
+  ruled on it twice on 2026-12-04 and on every row left open since on 2026-12-05. No
+  question is open.
 
 ## The classification
 
@@ -150,8 +148,11 @@ the entry (CausalRCA is two roster entries); `phase` names a step; `extras` is m
 The roster and the targets are a tracked table, `rootcause-targets.toml`, beside the
 classification: 18 roster entries, 59 landed configurations, checked against the tag by
 `tbh import targets`. **Nothing of the root-cause scenario is imported yet:** its entry
-writer comes next, and three things it needs are proposed in that document for the owner to
-rule on.
+writer comes next. Of the three things it needs, the owner approved two on 2026-12-05 (one
+per-trace entry per roster entry; the graph axis of CausalRCA) and asked for the third to be
+looked into before ruling: the rows a score file holds that are no run of its arm. That
+account, and what is proposed for the root-cause baselines, is the last section of that
+document.
 
 ## From a landed cell to an entry
 
@@ -222,8 +223,9 @@ it pushed to its object store it did track a manifest (`artifacts.json`,
 size and the SHA-256 of its bytes, and never a location. Where such a manifest names a
 prediction file, the entry carries that hash (`hashed: by the predecessor`), whether or not
 the import holds the file, and names the manifest among its source records. A file that no
-manifest names is hashed at the import, if it is held, and the entry says so; a file that is
-neither is `held: false` with the reason.
+manifest names is hashed at the import, if it is held, and the entry says so. A file that is
+neither, of a read that was made again, is the re-run's and the entry says that (below, *A
+read that was made again*). Any other file is `held: false` with the reason.
 
 Three families are written, and they are every landed cell of the structure scenario: **the
 floors**, **the external methods**, and **the reference method with its baselines**. A cell
@@ -369,12 +371,12 @@ budget and say `no budget stated`.
 the writer compares the test read with the value at the entry's grain: 1,130 entries hold
 another validation value in their freeze. The Shapley probe has a sample of its own
 (`shapley_sequences`), the same at validation and at test: its 45 cells above the smallest
-rung record no difference. **One question is open.** `cells_sequences` is an argument of the
-test read only. The sweep has none: on validation it keeps every per-sequence matrix, which
-is what the test read's value (0, in every record) asks for. The writer counts a setting
-that only one read was given as a difference, so `two reads` counts all 1,540 entries until
-the owner rules; the proposal is to list `cells_sequences` beside `num_sequences` among the
-settings that may differ.
+rung record no difference. `cells_sequences` is an argument of the test read only. The sweep
+has none: on validation it keeps every per-sequence matrix, which is what the test read's
+value (0, in every record) asks for. The writer counts a setting that only one read was
+given as a difference. The owner ruled on 2026-12-05 that this one may differ so: the table
+lists `cells_sequences` beside `num_sequences`, and each of the 1,540 entries says in its
+freeze that the validation read was not given it.
 
 **How the links came out,** over the 1,540 cells:
 
@@ -393,6 +395,12 @@ and the cell's table is the one that holds its rows: the table itself, among the
 and only if its bytes have the hash the freeze states, lists the arm, the path and the grain
 of every row. 80 cells, 20 tables.
 
+**Ruled.** The owner approved on 2026-12-05, as proposed, the three things this family's
+writer does that no earlier family needed: the link by what a read itself names (the 460
+test reads by their cell, the 270 validation reads by their probe and grain); a validation
+table's own rows as what tells two tables of one grain apart (the 80 cells above); and the
+planned budget as 12,000 training steps.
+
 **The unscored block** of an entry holds the lab's diagnostics from its score record (the
 oracle's regime, recall by lag, the memory estimate, the budget, the fitted cut of a
 `shipped` entry), its freeze cell, the counts its test read states of itself, and the
@@ -403,8 +411,16 @@ manifest, under the folder its test read wrote to, so every entry carries hashes
 harness recorded (`hashed: by the predecessor`). They are 2,620 distinct files, 10.94 GiB;
 the ranking of an arm and path is one file for its `frozen` and its `shipped` entry. None is
 held on the laptop in the layout the import reads. The 1,240 files of the two smallest
-rungs (494 MB) were fetched from their replicas' output folders into the staging store on
-2026-12-05; each has the hash its manifest states.
+rungs (494 MB) were fetched from their replicas' output folders into the laptop's staging
+folder on 2026-12-05; each has the hash its manifest states.
+
+**All 2,620 are in the private staging store** since 2026-12-05, at the owner's word of that
+day. Each was copied inside the object store, from the output folder of the replica its test
+read names to its content address, and the store was asked for the SHA-256 of what it had
+written: in 2,620 of 2,620 it is the hash the tracked manifest states. Read back: the store
+lists 2,940 objects where it listed 320, every one of the 2,620 at its manifest's size, and
+40 of them, the five largest and 35 drawn over all five rungs, were downloaded and hashed
+on the laptop: 40 of 40 equal.
 
 ## Study families
 
@@ -421,6 +437,37 @@ baselines, and the context family holds five more arms of the reference method: 
 written. The view-order and sensitivity folders hold no landed cell and no score file: the
 first is a statistic of the data with no method behind it, the second is validation reads
 from which nothing was frozen. Nothing of those two becomes an entry.
+
+## A read that was made again
+
+A landed result whose prediction files are held nowhere cannot be re-scored or published.
+Where the owner allows it, the earlier harness's own command is run again, at the commit the
+landed read recorded and with every argument it recorded. The owner ruled on 2026-12-05 how
+such a file is recorded.
+
+- **A tracked table states the re-run,** `reruns.toml` beside the classification, because
+  the import reads tracked files of one commit of the earlier repository and a re-run is not
+  among them: the replica it ran on, its command, the commit it ran at, the hash of the
+  manifest it wrote, why it was made, and for each landed read it repeats the folder that
+  read recorded writing to, the folder the re-run wrote to, its times, and each prediction
+  file with the hash and size its manifest states.
+- **The writer takes a re-run's file last:** only where no tracked manifest names the landed
+  file and the landed file is not held. The entry then carries the hash the re-run's manifest
+  states and `hashed: from a re-run`, the third value of that field. It gains a step,
+  `re-run`, with the replica as its place, the re-run's times and commit, and the hash of
+  its manifest; its unscored block names the re-run and the folder it wrote to. The landed
+  read stays the entry's test read, and nothing else of the entry changes.
+- **A re-run is not the landed run, and its file is taken only if it is shown to be the
+  landed result's.** The check `re-runs` counts every file of a re-run that the dry run did
+  not, on the host it ran on, score again to the landed score exactly and find to be, with
+  its entry's ranking cut at the imported cut, the saved prediction. A host that holds no
+  truth shows neither and counts the file; the import passes with none. If one differs,
+  none is taken: no entry is proposed before every count is zero.
+
+One re-run is listed: the start view's floors, 10 reads and 40 files (xs and s, five seeds).
+Its read of each corpus was given the arguments the landed read recorded, the same value for
+each, but for those that say where a run was made: checked for all ten against the tag's
+records when the table was written.
 
 ## The dry run
 
@@ -454,6 +501,7 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `table parity` | a number of the earlier harness's tables that the entries do not give back, bit for bit: a seed's value, or the five-seed mean, spread or a quantile this harness computes. Also an entry that no table holds a row of |
 | `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly |
 | `inventory` | a prediction file that a tracked manifest of the earlier harness names and that is not in the staging store under the hash the manifest states, or a held file that is not the content its manifest names |
+| `re-runs` | a prediction file of a read that was made again which this dry run did not show to be the landed result's: scored again here it gives the landed score exactly, and its entry's ranking, cut at the imported cut, is its prediction |
 
 The earlier harness wrote more than one table from the same results (the external
 methods' rows are in none of the main tables). `table parity` finds a table by its own run
@@ -482,19 +530,23 @@ checks it against the listed hash, and puts it in the staging store; the dry run
 again. An entry whose file is not staged does not land, so the dry run cannot pass around a
 missing file.
 
-On the tag (2026-12-05), on the laptop: the floors' and the external methods' files as
-before, and of the reference family the files of the two smallest rungs in the staging
-store. 1,720 landed cells (1,110 of the main results, 210 of the start view, 400 of the
+On the tag (2026-12-05), on the laptop, with a staging folder that holds the floors' and
+the external methods' files and, of the reference family, the files of the two smallest
+rungs. 1,720 landed cells (1,110 of the main results, 210 of the start view, 400 of the
 context family), and **every one is walked**: `not walked` is 0 of 1,720. The command exits
 with status 1, on two things that are not faults of the writer.
 
-- **The reference family's files of rungs m, l and xl are not staged:** 1,620 names of 810
-  entries, 1,380 distinct files, 10.48 GiB. `inventory` counts the 1,620, `landing` the 810
-  entries, which do not land without their files, and `closure` their 1,620 score files.
-  The laptop has no room for them: the whole dry run is for a host with disk and truth.
-- **`two reads` counts 1,540:** the open question on `cells_sequences`, above.
+- **The reference family's files of rungs m, l and xl are not in the laptop's staging
+  folder:** 1,620 names of 810 entries, 1,380 distinct files, 10.48 GiB. `inventory` counts
+  the 1,620, `landing` the 810 entries, which do not land without their files, and
+  `closure` their 1,620 score files. They are in the private staging store (above), and the
+  laptop has no room to fetch them: the whole dry run is for a host with disk and truth.
+- **`re-runs` counts 40 of 40 on a run that scores nothing again.** With the truth of rungs
+  xs and s held, the dry run's own functions, over the 20 entries of the start view's
+  floors, count 0 of 40 (below).
 
-Every other count is zero.
+Every other count is zero, `two reads` among them since the ruling on `cells_sequences`: 0
+of 1,720.
 
 - 910 entries land: the 120 floors, the 60 of the external methods, and the 730 of the
   reference family at xs and s (380 of the main results, 190 of the start view, 160 of the
@@ -503,18 +555,29 @@ Every other count is zero.
   `one conditions` 182 groups of five seeds.
 - `table parity` compared 7,336 numbers of the earlier harness's own tables with all 1,720
   written entries, rung xl included: none differs.
-- `cut parity` compared 670 entries whose two files are in reach and that have a cut value.
+- `cut parity` compared 690 entries whose two files are in reach and that have a cut value:
+  the 20 of the start view's floors among them, since the re-run.
 - `re-scoring` compared 1,660 files with truth held for rungs xs and s, in a second run of
   about three hours: both scored objects of the 100 floor and external entries there and of
   the 730 entries of the reference family. Every one gives its landed score back exactly.
-  Rungs m, l and xl of the reference family, and l and xl of the floors, wait for a host
-  that holds their truth.
+  On a replica that holds the truth of rung l (the owner's, 2026-12-05, at `main` of that
+  morning): the 40 floor files of rung l, none differing. Rungs m, l and xl of the
+  reference family, and xl of the floors, wait for a host that holds their truth.
 - 108 first benchmarking conditions were declared, one for each roster entry and block
   among the landed entries. With every entry landed there are 222: the 32 of the floors and
   the external methods, and 19 roster entries of the reference family at both grains on five
   rungs.
 - Of the 3,440 prediction files, 3,160 carry a hash the earlier harness recorded, 240 were
-  hashed at the import and 40 are not held (the start view's floors).
+  hashed at the import and 40 are a re-run's (the start view's floors). None is `held:
+  false`.
+- **The start view's floors were run again** on a replica (the owner's, 2026-12-05). The 40
+  files it wrote are each the content its manifest states. Read through the re-runs table
+  by the writer, with the truth of xs and s held: 20 entries, 40 files `from a re-run`, each
+  entry with a step that names the replica; `cut parity` 0 differing of 20; `re-scoring` 0
+  differing of 40; `re-runs` 0 of 40. Every file gives the landed score exactly. Those three
+  counts are from the dry run's own functions run over the 20 entries alone, not from a
+  whole dry run with truth, which takes about three hours on the laptop. The 40 files are
+  in the laptop's staging folder and not yet in the private staging store.
 - 1,660 entries hold a validation value of a setting in their freeze: `num_sequences` in
   1,250, and `cells_sequences` (not given to the validation read) in the 1,540 of the
   reference family.
