@@ -14,7 +14,8 @@ a count that must be zero:
     digest           an entry that does not sit under the digest of its own conditions, or
                      that a second writing of the import does not reproduce byte for byte
     one conditions   a roster entry that sits under more than one conditions digest at one
-                     rung and grain, so that its seeds do not form one cell
+                     rung and grain of the main results, or of one study family, so that
+                     its seeds do not form one cell
     two reads        an entry whose validation read and test read were given different
                      values of a setting that the classification does not list as one that
                      may differ between them
@@ -95,7 +96,7 @@ PER_SEQUENCE = (
     "1 produces per-sequence predictions"
 )
 ROOT_CAUSE = "the root-cause scenario is not imported yet"
-STUDY = "study family not imported yet: {folder}"
+STUDY = "under no landed cell of the study family {folder}"
 # A string that reads as a place on a machine, a device or a host. A path of the earlier
 # repository is relative and is none of these.
 _PLACES = (
@@ -162,25 +163,28 @@ def table_differences(importing, written):
     written entries do not give back, each named, and how many were compared. A table cell
     with no written entry belongs to a family that is not imported yet and is passed over."""
     by_cell = {}
-    for document, _ in written:
+    for document, facts in written:
         where = document["coordinates"]
         key = (
+            facts["results"],
             f"{where['rung']}/{where['variant']}",
             f"{where['entry']}/{document['conditions']['grain']}",
         )
-        by_cell.setdefault(key, {})[f"{key[0]}/seed={where['seed']}"] = document
+        by_cell.setdefault(key, {})[f"{key[1]}/seed={where['seed']}"] = document
     differing, compared = [], 0
     folder = importing.tree(writing.SCENARIO) / TABLES
-    for corpus_family, cell in sorted(by_cell):
+    for results, corpus_family, cell in sorted(by_cell):
+        # a study family's tables sit beside the main ones, under its own suffix
         name = corpus_family.replace("/", "-")
-        table_file = folder / name / f"{name}.json"
-        what = f"{name}: {cell}"
+        table_folder = name + results.removeprefix(writing.MAIN)
+        table_file = folder / table_folder / f"{name}.json"
+        what = f"{table_folder}: {cell}"
         if not table_file.is_file():
-            differing.append(f"{what}: the tag holds no table {name}")
+            differing.append(f"{what}: the tag holds no table {table_folder}")
             continue
         with open(table_file, encoding="utf-8") as handle:
             row = json.load(handle)["cells"].get(cell)
-        entries = by_cell[(corpus_family, cell)]
+        entries = by_cell[(results, corpus_family, cell)]
         if row is None or sorted(row["corpus_ids"]) != sorted(entries):
             differing.append(f"{what}: the table's seeds are not the entries' seeds")
             continue
@@ -209,7 +213,8 @@ def _build(importing):
     """Every cell of the main results: `(written, reasons)`, where `written` is
     `[(document, facts)]` and `reasons` is `{a cell's path: why it is not imported}`."""
     written, reasons = [], {}
-    for folder in writing.cells(importing.tree(writing.SCENARIO)):
+    tree = importing.tree(writing.SCENARIO)
+    for folder in writing.cells(tree, writing.result_folders(importing.source)):
         try:
             written.append(writing.entry(importing, folder))
         except writing.NotImported as reason:
@@ -222,17 +227,14 @@ def _reason(path, scenario, importing, cell_reasons, imported_cells):
     accounts for it."""
     if scenario != writing.SCENARIO:
         return ROOT_CAUSE
-    tree = importing.source.trees[scenario]
-    top = Path(path).relative_to(tree).parts[0]
-    if top != writing.MAIN:
-        return STUDY.format(folder=top)
     for parent in Path(path).parents:
         cell = parent.as_posix()
         if cell in cell_reasons:
             return cell_reasons[cell]
         if cell in imported_cells:
             return PER_SEQUENCE if Path(path).name == "seqscore.json" else None
-    return None
+    top = Path(path).relative_to(importing.source.trees[scenario]).parts[0]
+    return STUDY.format(folder=top) if top != writing.MAIN else None
 
 
 def rescoring_differences(written, rescore):
@@ -384,7 +386,8 @@ def run(importing, out, staging, now, rescore):
         elif again.get(facts["cell"]) != canon.canonical(document):
             unstable.append(facts["cell"])
         where = document["coordinates"]
-        key = (where["rung"], where["variant"], where["entry"], document["conditions"]["grain"])
+        grain = document["conditions"]["grain"]
+        key = (facts["results"], where["rung"], where["variant"], where["entry"], grain)
         groups.setdefault(key, set()).add(folder_digest)
     check("digest", unstable, len(landed))
     check(

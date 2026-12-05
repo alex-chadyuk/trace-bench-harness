@@ -18,8 +18,15 @@ validation reads another value of a setting (a smaller sample): each such settin
 the entry's freeze with the validation read's value, and the classification lists the
 settings that may differ so (`[validation]`).
 
-One family is written so far: the floors. A cell of another family is listed as not
-imported, with that as its reason.
+One family is written so far: the floors, in the main results and in every study family
+that holds them. A cell of another family is listed as not imported, with that as its
+reason.
+
+The earlier harness kept its main results in one folder of its tree and each study family
+in a folder beside it (`results`, `results-start`, ...). An entry of a study family is
+written like any other: it sits at the same coordinates as the main result of its roster
+entry and at other conditions, so neither supersedes the other. It sets no benchmarking
+conditions.
 """
 
 from __future__ import annotations
@@ -231,9 +238,18 @@ class Import:
         return reading.run(folders[0])
 
 
-def cells(tree):
-    """Every landed cell of a structure tree's main results, as sorted folders."""
-    return sorted(path.parent for path in (Path(tree) / MAIN).rglob(ANNOTATE))
+def result_folders(source):
+    """The folders of a tree that hold landed results: the main results and one per study
+    family, in the order the import's source lists them."""
+    return [name for name in source.exported if name == MAIN or name.startswith(f"{MAIN}-")]
+
+
+def cells(tree, folders):
+    """Every landed cell of a structure tree under the named result folders, as sorted
+    folders."""
+    return sorted(
+        path.parent for folder in folders for path in (Path(tree) / folder).rglob(ANNOTATE)
+    )
 
 
 def score_files(importing):
@@ -360,7 +376,8 @@ def entry(importing, cell_folder):
     name, _, cell_grain = cell.rpartition("/")
     arm, path, cut = name.rsplit("/", 2)
     corpus = f"{annotate['rung']}/{annotate['variant']}/seed={annotate['seed']}"
-    corpus_folder = tree / MAIN / corpus
+    results = cell_folder.relative_to(tree).parts[0]  # the main results, or a study family's
+    corpus_folder = tree / results / corpus
     _agree(f"{what}: grain", cell_grain, grain)
     _agree(f"{what}: corpus", annotate["corpus_id"], corpus)
     _agree(
@@ -545,7 +562,8 @@ def entry(importing, cell_folder):
     facts = {
         "cell": reading.path(cell_folder),
         "family": family,
-        "main_results": True,  # an entry of a study family sets no benchmarking conditions
+        "results": results,
+        "main_results": results == MAIN,  # a study family's entry sets no benchmarking conditions
         "held": {scored_object: file for scored_object, (_, file) in held.items()},
         "wrote": {
             scored_object: f"{str(wrote).rstrip('/')}/{HELD_FILES[scored_object].format(**names)}"

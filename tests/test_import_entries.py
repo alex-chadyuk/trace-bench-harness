@@ -11,6 +11,7 @@ another family, a per-sequence score and a root-cause score."""
 
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -154,6 +155,21 @@ class Earlier:
 
     def work(self, seed, step):
         return f"out/floors-xs-s{seed}/{step}"
+
+    def study(self, name, **settings):
+        """Add a study family beside the main results: the same cells, read again with other
+        settings, in a result folder and a tables folder of its own."""
+        tree = self.folder / STRUCTURE
+        shutil.copytree(tree / "results", tree / name)
+        for record in (tree / name).rglob("run/arguments.json"):
+            if json.loads(record.read_text())["command"] == "floors":
+                _edit(record, lambda d: d["arguments"].update(settings))
+        suffix = name.removeprefix("results")
+        shutil.copytree(tree / "tables" / "xs-latent", tree / "tables" / f"xs-latent{suffix}")
+        source_file = self.root / "imports" / NAME / "source.toml"
+        source_file.write_text(
+            source_file.read_text().replace('"results", ', f'"results", "{name}", ')
+        )
 
     def manifest(self, seed, arm, change=None, name="floors-artifacts.json"):
         """Track a manifest, as the earlier harness wrote one for a pushed run folder, that
@@ -831,3 +847,49 @@ def test_the_staging_store_may_be_an_object_store_location(earlier, monkeypatch,
     # kept by content hash, so files of equal content are one object
     assert 0 < len([path for path in kept.rglob("*") if path.is_file()]) <= 20
     assert "     0  inventory (of 20)" in capsys.readouterr().out
+
+
+def test_a_study_familys_floors_are_entries_at_their_own_conditions(earlier):
+    earlier.study("results-start", ordering="start")
+    report = earlier.dry_run("a")
+    assert set(_counts(report).values()) == {0} and report["passes"] is True
+    assert (report["cells"], report["entries"]) == (22, 20)
+    # a cell of the main results and its study twin are two groups of five seeds
+    assert report["checks"]["one conditions"]["of"] == 4
+    assert report["checks"]["table parity"]["of"] == 2 * 2 * 9
+    # the study's entries set no benchmarking conditions
+    assert report["checks"]["benchmarking conditions"]["of"] == 2
+    assert report["benchmarking_conditions_declared"] == 2
+    importing = earlier.importing()
+    tree = earlier.folder / STRUCTURE
+    cell = "xs/latent/seed=0/floor/bigram/none/frozen/request"
+    main, main_facts = entries.entry(importing, tree / "results" / cell)
+    study, study_facts = entries.entry(importing, tree / "results-start" / cell)
+    assert (main_facts["main_results"], study_facts["main_results"]) == (True, False)
+    # the same coordinates, other conditions: both are current and neither supersedes
+    assert main["coordinates"] == study["coordinates"]
+    assert study["conditions"]["settings"] == SETTINGS | {"ordering": "start"}
+    assert main["conditions_digest"] != study["conditions_digest"]
+    folders = {
+        path.parent.name
+        for path in (earlier.tmp / "out-a" / "record").rglob("conditions.json")
+        if "_declared" not in path.parts
+    }
+    assert folders == {main["conditions_digest"], study["conditions_digest"]}
+    block = declared.Block(
+        "structure", "0.3.0", "xs", "latent", "request", "floor/bigram/none/frozen"
+    )
+    _, declaration = declared.current(earlier.tmp / "out-a", block)
+    assert declaration["conditions_digest"] == main["conditions_digest"]
+
+
+def test_a_study_family_with_no_table_of_its_own_is_counted(earlier):
+    earlier.study("results-start", ordering="start")
+    (earlier.folder / STRUCTURE / "tables" / "xs-latent-start" / "xs-latent.json").unlink()
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    assert counts.pop("table parity") == 2 and set(counts.values()) == {0}
+    assert (
+        "the tag holds no table xs-latent-start"
+        in (report["checks"]["table parity"]["examples"][0])
+    )
