@@ -261,8 +261,8 @@ topology and is labelled as topology-informed.
 
 **classification** (this harness). The table that says what each argument of the earlier
 harness is to this one: a setting, a chosen value, the cut, a coordinate, the name of an
-entry, mechanics, and so on (`imports/<import>/classification.toml`). It decides what adapter
-version 0 calls a setting.
+entry, a *fixed (class)* fact, mechanics, and so on (`imports/<import>/classification.toml`).
+It decides what adapter version 0 calls a setting.
 
 **client** (benchmark). A simulated browser. Its operations are the roots of requests. It is
 not a deployed service and never a root-cause candidate.
@@ -488,6 +488,12 @@ is truth only when the cause's recorded parent is the effect. See also
 **five-seed summary** (this harness). Mean, sample standard deviation and the 10th, 50th and
 90th percentiles of a metric over the five seeds of a cell. The harness computes it and checks
 it bit for bit against the benchmark's own headline function.
+
+**fixed (class)** (this harness). A class of the *classification*: an argument of the earlier
+harness that changes the result and has one value in every record of its command, such as the
+grain of the view the *backbone* is trained on (`session`). The table states the value and the
+import stops at a record that holds another. It is a fact of adapter version 0 and is in no
+entry's conditions; an entry that depends on it names it in its unscored block.
 
 **fixed settings** (this harness). The settings a plan gives one value. With the grain and the
 data they are the entry's conditions.
@@ -908,8 +914,9 @@ token pair occurs at all in the sample a read probed. No cut can recall more.
 starts, of the configuration the runtime reports with what the harness asked for.
 
 **reading** (method: reference). How a trace's cut sample graph credits services with a
-failure: `hop1`, `hop0` or `source`. Each reading is scored separately and is a row of its
-own.
+failure: `hop1`, `hop0` or `source`. Each reading is scored separately and was a row of its
+own in the earlier harness. In this harness a reading is a setting, and `hop0` is the *target
+configuration* of every arm that has readings.
 
 **readout** (method: CausalNET). Which of CausalNET's outputs is taken as the score:
 `shipped`, the probability its code saves, or `gated`, the paper's formula over the trained
@@ -1044,7 +1051,7 @@ of one stitched session (session grain).
 
 **series (latency)** (method: CausalRCA). Which per-service latency series CausalRCA is
 trained on: `latency-50` (the median) or `latency-95` (the 95th percentile). Each is a row of
-its own.
+its own, and in this harness a roster entry of its own.
 
 **series (result)** (earlier harness). A sub-row of a root-cause arm with a folder and a score
 of its own: a reading of the reference method (`hop0`, `hop1`, `source`, each also as
@@ -1156,6 +1163,12 @@ values; in the earlier harness, a validation run over a grid and the command of 
 
 **table parity** (this harness). A check of the import's dry run: the imported entries give
 back every number of the earlier harness's own tables, bit for bit.
+
+**target configuration** (this harness). For a root-cause roster entry on one axis, the one
+landed configuration of the earlier harness that is the entry's benchmarking conditions at
+version 0 (owner's ruling, 2026-12-05). An arm's other landed configurations are the same
+roster entry at other conditions: in the record and in no comparison table. For the arms that
+read the reference method's sample graph it is the `hop0` reading with no subtraction.
 
 **tau** (earlier harness). The threshold of the frozen cut, applied strictly: an edge is kept
 when its score is above it. This harness says *cut*.

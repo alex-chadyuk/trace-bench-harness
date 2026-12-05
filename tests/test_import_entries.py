@@ -70,6 +70,8 @@ sweep_dir = "mechanics"
 
 [validation]
 differs = []
+
+[fixed]
 """
 ARMS = ("floor/bigram", "floor/topology")
 CUTS = {"floor/bigram": 0.0, "floor/topology": 0.07}

@@ -9,7 +9,8 @@
 # row, and every dropped row that could hide a setting, was read against the earlier
 # harness's source and plans at the imported commit; on 2026-12-04 the rows still open were
 # read again, against the source, the records and the earlier tables. The owner ruled on
-# the table twice on 2026-12-04, the second time in the review of pull request #10. Under
+# the table twice on 2026-12-04, the second time in the review of pull request #10, and on
+# 2026-12-05 on the two rows that were then still open. Under
 # `[[review]]` each item says what was `found`, then either what was `ruled` or the
 # `question` still open with what is `proposed`. A row under an open question is not
 # settled, and no entry that depends on it is proposed.
@@ -23,6 +24,8 @@
 #   sweep        the values a validation sweep ran over: not carried by an entry
 #   coordinate   names the corpus or the split
 #   grain        the grain, one of an entry's conditions
+#   fixed        changes the result and has one value in every record of its command: a
+#                fact of version 0, stated under [fixed] and in no entry's conditions
 #   entry        names the roster entry, the cell or the scored object
 #   scoring      an argument of a score-side command: not carried; the score names its file
 #   provenance   names an earlier record or file: carried as a source record where tracked
@@ -76,11 +79,8 @@ warmup_steps = "setting"
 weight_decay = "setting"
 # root-cause ranking
 cap = "setting"
-extras = "setting"                  # what the export adds to a case folder
-phase = "setting"
 reading = "setting"
 select = "setting"
-series = "setting"
 subtract = "setting"
 
 # --- chosen on validation, and what was swept ----------------------------------------------
@@ -119,11 +119,13 @@ cell = "entry"
 floor_cell = "entry"
 method = "entry"
 noise = "entry"                     # fixed by the entry's path (changed 2026-12-03; was chosen)
+phase = "entry"                     # names a step, not a setting (ruled 2026-12-05; was setting)
 probe = "entry"
 probe_arms = "entry"
 reference_cell = "entry"
 row = "entry"
 rows = "entry"
+series = "entry"                    # two series, two roster entries (ruled 2026-12-05; was setting)
 
 # --- score-side arguments -------------------------------------------------------------------
 bootstrap_b = "scoring"
@@ -159,6 +161,7 @@ cpu_work = "mechanics"
 dest = "mechanics"
 device = "mechanics"
 entropy_order = "mechanics"         # the order of a diagnostic; no result reads it (was setting)
+extras = "mechanics"                # what the export adds to a case folder (2026-12-05; was setting)
 freezes_dir = "mechanics"
 gpu_work = "mechanics"
 harness_root = "mechanics"
@@ -207,6 +210,12 @@ guidance = "sweep"                  # the largest guidance swept, not a chosen v
 [commands."structure.discover"]
 per_lag_files = "mechanics"         # how many per-lag files the method step wrote, for diagnostics
 
+[commands."structure.prepare"]
+grain = "fixed"                     # the grain of the view the sequence model is trained on
+
+[commands."structure.pretrain"]
+grain = "fixed"
+
 [commands."structure.seqscore"]
 max_lag = "scoring"
 
@@ -225,6 +234,15 @@ taus = "cut"                        # one value at the test read: the frozen cut
 # listed here keeps the import from passing (owner's ruling, 2026-12-04).
 [validation]
 differs = ["num_sequences"]
+
+# The one value of each `fixed` argument, by command. `tbh import classify` stops at a record
+# of the command that holds another value or does not carry the argument (owner's ruling,
+# 2026-12-05).
+[fixed."structure.prepare"]
+grain = "session"
+
+[fixed."structure.pretrain"]
+grain = "session"
 
 # The owner's review. `found` is what the earlier harness's source, plans, records and tables
 # show (read 2026-12-03 and 2026-12-04). An item holds either what was `ruled`, with its
@@ -387,7 +405,7 @@ score's own output, and the re-scoring check reads the arguments from there. Whe
 scores are imported, the import first checks that each score file states its rule; if it does \
 not, `rule` is carried then."""
 
-# --- open, with a proposal --------------------------------------------------------------------
+# --- ruled on 2026-12-05: the two items the second rulings had left open ----------------------
 [[review]]
 arguments = ["grain"]
 found = """What the ruling on `grain` leaves. The earlier harness trains one sequence model per corpus, \
@@ -400,23 +418,18 @@ vocabulary is not the size the model was trained with. The value changes every r
 reads the model, the earlier plans fix it and never vary it, and nothing chose it on \
 validation. The table still classifies it by name, as the entry's grain, which is wrong for \
 these two commands."""
-question = """What records the grain of the training view at version 0, and what is a version 1 program told \
-when it trains a model that entries of both grains read?"""
-proposed = """(a) At version 0 it is a fact of the version, neither a setting nor part of an entry's name: \
-every roster entry that reads the sequence model read one trained on the session view of its \
-`ordering`. The classification gets a class for exactly that, `fixed`: an argument that \
-changes the result and has one value in every record of its command. The table states the \
-value (`session`, for `prepare` and `pretrain`), `tbh import classify` stops at a record that \
-holds another, the import's description of version 0 states it, and an entry that reads the \
-model names the training view in its unscored block, read from its training record. It is not \
-in the conditions, so it moves no address. A setting named `grain` is not proposed: by the \
-ruling that name is the condition's. (b) At version 1 the argument keeps the one meaning it \
-has in the earlier harness: `--grain` is the grain of the view the step is given. For a read \
-that is the entry's grain. For the training of a shared model it is the grain of the view the \
-adapter's declaration names for that model (`session`, for the reference method), so the \
-training view belongs to the adapter's declaration and changes only with its version; a study \
-of the training view would add a setting, and so a new version. This fills in the plan's \
-design of the train stage and changes nothing in the PRD."""
+ruled = """2026-12-05: accepted as proposed. (a) At version 0 the grain of the training view is a \
+fact of the version, neither a setting nor part of an entry's name: every roster entry that reads \
+the sequence model read one trained on the session view of its `ordering`. The class `fixed` is \
+for exactly that: an argument that changes the result and has one value in every record of its \
+command. The table states the value under `[fixed]` (`session`, for `prepare` and `pretrain`), \
+`tbh import classify` stops at a record that holds another, the import's description of version 0 \
+states it, and an entry that reads the model names the training view in its unscored block, read \
+from its training record. It is in no entry's conditions and moves no address. (b) At version 1 \
+`--grain` is the grain of the view a step is given: the entry's grain for a read, and for the \
+training of a shared model the grain of the view the adapter's declaration names for that model \
+(`session`, for the reference method). The training view changes only with the adapter's version; \
+a study of it would add a setting, and so a new version."""
 
 [[review]]
 arguments = ["phase", "reading", "select", "series", "subtract", "cap", "extras", "axis"]
@@ -441,25 +454,20 @@ separately scored case-level configurations under 17 arm folders, 36 of them und
 arms of (2); 8 per-trace score files; 4 graph-axis configurations of CausalRCA. (6) CausalRCA \
 takes one latency series; the earlier plan registered two rows, one per series, before any \
 read, and neither the plan nor the method's paper names one of them."""
-question = """Which one configuration of each arm, on each axis, is version 0's, and what are the other \
-landed configurations to the record?"""
-proposed = """One target configuration per roster entry and axis. It is the entry's benchmarking conditions \
-at version 0, and every other landed configuration of the arm is the same roster entry at \
-other conditions: in the record and in no comparison table, as the start-view floors are. The \
-roster is then the earlier registry's arms, not their readings. (a) The published arms and the \
-rule control: the one landed configuration, with no setting among the eight. (b) The seven \
-arms that read the sample graph: `reading = hop0` and `subtract = none`, with `select = \
-window` and `cap = 500` at the case level and `select = post-nonok` and `cap = 0` per trace. \
-`hop1`, `source` and the subtracted rankings are other conditions of the same entry. (c) \
-CausalRCA: two roster entries, one per series. (d) Classes: `reading`, `subtract`, `select` \
-and `cap` stay settings; `series` names the entry; `phase` names a step (`post` the scored \
-probe, `pre` the input of a subtracted ranking) and is no setting; `extras` becomes mechanics, \
-since what an arm reads is declared by its adapter; `axis` stays as it is, naming the scored \
-object. (e) The import states the targets in a table of its own; the dry run declares exactly \
-those as first benchmarking conditions and stops at an arm with several landed conditions and \
-no target. Three choices inside this are the owner's, each set out in the document with its \
-evidence: `hop0` or the as-landed `hop1` for the two arms landed before 2026-10-31 (proposed: \
-`hop0`); one CausalRCA entry or two (proposed: two); and `hop0` or `source` as the target \
-reading (proposed: `hop0`, which the earlier plan fixed before the context arms were read; a \
-target is not chosen again on results). Nothing is imported from the root-cause scenario \
-before the owner has ruled on these and its roster is written."""
+ruled = """2026-12-05: accepted as proposed, with the proposed answer to each of the three \
+choices. One target configuration per roster entry and axis: it is the entry's benchmarking \
+conditions at version 0, and every other landed configuration of the arm is the same roster entry \
+at other conditions, in the record and in no comparison table, as the start-view floors are. The \
+roster is the earlier registry's arms, not their readings. (a) The published arms and the rule \
+control: the one landed configuration, with no setting among the eight. (b) The seven arms that \
+read the sample graph, `rca/trace` and `rca/trace-core` among them: `reading = hop0` and \
+`subtract = none`, with `select = window` and `cap = 500` at the case level and `select = \
+post-nonok` and `cap = 0` per trace. `hop1` (which the first two arms landed with), `source` and \
+the subtracted rankings are other conditions of the same entry. (c) CausalRCA is two roster \
+entries, one per series. (d) `reading`, `subtract`, `select` and `cap` stay settings; `series` \
+names the entry; `phase` names a step (`post` the scored probe, `pre` the input of a subtracted \
+ranking) and is no setting; `extras` is mechanics, since what an arm reads is declared by its \
+adapter; `axis` names the scored object. (e) The import states the targets in a table of its own; \
+the dry run declares exactly those as first benchmarking conditions and stops at an arm with \
+several landed conditions and no target. The account is `docs/import-root-cause.md`. Nothing is \
+imported from the root-cause scenario before its roster is written."""

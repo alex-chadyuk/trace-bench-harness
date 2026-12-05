@@ -197,6 +197,10 @@ The grain, the split and the seed are told to the program by the harness. They a
 settings: the grain is a condition of the result, and the split and the seed are coordinates.
 The seed is always the seed of the corpus the step reads, and a method that draws random
 numbers draws them from it, so that a result's seed means one thing for every algorithm.
+The grain is the grain of the view the step is given. For a read that is the entry's grain.
+A train stage whose model is read by entries of both grains is given the grain of the view
+the adapter's declaration names for that model, which changes only with the adapter's
+version.
 
 The settings file holds the adapter's declared settings and nothing else: no cut, no hash and
 no reference to validation. An adapter that emits scores writes them uncut; the harness

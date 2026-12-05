@@ -13,8 +13,8 @@ carry, under the earlier names.
   and the earlier harness's own tables. The import reads tracked files of that commit and
   nothing else.
 - `classification.toml`: what each argument of the earlier harness is to this one. The owner
-  ruled on it twice on 2026-12-04; the two rows still open carry a proposal each, and no
-  entry that depends on an open row is proposed.
+  ruled on it twice on 2026-12-04 and on its last two open rows on 2026-12-05. No row is
+  open.
 
 ## The classification
 
@@ -27,6 +27,7 @@ gives each argument of each command one class:
 | `chosen` | Kept, under its earlier name, among the freeze's chosen values |
 | `cut`, `freeze` | Kept in the entry's freeze |
 | `coordinate`, `grain`, `entry` | Say where the entry sits: its corpus, its grain, its roster entry |
+| `fixed` | A fact of version 0: it changes the result and has one value in every record of its command. The table states the value. It is in no entry's conditions; an entry that depends on it names it in its unscored block |
 | `place` | Where a step ran |
 | `provenance` | Names an earlier record; carried as a source record where that file is tracked |
 | `sweep`, `scoring` | Not carried by an entry |
@@ -38,7 +39,9 @@ fails closed. It stops, naming the fault, at:
 
 - an argument found in the tag's records that the table does not classify;
 - a row of the table that no record matches;
-- a value that would be kept in an entry and reads as a path or holds a private identifier.
+- a value that would be kept in an entry and reads as a path or holds a private identifier;
+- a record whose value of a `fixed` argument is not the one the table states, or that does
+  not carry the argument.
 
 The table's review items (`[[review]]`) say what a reading of the earlier source found, then
 either what the owner ruled or the question still open with what is proposed for it.
@@ -67,7 +70,7 @@ argument under 145 distinct names. The draft classifies all of them.
 
 Version 0 of an adapter is never run. Its settings are the ones the imported results carry,
 and the rules below go with them. Each was read from the earlier harness's source and plans
-at the imported commit, and each is the owner's ruling of 2026-12-04.
+at the imported commit, and each is the owner's ruling, of 2026-12-04 or of 2026-12-05.
 
 - **The seed is a coordinate, not a setting.** `seed` is one name with three meanings there.
   In the freeze and fetch commands it is the corpus's seed. In the floors and the external
@@ -84,6 +87,16 @@ at the imported commit, and each is the owner's ruling of 2026-12-04.
   `grain` names, with `ordering`, the view of the corpus the command opens. An entry's
   conditions hold the grain its test read was made at, and the validation read must have
   been made at the same one: the grain is never a setting that differs on validation.
+- **The sequence model is trained on the session view.** The earlier harness trains one
+  sequence model per corpus and every roster entry that reads it does so at both grains: all
+  35 `prepare` and all 35 `pretrain` records say `grain = session`, in the main results and
+  in the start-view family. The training view's ordering is the entry's own `ordering`. So
+  for those two commands the argument is no entry's grain. It is classified `fixed`: the
+  table states `session`, `tbh import classify` stops at a record that holds anything else,
+  and an entry that reads the model names its training view in its unscored block. It is in
+  no entry's conditions and moves no address. At version 1, `--grain` is the grain of the
+  view a step is given: the entry's grain for a read, and for the training of a shared model
+  the grain of the view its adapter declares, which changes only with the adapter's version.
 - **`num_sequences` is the test read's value.** From rung s up the earlier harness chose a
   cut on half the sample its test read then used: 10,000 against 20,000 sequences at the
   request grain, 5,000 against 10,000 at the session grain. An entry's conditions hold the
@@ -120,22 +133,18 @@ at the imported commit, and each is the owner's ruling of 2026-12-04.
 earlier staging gate) and `per_lag_files` (how many per-lag diagnostic files a step wrote)
 are not settings and are dropped.
 
-## Still open
+## Root cause
 
-Two rows, each with the question and a proposal in the table.
-
-- **The grain of the view the sequence model is trained on.** The earlier harness trains one
-  model per corpus on the session view and reads it at both grains: its `prepare` and
-  `pretrain` records all say `session`, whichever grain an entry is read at. Proposed: a
-  fact of version 0 that the table states and checks, in no entry's conditions; and at
-  version 1, `--grain` stays the grain of the view a step is given, which for the training
-  of a shared model is the view its adapter declares.
-- **Root cause.** Under one arm the earlier harness landed several separately scored
-  configurations. Proposed: one target configuration per roster entry and axis, which is the
-  entry's benchmarking conditions, with the arm's other landed configurations in the record
-  at other conditions. The account, arm by arm, with the three choices that are the owner's:
-  [root cause: the target configuration of version 0](import-root-cause.md). **Root cause is
-  not ready to import** before the owner has ruled and its roster is written.
+Under one arm the earlier harness landed several separately scored configurations. The
+owner's ruling of 2026-12-05: each roster entry has one target configuration per axis, which
+is its benchmarking conditions at version 0, and the arm's other landed configurations are
+the same roster entry at other conditions, in the record and in no comparison table. The
+targets, arm by arm, with what was read to find them:
+[root cause: the target configuration of version 0](import-root-cause.md). Of the eight
+root-cause arguments, `reading`, `subtract`, `select` and `cap` are settings; `series` names
+the entry (CausalRCA is two roster entries); `phase` names a step; `extras` is mechanics.
+**Nothing of the root-cause scenario is imported yet:** its roster and its entry writer come
+first.
 
 ## From a landed cell to an entry
 
