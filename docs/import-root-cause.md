@@ -323,9 +323,10 @@ case-level result on that corpus.
 
 **A baseline is one of two things, by whether a program ranked.**
 
-1. **A control that ranks is a roster entry.** `control/rule` and `control/trace-earliest`
-   are so already: an entry each, a built-in adapter at version 1 as the PRD has it, a row
-   among the rows of its table, marked as a control.
+1. **A control that ranks is a roster entry, and is reported with the baselines.**
+   `control/rule` and `control/trace-earliest` are entries already, each with a built-in
+   adapter at version 1 as the PRD has it. In a table they stand in the reference block of
+   point 5, not among the benchmarked methods: the owner's word of 2026-12-05 (below).
 
 2. **A number the scorer computes with no prediction is a reference row, and is no roster
    entry, at version 0 or later.** It is a property of a corpus under a scorer, not of a
@@ -356,9 +357,10 @@ case-level result on that corpus.
    reference row is not ranked among the methods and enters no paired comparison. The
    reporter refuses to write a table for a corpus whose reference record is missing, so a
    headline cannot appear without them. Per trace, at the target reading: the random
-   expectation, the callees expectation `hop0` and the call-tree floor `hop0`; the `hop1`
-   references stay in the record for the `hop1` rows. At the case level: the random
-   expectation. On the graph axis: the topology floor.
+   expectation, the callees expectation `hop0`, the call-tree floor `hop0` and the
+   earliest-error control; the `hop1` references stay in the record for the `hop1` rows.
+   At the case level: the random expectation, the rule control and the earliest-error
+   control. On the graph axis: the topology floor.
 
 6. **At version 1, a reference record is written by a truth-side step of the harness,**
    one scoring call per corpus and scorer version, and no score file repeats it. The calls
@@ -384,3 +386,62 @@ case-level result on that corpus.
 
 None of it is built. The entry writer does not depend on the answer: under every answer the
 per-trace score files are carried whole in the per-trace entries of the seven arms.
+
+## The owner's word for the entry writer (2026-12-05)
+
+Four things were put to the owner in the session of 2026-12-05, when the entry writer met
+them. The fourth, how a file from a re-run is recorded, is in [the import](import.md).
+
+**1. A result with no freeze.** The published arms and the rule control chose nothing on
+validation, and the earlier harness wrote no freeze for them. The record's reader refused a
+test-split entry without one. **Ruled: in format 0 an imported test entry may state `freeze:
+null`,** which says that the earlier harness froze nothing for it; the start of its test
+read is recorded as for any entry. Format 1 does not change: a result this harness runs
+always has a freeze. PRD acceptance scenario 11 says that a landed result carries a freeze,
+and needs a sentence for such imports: listed for the owner.
+
+**2. The grain.** Root-cause records state no grain, and the PRD names two (request,
+session). **Ruled: a third word, `time-series`.** An arm that reads the exported series
+carries `time-series`; an arm that reads traces carries `request`; and the size of the bin
+is recorded as a fixed setting. By the inputs each arm declares in the earlier registry:
+
+| Grain | Roster entries | What they declare reading |
+|---|---|---|
+| `time-series` | `rca/baro`, `rca/baro-bocpd`, `rca/circa`, `rca/circa-topology`, `rca/pc-pagerank`, `rca/rcd`, the two of `rca/causalrca`, `control/rule` | the exported series of each service |
+| `request` | the seven sample-graph arms, `control/trace-earliest` | the corpus's request view |
+| `request` | `rca/tracerca` | the exported spans of the request view |
+
+The bin is the export's: one width a rung in every export record of the tag (30 s at xs, 15
+s at s, 60 s at m, and 180 s at l and xl, where the earlier harness relaxed its bin rule
+and says so). It reaches only the arms that read the series. The agent's reading of "a
+fixed setting", to be corrected if wrong: a setting in the entry's conditions, in the PRD's
+sense of a setting the plan fixes, written `bin_width_s`; not the classification's class
+`fixed`, which holds one value for every record of a command and could not hold a width
+that differs by rung. The PRD's definition of conditions names the grain as "request or
+session" and gains the word: listed for the owner.
+
+**3. The controls, and `select` and `cap`.** The question was how a roster entry with a
+target on two axes at different values of `select` and `cap` fits the rule of one set of
+benchmarking conditions per entry and block. The owner's answer: "The control entries are
+simple heuristic baselines and should be reported separately. 'select' and 'cap' are fixed
+settings for how these baselines were built. Verify the original harness."
+
+Verified at the imported commit and on the tag:
+
+- `--select` and `--cap` are required arguments of the two programs that read traces: the
+  one behind the seven sample-graph arms and the one behind the earliest-error control.
+  No published arm takes them, and the rule control does not.
+- 930 records carry them, with one pair of values per axis in every one: `window` and 500
+  in the 780 case-level records, `post-nonok` and 0 in the 150 per-trace records. 40 of the
+  930 are the earliest-error control's (15 and 25); 890 are the sample-graph arms' (765
+  and 125).
+- The earlier plan fixed each pair before the first read on its axis, and its findings call
+  the per-trace selection independent of the arm.
+
+So the two are fixed in the earlier harness, as the owner says, and they stay settings of
+an entry, with the one value its axis has. What follows for the two controls: they are
+baselines, reported in the reference block and in no comparison block, so the rule of one
+set of conditions per block does not reach them. **What the answer leaves open** is the
+seven sample-graph arms, which are benchmarked methods, take the same two arguments, and
+have a target on each of two axes. Nothing of them is written before the owner has said
+which holds: a block per scored object, or one entry that carries both objects.

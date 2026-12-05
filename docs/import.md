@@ -538,9 +538,10 @@ of 1,720.
   cut and re-scorer, over a folder of held files in which the folder each landed read
   names holds the re-run's files: 40 of 40 held, each with the hash the re-run's manifest
   states; `cut parity` 0 differing of 20; `re-scoring` 0 differing of 40. Every file gives
-  the landed score exactly. They are not in any entry yet: a re-run is not the landed run,
-  and how an entry says so is the owner's to rule (proposed: a third value of `hashed`,
-  and a step that names the re-run's replica).
+  the landed score exactly. They are not in any entry yet: a re-run is not the landed run.
+  The owner ruled on 2026-12-05 how an entry says so, as proposed: a third value of
+  `hashed`, taken only for a file that passes those two checks, and a step that names the
+  re-run's replica. It is not built in this pull request.
 - 1,660 entries hold a validation value of a setting in their freeze: `num_sequences` in
   1,250, and `cells_sequences` (not given to the validation read) in the 1,540 of the
   reference family.
