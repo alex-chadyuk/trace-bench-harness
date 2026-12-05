@@ -79,7 +79,7 @@ from ..record import declared, store
 from ..scenarios import structure
 from . import entries as writing
 from . import index as indexing
-from . import inventory, reruns
+from . import inventory, reruns, rootcause
 from .source import ImportRefused
 
 NOT_IMPORTED = "not-imported.json"
@@ -87,7 +87,8 @@ REPORT = "report.json"
 EXAMPLES = 5
 VALIDATION_DIFFERS = "validation read given another value of a setting"
 SAVED_PREDICTIONS = "saved predictions"
-NOT_RUN_YET = ()
+# A check that is not built for a family that is written: the dry run does not pass with one.
+ROOT_CAUSE_TABLES = "table parity of the root-cause entries"
 TABLES = "tables"
 TABLE_COMMAND = "report"  # the earlier harness's command that wrote a comparison table
 # The axes of an earlier table that the benchmark's scorer computed, and the scored object
@@ -107,7 +108,6 @@ PER_SEQUENCE = (
     "a per-sequence score: not a scored object of an entry until it is settled how version "
     "1 produces per-sequence predictions"
 )
-ROOT_CAUSE = "the root-cause scenario is not imported yet"
 STUDY = "under no landed cell of the study family {folder}"
 # A string that reads as a place on a machine, a device or a host. A path of the earlier
 # repository is relative and is none of these.
@@ -268,8 +268,9 @@ def table_differences(importing, written):
 
 
 def _build(importing):
-    """Every cell of the main results: `(written, reasons)`, where `written` is
-    `[(document, facts)]` and `reasons` is `{a cell's path: why it is not imported}`."""
+    """Every landed cell of the structure tree and every landed configuration of the
+    root-cause tree: `(written, reasons)`, where `written` is `[(document, facts)]` and
+    `reasons` is `{a cell's path: why it is not imported}`."""
     written, reasons = [], {}
     tree = importing.tree(writing.SCENARIO)
     for folder in writing.cells(tree, writing.result_folders(importing.source)):
@@ -277,14 +278,20 @@ def _build(importing):
             written.append(writing.entry(importing, folder))
         except writing.NotImported as reason:
             reasons[folder.relative_to(importing.exported).as_posix()] = str(reason)
+    for row, axis, item, file in rootcause.configurations(importing):
+        try:
+            written.append(rootcause.entry(importing, row, axis, item, file))
+        except writing.NotImported as reason:
+            reasons[file.parent.relative_to(importing.exported).as_posix()] = str(reason)
     return written, reasons
 
 
 def _reason(path, scenario, importing, cell_reasons, imported_cells):
     """Why a landed score file that is in no entry is not imported, or None if nothing
-    accounts for it."""
+    accounts for it. A root-cause score file is its own configuration's, and of no folder
+    above it."""
     if scenario != writing.SCENARIO:
-        return ROOT_CAUSE
+        return cell_reasons.get(Path(path).parent.as_posix())
     for parent in Path(path).parents:
         cell = parent.as_posix()
         if cell in cell_reasons:
@@ -455,7 +462,8 @@ def run(importing, out, staging, now, rescore):
         [
             facts["cell"]
             for document, facts in written
-            if not document["freeze"]["time"] < document["test_read_started"]
+            if document["freeze"] is not None
+            and not document["freeze"]["time"] < document["test_read_started"]
         ],
         len(written),
     )
@@ -526,10 +534,10 @@ def run(importing, out, staging, now, rescore):
     )
     by_setting = {}
     for document, _ in written:
-        for name in document["freeze"]["validation_settings"]:
+        for name in (document["freeze"] or {}).get("validation_settings", {}):
             by_setting[name] = by_setting.get(name, 0) + 1
     validation_differs = {
-        "entries": sum(bool(d["freeze"]["validation_settings"]) for d, _ in written),
+        "entries": sum(bool((d["freeze"] or {}).get("validation_settings")) for d, _ in written),
         "of": len(written),
         "by_setting": dict(sorted(by_setting.items())),
     }
@@ -548,8 +556,19 @@ def run(importing, out, staging, now, rescore):
         if (differs := cut_differs(document, facts["held"])) is not None
     ]
     check("cut parity", [cell for cell, differs in compared if differs], len(compared))
-    differing, numbers = table_differences(importing, written)
+    # the earlier tables of the structure scenario; the root-cause tables are not read yet
+    of_structure = [
+        (document, facts)
+        for document, facts in written
+        if document["coordinates"]["scenario"] == writing.SCENARIO
+    ]
+    differing, numbers = table_differences(importing, of_structure)
     check("table parity", differing, numbers)
+    not_run_yet = [ROOT_CAUSE_TABLES] if len(of_structure) < len(written) else []
+    # a landed cell is the structure tree's; a landed configuration the root-cause tree's
+    of_root_cause = f"{importing.source.trees[rootcause.SCENARIO]}/"
+    configurations = len(written) - len(of_structure)
+    configurations += sum(cell.startswith(of_root_cause) for cell in cell_reasons)
     differing, rescored = rescoring_differences(written, rescore)
     check("re-scoring", differing, len(rescored))
     not_shown, files = rerun_files_not_shown(written, dict(compared), rescored, differing)
@@ -577,7 +596,8 @@ def run(importing, out, staging, now, rescore):
     report = {
         "import": importing.source.name,
         "commit": importing.source.commit,
-        "cells": len(written) + len(cell_reasons),
+        "cells": len(written) + len(cell_reasons) - configurations,
+        "configurations": configurations,
         "entries": len(landed),
         "benchmarking_conditions_declared": len(declarations),
         "score_files": {
@@ -591,8 +611,8 @@ def run(importing, out, staging, now, rescore):
         },
         "checks": checks,
         "reported": {VALIDATION_DIFFERS: validation_differs, SAVED_PREDICTIONS: _saved(written)},
-        "not_run_yet": list(NOT_RUN_YET),
-        "passes": all(c["count"] == 0 for c in checks.values()) and not NOT_RUN_YET,
+        "not_run_yet": not_run_yet,
+        "passes": all(c["count"] == 0 for c in checks.values()) and not not_run_yet,
     }
     (out / REPORT).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return report
