@@ -27,6 +27,10 @@ a count that must be zero:
     re-scoring       a held prediction file that, scored again by the benchmark's scorer in
                      the scoring environment, does not give the landed score exactly; it is
                      asked only where the corpus's truth is held
+    benchmarking conditions
+                     a roster entry in a block of a table (a rung, variant and grain of the
+                     main results) whose imported entries are not at one set of conditions,
+                     or whose first declaration the record refused
     inventory        a prediction file that a tracked manifest of the earlier harness names
                      and that is not in the staging store under the hash the manifest
                      states, or a held file that is not the content its manifest names
@@ -42,6 +46,11 @@ saved predictions themselves: how many files carry a hash the earlier harness re
 many were hashed at the import and how many are not held, with their size by rung as they
 are and compressed.
 
+The import sets each roster entry's first benchmarking conditions (PRD, External Surfaces):
+the conditions of its imported main results, one declaration per entry and block, written
+through the record's own door (`record.declared`) under `--out`. Results of a study family
+declare none.
+
 A file a manifest names and the staging store does not hold is listed in `to-fetch.json`,
 with the hash and size the manifest states and the place its test read ran, so that it can
 be fetched into the folder of held files and the dry run run again.
@@ -55,7 +64,7 @@ from pathlib import Path
 
 from .. import canon, conditions, coords, summary
 from ..errors import Refusal
-from ..record import store
+from ..record import declared, store
 from ..scenarios import structure
 from . import entries as writing
 from . import inventory
@@ -383,6 +392,40 @@ def run(importing, out, staging, now, rescore):
         ["/".join(key) for key, digests in groups.items() if len(digests) != 1],
         len(groups),
     )
+    # the first benchmarking conditions: one declaration per roster entry and block
+    blocks, undeclared, declarations = {}, [], []
+    for _, document, facts in landed:
+        if not facts["main_results"]:
+            continue
+        where = document["coordinates"]
+        block = declared.Block(
+            where["scenario"],
+            where["benchmark"],
+            where["rung"],
+            where["variant"],
+            document["conditions"]["grain"],
+            where["entry"],
+        )
+        blocks.setdefault(block, {})[document["conditions_digest"]] = document["conditions"]
+    declared_by = {
+        "import": {
+            "name": importing.source.name,
+            "repository": importing.source.repository,
+            "commit": importing.source.commit,
+        }
+    }
+    for block, found in sorted(blocks.items(), key=lambda item: item[0].named()):
+        if len(found) != 1:
+            undeclared.append(f"{block.named()}: its entries are at {len(found)} conditions")
+            continue
+        (entry_conditions,) = found.values()
+        try:
+            declarations.append(
+                declared.declare(out, block, entry_conditions, declared_by, None).as_posix()
+            )
+        except Refusal as fault:
+            undeclared.append(f"{block.named()}: {fault}")
+    check("benchmarking conditions", undeclared, len(blocks))
     check(
         "two reads",
         [
@@ -445,6 +488,7 @@ def run(importing, out, staging, now, rescore):
         "commit": importing.source.commit,
         "cells": len(written) + len(cell_reasons),
         "entries": len(landed),
+        "benchmarking_conditions_declared": len(declarations),
         "score_files": {
             "in the tag": len(scores),
             "in an entry": len(sources),

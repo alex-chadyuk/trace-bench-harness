@@ -18,7 +18,7 @@ import pytest
 from tbharness import canon, cli, conditions, manifest, summary
 from tbharness.importer import classify, dryrun, entries, inventory, source
 from tbharness.importer.source import ImportRefused
-from tbharness.record import formats
+from tbharness.record import declared, formats
 from tbharness.scenarios import structure
 from tbharness.transfer import objectstore
 from tbharness.transfer.local import FolderStore
@@ -367,6 +367,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     report = earlier.dry_run("a")
     assert _counts(report) == dict.fromkeys(report["checks"], 0)
     assert sorted(report["checks"]) == [
+        "benchmarking conditions",
         "closure",
         "cut parity",
         "digest",
@@ -416,6 +417,24 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     assert len(list((out / "record").rglob("v0-*.json"))) == 10
     # one conditions digest for the five seeds of a roster entry
     assert len(list((out / "record").rglob("conditions.json"))) == 2
+    # and one first declaration of benchmarking conditions per roster entry and block
+    assert report["checks"]["benchmarking conditions"]["of"] == 2
+    assert report["benchmarking_conditions_declared"] == 2
+    for arm in ARMS:
+        block = declared.Block(
+            "structure", "0.3.0", "xs", "latent", "request", f"{arm}/none/frozen"
+        )
+        _, declaration = declared.current(out, block)
+        assert declaration["conditions"] == {
+            "settings": SETTINGS,
+            "grain": "request",
+            "data": "whole",
+        }
+        assert declaration["replaces"] is None
+        assert declaration["source"] == {
+            "import": {"name": NAME, "repository": "https://example.org/earlier-harness"}
+            | {"commit": COMMIT}
+        }
 
 
 def test_an_entry_holds_what_the_classification_names_and_reads_back(earlier):
@@ -618,8 +637,12 @@ def test_seeds_under_two_conditions_are_counted(earlier):
     for step in ("floors-val-sweep/floors-val-request", "test-read/floors-request"):
         record = earlier.corpus(3) / step / "run" / "arguments.json"
         _edit(record, lambda d: d["arguments"].update(num_sequences=5000))
-    counts = _counts(earlier.dry_run("a"))
-    assert counts.pop("one conditions") == 2 and set(counts.values()) == {0}
+    report = earlier.dry_run("a")
+    counts = _counts(report)
+    # and a block whose seeds disagree has no benchmarking conditions to declare
+    assert (counts.pop("one conditions"), counts.pop("benchmarking conditions")) == (2, 2)
+    assert set(counts.values()) == {0} and report["benchmarking_conditions_declared"] == 0
+    assert "are at 2 conditions" in report["checks"]["benchmarking conditions"]["examples"][0]
 
 
 def test_a_freeze_that_is_not_earlier_than_its_test_read_is_counted_and_does_not_land(earlier):
@@ -757,7 +780,7 @@ def test_the_dry_run_writes_to_a_new_folder_and_the_same_bytes_twice(earlier):
         for p in (earlier.tmp / "out-b").rglob("*")
         if p.is_file()
     }
-    assert first == second and len(first) == 15
+    assert first == second and len(first) == 17
     with pytest.raises(ImportRefused, match="already exists"):
         dryrun.run(
             earlier.importing(), earlier.tmp / "out-a", FolderStore(earlier.tmp), NOW, landed_again
