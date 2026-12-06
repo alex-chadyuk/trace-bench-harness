@@ -105,9 +105,9 @@ jobs:
           conda activate trace-bench-harness
           pytest -rs --require-container-runtime
 
-  # Scoring, for real: the scoring environment is built from the tracked recipe and a fresh
-  # clone of the benchmark at its pinned commit, and landed results are re-scored from public
-  # files. It reads public repositories and the public dataset; it writes nothing anywhere.
+  # Scoring, for real: the scoring environments are built from their tracked recipes and a
+  # fresh clone of the benchmark at its pinned commit, and landed results are re-scored from
+  # public files. It reads public repositories and the public dataset; it writes nothing anywhere.
   scoring:
     runs-on: ubuntu-latest
     steps:
@@ -128,11 +128,14 @@ jobs:
           conda env create --file environment.yml
           conda run --name trace-bench-harness python -m pip install --no-deps --editable .
 
-      - name: Build the scoring environment
+      - name: Build the scoring environments
+        # The version's own, which structure is scored in, and the one root cause is scored
+        # in: the same benchmark and packages under another interpreter (benchmarks/pins.toml).
         run: |
           source "$CONDA/etc/profile.d/conda.sh"
           conda activate trace-bench-harness
-          tbh bench env build --root . --benchmark 0.3.0
+          tbh bench env build --root . --benchmark 0.3.0 --scenario structure
+          tbh bench env build --root . --benchmark 0.3.0 --scenario rootcause
 
       - name: Tests that need the scoring environment
         run: |
@@ -190,7 +193,7 @@ jobs:
           source "$CONDA/etc/profile.d/conda.sh"
           conda activate trace-bench-harness
           tbh env build --root . --adapter floor --memory-gib 6 --processes 4096 --minutes 30
-          tbh bench env build --root . --benchmark 0.3.0
+          tbh bench env build --root . --benchmark 0.3.0 --scenario structure
 
       - name: The chain on the public smallest rung, against the landed numbers
         run: |

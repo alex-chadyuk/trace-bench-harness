@@ -71,12 +71,38 @@ def _score(pin, tmp_path, corpus, name, cases, call_name, **changed):
     return call.score(ROOT, pin, "rootcause", call_name, predictions, corpus, arguments, out)
 
 
-def test_the_environment_holds_exactly_the_pinned_benchmark(scoring_pin):
-    facts = envs.check(scoring_pin)
-    assert facts["benchmark"] == {"version": scoring_pin.version, "commit": scoring_pin.commit}
-    assert (
-        envs.problems(envs.inspect(envs.interpreter(scoring_pin), scoring_pin), scoring_pin) == []
-    )
+def test_every_environment_holds_exactly_the_pinned_benchmark(scoring_pin):
+    for environment in scoring_pin.environments():
+        facts = envs.check(environment)
+        assert facts["benchmark"] == {"version": scoring_pin.version, "commit": scoring_pin.commit}
+        assert facts["python"].startswith(f"{environment.python}.")
+        assert (
+            envs.problems(envs.inspect(envs.interpreter(environment), environment), environment)
+            == []
+        )
+
+
+def test_a_scenario_is_scored_by_the_interpreter_of_its_own_environment(
+    scoring_pin, tmp_path, corpus
+):
+    """The output of a scoring program says which interpreter ran it: for each scenario it
+    is the one the pin table states for the environment the scenario is scored in."""
+    for scenario in sorted(scoring_pin.programs):
+        (tmp_path / scenario).mkdir()
+        arguments = tmp_path / scenario / "args.json"
+        arguments.write_text("{}", encoding="utf-8")
+        result = call.score(
+            ROOT,
+            scoring_pin,
+            scenario,
+            "method_readable_files",
+            tmp_path / scenario,
+            corpus,
+            arguments,
+            tmp_path / scenario / "out.json",
+        )
+        expected = scoring_pin.scored_in(scenario).python
+        assert result["environment"]["python"].startswith(f"{expected}."), scenario
 
 
 def test_score_rca_output_is_the_benchmarks_with_provenance(scoring_pin, tmp_path, corpus):
@@ -184,7 +210,7 @@ def test_a_benchmark_on_the_callers_path_does_not_stand_in(
     assert result["benchmark"]["commit"] == scoring_pin.commit
     assert result["output"]["metrics"]["n_cases"] == 4
     command = [
-        str(envs.interpreter(scoring_pin)),
+        str(envs.interpreter(scoring_pin.scored_in("rootcause"))),
         "-B",  # but not -E: PYTHONPATH is honoured
         str(ROOT / scoring_pin.program("rootcause")),
         *("--call", "score_rca"),
@@ -212,10 +238,11 @@ def test_the_benchmark_lists_what_a_method_may_read(scoring_pin, tmp_path, corpu
 
 
 def test_the_scoring_environments_lock_names_the_benchmark(scoring_pin):
-    lock = envs.lock(scoring_pin)
-    lines = lock.splitlines()
-    assert f"{scoring_pin.distribution}=={scoring_pin.version}" in lines
-    assert any(line.startswith("numpy==") for line in lines) and "/" not in lock
+    for environment in scoring_pin.environments():
+        lock = envs.lock(environment)
+        lines = lock.splitlines()
+        assert f"{scoring_pin.distribution}=={scoring_pin.version}" in lines
+        assert any(line.startswith("numpy==") for line in lines) and "/" not in lock
 
 
 def test_the_summary_check_reproduces_the_kept_file(scoring_pin):

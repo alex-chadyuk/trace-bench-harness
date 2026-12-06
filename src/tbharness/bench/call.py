@@ -1,8 +1,9 @@
 """Launching a scoring program, and comparing what it wrote with a landed score.
 
 A scoring program is a plain file under `scoring/`, run by the interpreter of the scoring
-environment of one benchmark version. The harness passes it folders and files, and reads back
-one JSON document: provenance fields, and under `output` the benchmark's own result unchanged.
+environment its scenario is scored in at one benchmark version (`pins.Pin.scored_in`). The
+harness passes it folders and files, and reads back one JSON document: provenance fields, and
+under `output` the benchmark's own result unchanged.
 
 The interpreter is started with `-E -s -B`: no `PYTHONPATH`, no user site-packages, no
 bytecode written beside the program. A benchmark checkout on the caller's path therefore
@@ -48,7 +49,7 @@ def score(root, pin, scenario, call, predictions, truth, arguments, out):
     if not program.is_file():
         raise ScoringFailed(f"{program} does not exist")
     _launch(
-        envs.interpreter(pin),
+        envs.interpreter(pin.scored_in(scenario)),
         program,
         [
             *("--call", call),
@@ -86,13 +87,14 @@ def method_readable_files(root, pin, scenario, corpus_folder, work):
     return files
 
 
-def headline(root, pin, vectors, out):
-    """Run the benchmark's own five-seed summary on the vectors in the file `vectors`."""
-    program = Path(root) / pin.headline
+def headline(root, environment, vectors, out):
+    """Run the benchmark's own five-seed summary on the vectors in the file `vectors`, in
+    one scoring environment of a version."""
+    program = Path(root) / environment.pin.headline
     if not program.is_file():
         raise ScoringFailed(f"{program} does not exist")
-    _launch(envs.interpreter(pin), program, ["--vectors", str(vectors), "--out", str(out)])
-    return _read(out, pin)
+    _launch(envs.interpreter(environment), program, ["--vectors", str(vectors), "--out", str(out)])
+    return _read(out, environment.pin)
 
 
 def first_difference(scored, landed, where="output"):

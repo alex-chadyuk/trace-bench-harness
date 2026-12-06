@@ -1,9 +1,11 @@
-"""Scoring environments: one conda environment per benchmark version.
+"""Scoring environments: one conda environment per benchmark version, and one more for a
+scenario the pin table gives an environment of its own (`pins.Environment`).
 
-An environment is built by the script in its version's folder and then checked. The check is
+An environment is built by the script in its recipe's folder and then checked. The check is
 what the harness relies on: exactly one benchmark distribution is installed, from the pinned
-commit of the pinned repository, not as an editable install, and the module a scoring program
-imports is that distribution's and no other's.
+commit of the pinned repository, not as an editable install; the module a scoring program
+imports is that distribution's and no other's; and the interpreter is of the minor version
+the pin table states for the environment.
 """
 
 from __future__ import annotations
@@ -78,19 +80,26 @@ def prefix(name):
     return matches[0] if matches else None
 
 
-def interpreter(pin):
-    """The interpreter of the pin's scoring environment."""
-    folder = prefix(pin.environment)
+def interpreter(environment):
+    """The interpreter of a scoring environment (`pins.Environment`)."""
+    folder = prefix(environment.name)
     if folder is None:
+        scenarios = sorted(
+            scenario
+            for scenario in environment.pin.programs
+            if environment.pin.scored_in(scenario).name == environment.name
+        )
         raise EnvironmentRefused(
-            f"scoring environment {pin.environment} is not built; build it with: "
-            f"tbh bench env build --root <harness checkout> --benchmark {pin.version}"
+            f"scoring environment {environment.name} is not built; build it with: "
+            f"tbh bench env build --root <harness checkout> --benchmark "
+            f"{environment.pin.version} --scenario {' or '.join(scenarios) or '<scenario>'}"
         )
     return folder / "bin" / "python"
 
 
-def inspect(python, pin):
+def inspect(python, environment):
     """What the environment holds, as its own interpreter reports it."""
+    pin = environment.pin
     probe = subprocess.run(
         [str(python), "-E", "-s", "-B", "-c", _PROBE, pin.distribution, pin.module],
         check=False,
@@ -99,20 +108,27 @@ def inspect(python, pin):
     )
     if probe.returncode != 0:
         raise EnvironmentRefused(
-            f"{pin.environment}: its interpreter could not report what is installed:\n"
+            f"{environment.name}: its interpreter could not report what is installed:\n"
             f"{probe.stderr.strip()}"
         )
     return json.loads(probe.stdout)
 
 
-def problems(facts, pin):
+def problems(facts, environment):
     """Every way in which the environment differs from its pin, most basic first."""
+    pin = environment.pin
     if facts["n_distributions"] != 1:
         return [
             f"{facts['n_distributions']} distributions called {pin.distribution} are installed; "
             "a scoring environment holds exactly one"
         ]
     found = []
+    if not facts["python"].startswith(f"{environment.python}."):
+        found.append(
+            f"its interpreter is Python {facts['python']}, the pin is Python "
+            f"{environment.python}: a score is computed again under the minor version it "
+            "was computed with"
+        )
     if facts["providers"] != [_norm(pin.distribution)]:
         found.append(
             f"module {pin.module} is provided by {facts['providers']}, not by "
@@ -137,44 +153,45 @@ def problems(facts, pin):
     return found
 
 
-def check(pin):
+def check(environment):
     """Refuse an environment that is not what its pin says; otherwise say what it holds."""
-    facts = inspect(interpreter(pin), pin)
-    found = problems(facts, pin)
+    pin = environment.pin
+    facts = inspect(interpreter(environment), environment)
+    found = problems(facts, environment)
     if found:
-        raise EnvironmentRefused(f"{pin.environment}: " + "; ".join(found))
+        raise EnvironmentRefused(f"{environment.name}: " + "; ".join(found))
     return {
-        "environment": pin.environment,
+        "environment": environment.name,
         "benchmark": {"version": pin.version, "commit": pin.commit},
         "python": facts["python"],
         "numpy": facts["numpy"],
     }
 
 
-def lock(pin):
+def lock(environment):
     """What the scoring environment holds, as its own interpreter lists it: the text of its
     lock (`tbharness.envlock`)."""
     listed = subprocess.run(
-        [str(interpreter(pin)), "-E", "-s", "-B", "-c", envlock.PROBE],
+        [str(interpreter(environment)), "-E", "-s", "-B", "-c", envlock.PROBE],
         check=False,
         capture_output=True,
         text=True,
     )
     if listed.returncode != 0:
         raise EnvironmentRefused(
-            f"{pin.environment}: its interpreter could not list what is installed:\n"
+            f"{environment.name}: its interpreter could not list what is installed:\n"
             f"{listed.stderr.strip()}"
         )
     return envlock.written(listed.stdout)
 
 
-def build(root, pin):
-    """Build the pin's scoring environment from the tracked recipe, then check it."""
-    script = Path(root) / pin.folder / "build.sh"
+def build(root, environment):
+    """Build a scoring environment from its tracked recipe, then check it."""
+    script = Path(root) / environment.recipe / "build.sh"
     if not script.is_file():
         raise EnvironmentRefused(f"{script} does not exist")
-    environment = {**os.environ, "PATH": f"{Path(conda()).parent}{os.pathsep}{os.environ['PATH']}"}
-    built = subprocess.run(["bash", str(script)], check=False, env=environment)
+    variables = {**os.environ, "PATH": f"{Path(conda()).parent}{os.pathsep}{os.environ['PATH']}"}
+    built = subprocess.run(["bash", str(script)], check=False, env=variables)
     if built.returncode != 0:
         raise EnvironmentRefused(f"{script} failed with exit status {built.returncode}")
-    return check(pin)
+    return check(environment)

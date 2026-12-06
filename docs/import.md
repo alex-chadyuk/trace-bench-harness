@@ -522,8 +522,8 @@ landed or not: the numbers are in the tracked score files.
 `re-scoring` is asked only where `--truth` holds the corpus (`<rung>/<variant>/seed=<k>`)
 with the file its scenario's scorer reads: the scoring target for structure
 (`graphs/scoring-target.json`), the labelled cases for root cause (`labels/cases.json`). So
-the dry run is run on a host that holds truth and has the scoring environment built. A score
-is compared as it is written, so an integer is not a float.
+the dry run is run on a host that holds truth and has built the scoring environment each
+scenario is scored in. A score is compared as it is written, so an integer is not a float.
 
 The import sets each roster entry's first benchmarking conditions: the conditions of its
 imported main results, one declaration per entry and block of a table (a rung, a variant and
@@ -620,20 +620,28 @@ run made again among the held ones, and with the root-cause truth of all 25 corp
 - The dry run names one check as not run yet, the comparison with the earlier root-cause
   tables, and does not pass.
 
-**`re-scoring` counts 5 of 180, and the fault is the scoring environment's.** All 180
-rankings were scored again. 175 give their landed score exactly. Five, all at rung s, differ
-in one number by one unit in the last place: `avg@5` is 0.6 as landed and
-0.5999999999999999 scored again. The benchmark's ranking scorer adds five ratios with the
-language's built-in sum. Every one of the 735 landed root-cause score steps ran under Python
-3.12, which made that sum a compensated one; the scoring environment of benchmark 0.3.0 is
-Python 3.11, under which every one of the 1,720 landed structure score steps ran.
-Recomputed over the 680 landed case-level score files that hold one ranking a case, the
-number is the landed one in 680 of 680 under a 3.12 interpreter and in 644 under 3.11: 36
-landed scores that one scoring environment on 3.11 does not give back exactly, five of them
-in this family. The check that found the scoring programs exact, at M1, read rung xs alone,
-where a corpus has two cases and every such sum is exact. Nothing is changed for it here:
-the entries carry the landed scores as they are, the count stays, and how the scoring
-environment is to give both scenarios' scores back is the owner's to decide.
+**`re-scoring` counts 0 of 180, in a scoring environment of the scenario's own.** The
+benchmark's ranking scorer adds five ratios with the language's built-in sum. Every landed
+root-cause score step ran under Python 3.12, which made that sum a compensated one: the 735
+at the case level, the 150 per trace and the 30 of the graph axis. Every one of the 1,720
+landed structure score steps ran under Python 3.11. Scored again under 3.11, in the
+version's own environment, 175 of the 180 rankings gave their landed score exactly and
+five, all at rung s, differed in one number by one unit in the last place: `avg@5` was 0.6
+as landed and 0.5999999999999999 scored again. Recomputed over the 680 landed case-level
+score files that hold one ranking a case, the number is the landed one in 680 of 680 under a
+3.12 interpreter and in 644 under 3.11.
+
+The owner ruled on 2026-12-06: root cause is scored in an environment of its own for
+benchmark 0.3.0, on Python 3.12, and structure stays in the version's, on 3.11, so that each
+scenario is scored again under the interpreter its landed scores were computed with
+(`benchmarks/pins.toml`, `scenario_environments`). The two environments hold the same
+benchmark at the same commit and the same packages at the same versions, and the
+environment check refuses one whose interpreter is of another minor version than the table
+states. All 180 rankings were scored again there on 2026-12-06 (Python 3.12.16), with the
+whole scoring program: 125 by the benchmark's ranking scorer and 55 by the run-averaged
+call. Every one gives its landed score exactly. The check that found the scoring programs
+exact, at M1, read rung xs alone, where a corpus has two cases and every such sum is exact
+under either interpreter.
 
 ## Not built yet
 
