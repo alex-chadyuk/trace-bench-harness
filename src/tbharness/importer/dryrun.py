@@ -40,6 +40,11 @@ a count that must be zero:
     inventory        a prediction file that a tracked manifest of the earlier harness names
                      and that is not in the staging store under the hash the manifest
                      states, or a held file that is not the content its manifest names
+    re-runs          a prediction file of a run that was made again (`reruns.toml`) which
+                     this dry run did not show to be the landed result's: scored again here
+                     it gives the landed score exactly, and its entry's ranking, cut at the
+                     imported cut, is its prediction. A host that does not hold the corpus's
+                     truth shows neither, and counts the file
 
 No entry is proposed, and nothing is written under the repository's `record/`, before every
 count is zero.
@@ -74,7 +79,7 @@ from ..record import declared, store
 from ..scenarios import structure
 from . import entries as writing
 from . import index as indexing
-from . import inventory
+from . import inventory, reruns
 from .source import ImportRefused
 
 NOT_IMPORTED = "not-imported.json"
@@ -291,10 +296,11 @@ def _reason(path, scenario, importing, cell_reasons, imported_cells):
 
 
 def rescoring_differences(written, rescore):
-    """`(differing, compared)` over every held prediction file: `rescore(document, scored
-    object, file)` gives the scorer's output for it, or None where the corpus's truth is
-    not held, and that output must be the entry's landed score as written."""
-    differing, compared = [], 0
+    """`(differing, compared)` over every held prediction file, each named `<cell>:
+    <scored object>`: `rescore(document, scored object, file)` gives the scorer's output
+    for it, or None where the corpus's truth is not held, and that output must be the
+    entry's landed score as written."""
+    differing, compared = [], []
     for document, facts in written:
         for scored_object, file in sorted(facts["held"].items()):
             if file is None:
@@ -302,11 +308,34 @@ def rescoring_differences(written, rescore):
             output = rescore(document, scored_object, file)
             if output is None:
                 continue
-            compared += 1
+            compared.append(f"{facts['cell']}: {scored_object}")
             landed = document["scores"][scored_object]["output"]
             if canon.canonical(output) != canon.canonical(landed):
                 differing.append(f"{facts['cell']}: {scored_object}")
     return differing, compared
+
+
+def rerun_files_not_shown(written, cut_compared, rescored, rescored_differing):
+    """`(not shown, files)`: the prediction files of runs that were made again which the
+    checks did not show to be the landed result's, each named, and how many such files the
+    entries carry. A file is shown when it was scored again and gave the landed score, and
+    when its entry's ranking, cut at the imported cut, was compared with its prediction and
+    is it. `cut_compared` is `{cell: whether the cut differs}` for the entries compared, and
+    the other two are `rescoring_differences`' lists."""
+    not_shown, files = [], 0
+    for document, facts in written:
+        for scored_object in facts["from_rerun"]:
+            files += 1
+            what = f"{facts['cell']}: {scored_object}"
+            if what not in rescored:
+                not_shown.append(f"{what}: not scored again here")
+            elif what in rescored_differing:
+                not_shown.append(f"{what}: does not give the landed score")
+            elif document["freeze"]["cut"] is not None and facts["cell"] not in cut_compared:
+                not_shown.append(f"{what}: its ranking was not cut and compared here")
+            elif cut_compared.get(facts["cell"]):
+                not_shown.append(f"{what}: its ranking, cut, is not its prediction")
+    return not_shown, files
 
 
 def _stage(document, facts, staging, faults, to_fetch):
@@ -314,10 +343,13 @@ def _stage(document, facts, staging, faults, to_fetch):
     ones a manifest names and the import does not hold. A file found in the store joins the
     held ones, so that the later checks read it; a fault is appended for a file that is not
     there, and for a held file that is not the content its manifest names."""
-    place = next(s["place"] for s in document["steps"] if s["step"] == "test-read")
+    places = {s["step"]: s["place"] for s in document["steps"]}
     for scored_object, item in sorted(document["predictions"].items()):
         if "hash" not in item:
             continue
+        # where the file was written: by the test read, or by the run made again of it
+        again = item["hashed"] == reruns.FROM_A_RERUN
+        place = places[reruns.STEP if again else "test-read"]
         what = f"{facts['cell']}: {scored_object}"
         file = facts["held"][scored_object]
         if file is not None:
@@ -345,6 +377,7 @@ def _saved(written):
         "files": 0,
         inventory.BY_THE_PREDECESSOR: 0,
         inventory.AT_IMPORT: 0,
+        reruns.FROM_A_RERUN: 0,
         "not held": 0,
         "by_rung": {},
     }
@@ -517,8 +550,10 @@ def run(importing, out, staging, now, rescore):
     check("cut parity", [cell for cell, differs in compared if differs], len(compared))
     differing, numbers = table_differences(importing, written)
     check("table parity", differing, numbers)
-    differing, files = rescoring_differences(written, rescore)
-    check("re-scoring", differing, files)
+    differing, rescored = rescoring_differences(written, rescore)
+    check("re-scoring", differing, len(rescored))
+    not_shown, files = rerun_files_not_shown(written, dict(compared), rescored, differing)
+    check("re-runs", not_shown, files)
 
     not_imported = {
         "import": importing.source.name,

@@ -223,8 +223,9 @@ it pushed to its object store it did track a manifest (`artifacts.json`,
 size and the SHA-256 of its bytes, and never a location. Where such a manifest names a
 prediction file, the entry carries that hash (`hashed: by the predecessor`), whether or not
 the import holds the file, and names the manifest among its source records. A file that no
-manifest names is hashed at the import, if it is held, and the entry says so; a file that is
-neither is `held: false` with the reason.
+manifest names is hashed at the import, if it is held, and the entry says so. A file that is
+neither, of a read that was made again, is the re-run's and the entry says that (below, *A
+read that was made again*). Any other file is `held: false` with the reason.
 
 Three families are written, and they are every landed cell of the structure scenario: **the
 floors**, **the external methods**, and **the reference method with its baselines**. A cell
@@ -437,6 +438,37 @@ written. The view-order and sensitivity folders hold no landed cell and no score
 first is a statistic of the data with no method behind it, the second is validation reads
 from which nothing was frozen. Nothing of those two becomes an entry.
 
+## A read that was made again
+
+A landed result whose prediction files are held nowhere cannot be re-scored or published.
+Where the owner allows it, the earlier harness's own command is run again, at the commit the
+landed read recorded and with every argument it recorded. The owner ruled on 2026-12-05 how
+such a file is recorded.
+
+- **A tracked table states the re-run,** `reruns.toml` beside the classification, because
+  the import reads tracked files of one commit of the earlier repository and a re-run is not
+  among them: the replica it ran on, its command, the commit it ran at, the hash of the
+  manifest it wrote, why it was made, and for each landed read it repeats the folder that
+  read recorded writing to, the folder the re-run wrote to, its times, and each prediction
+  file with the hash and size its manifest states.
+- **The writer takes a re-run's file last:** only where no tracked manifest names the landed
+  file and the landed file is not held. The entry then carries the hash the re-run's manifest
+  states and `hashed: from a re-run`, the third value of that field. It gains a step,
+  `re-run`, with the replica as its place, the re-run's times and commit, and the hash of
+  its manifest; its unscored block names the re-run and the folder it wrote to. The landed
+  read stays the entry's test read, and nothing else of the entry changes.
+- **A re-run is not the landed run, and its file is taken only if it is shown to be the
+  landed result's.** The check `re-runs` counts every file of a re-run that the dry run did
+  not, on the host it ran on, score again to the landed score exactly and find to be, with
+  its entry's ranking cut at the imported cut, the saved prediction. A host that holds no
+  truth shows neither and counts the file; the import passes with none. If one differs,
+  none is taken: no entry is proposed before every count is zero.
+
+One re-run is listed: the start view's floors, 10 reads and 40 files (xs and s, five seeds).
+Its read of each corpus was given the arguments the landed read recorded, the same value for
+each, but for those that say where a run was made: checked for all ten against the tag's
+records when the table was written.
+
 ## The dry run
 
 ```
@@ -469,6 +501,7 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `table parity` | a number of the earlier harness's tables that the entries do not give back, bit for bit: a seed's value, or the five-seed mean, spread or a quantile this harness computes. Also an entry that no table holds a row of |
 | `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly |
 | `inventory` | a prediction file that a tracked manifest of the earlier harness names and that is not in the staging store under the hash the manifest states, or a held file that is not the content its manifest names |
+| `re-runs` | a prediction file of a read that was made again which this dry run did not show to be the landed result's: scored again here it gives the landed score exactly, and its entry's ranking, cut at the imported cut, is its prediction |
 
 The earlier harness wrote more than one table from the same results (the external
 methods' rows are in none of the main tables). `table parity` finds a table by its own run
@@ -501,13 +534,16 @@ On the tag (2026-12-05), on the laptop, with a staging folder that holds the flo
 the external methods' files and, of the reference family, the files of the two smallest
 rungs. 1,720 landed cells (1,110 of the main results, 210 of the start view, 400 of the
 context family), and **every one is walked**: `not walked` is 0 of 1,720. The command exits
-with status 1, on one thing that is not a fault of the writer.
+with status 1, on two things that are not faults of the writer.
 
 - **The reference family's files of rungs m, l and xl are not in the laptop's staging
   folder:** 1,620 names of 810 entries, 1,380 distinct files, 10.48 GiB. `inventory` counts
   the 1,620, `landing` the 810 entries, which do not land without their files, and
   `closure` their 1,620 score files. They are in the private staging store (above), and the
   laptop has no room to fetch them: the whole dry run is for a host with disk and truth.
+- **`re-runs` counts 40 of 40 on a run that scores nothing again.** With the truth of rungs
+  xs and s held, the dry run's own functions, over the 20 entries of the start view's
+  floors, count 0 of 40 (below).
 
 Every other count is zero, `two reads` among them since the ruling on `cells_sequences`: 0
 of 1,720.
@@ -519,7 +555,8 @@ of 1,720.
   `one conditions` 182 groups of five seeds.
 - `table parity` compared 7,336 numbers of the earlier harness's own tables with all 1,720
   written entries, rung xl included: none differs.
-- `cut parity` compared 670 entries whose two files are in reach and that have a cut value.
+- `cut parity` compared 690 entries whose two files are in reach and that have a cut value:
+  the 20 of the start view's floors among them, since the re-run.
 - `re-scoring` compared 1,660 files with truth held for rungs xs and s, in a second run of
   about three hours: both scored objects of the 100 floor and external entries there and of
   the 730 entries of the reference family. Every one gives its landed score back exactly.
@@ -531,17 +568,16 @@ of 1,720.
   the external methods, and 19 roster entries of the reference family at both grains on five
   rungs.
 - Of the 3,440 prediction files, 3,160 carry a hash the earlier harness recorded, 240 were
-  hashed at the import and 40 are not held (the start view's floors).
-- **The start view's floors were run again** on a replica (the owner's, 2026-12-05): the
-  earlier harness's own floors command at the commit the ten landed reads recorded, with
-  every argument they recorded. It wrote the 40 files. Judged with the import's own writer,
-  cut and re-scorer, over a folder of held files in which the folder each landed read
-  names holds the re-run's files: 40 of 40 held, each with the hash the re-run's manifest
-  states; `cut parity` 0 differing of 20; `re-scoring` 0 differing of 40. Every file gives
-  the landed score exactly. They are not in any entry yet: a re-run is not the landed run.
-  The owner ruled on 2026-12-05 how an entry says so, as proposed: a third value of
-  `hashed`, taken only for a file that passes those two checks, and a step that names the
-  re-run's replica. It is not built in this pull request.
+  hashed at the import and 40 are a re-run's (the start view's floors). None is `held:
+  false`.
+- **The start view's floors were run again** on a replica (the owner's, 2026-12-05). The 40
+  files it wrote are each the content its manifest states. Read through the re-runs table
+  by the writer, with the truth of xs and s held: 20 entries, 40 files `from a re-run`, each
+  entry with a step that names the replica; `cut parity` 0 differing of 20; `re-scoring` 0
+  differing of 40; `re-runs` 0 of 40. Every file gives the landed score exactly. Those three
+  counts are from the dry run's own functions run over the 20 entries alone, not from a
+  whole dry run with truth, which takes about three hours on the laptop. The 40 files are
+  in the laptop's staging folder and not yet in the private staging store.
 - 1,660 entries hold a validation value of a setting in their freeze: `num_sequences` in
   1,250, and `cells_sequences` (not given to the validation read) in the 1,540 of the
   reference family.

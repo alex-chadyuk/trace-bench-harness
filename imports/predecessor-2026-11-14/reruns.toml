@@ -1,0 +1,178 @@
+# Runs of the earlier harness that were made again, and the files each wrote.
+#
+# A landed result whose prediction files are held nowhere cannot be re-scored or published.
+# The owner allowed the start view's floors to be run again on 2026-12-05, and ruled the same
+# day how such a file is recorded: the entry says that the file is a re-run's
+# (`hashed: "from a re-run"`) and carries a step that names the replica the re-run ran on.
+# A re-run is not the landed run. Its file is taken only if, scored again by the benchmark's
+# scorer, it gives the landed score exactly, and its ranking cut at the frozen cut is its
+# prediction: `tbh import dry-run` counts every re-run's file it did not show both of
+# (`re-runs`), and passes with none.
+#
+# The import reads tracked files of one commit of the earlier repository, and a re-run is
+# not among them: this table states what the import knows of each.
+#
+#   name             the re-run
+#   replica          the replica it ran on, as a step's place names one
+#   command          the earlier harness's command it ran
+#   harness_commit   the commit of the earlier harness it ran at
+#   manifest_sha256  the hash of the manifest it wrote of its output folder
+#   why              why the run was made again
+#   reads            one for each landed read it repeats: the result folder and the corpus of
+#                    the landed read, the folder that read recorded writing to (`landed`),
+#                    the folder the re-run wrote to (`wrote`), the times the re-run's own
+#                    record states, and its prediction files with the hash and size its
+#                    manifest states
+
+[[reruns]]
+name = "floors-start-rerun"
+replica = "seq2cause-bench-26-12-05-floors-start-rerun"
+command = "floors"
+harness_commit = "6c9fe9c0fe03ad8a526237122f1ca484b5d5c78f"
+manifest_sha256 = "4c112073c17f123133c2def19c18b136ecd227aae54c788a6186e913f6e7d14f"
+why = """The 20 start-view floor cells landed on 2026-10-23 from a scratch folder that is gone, and \
+their 40 prediction files are in no folder of the earlier object store. The earlier harness's \
+floors command was run again for each of the ten corpora, from a clean checkout of the commit \
+the ten landed reads recorded, with every argument they recorded but the three that say where \
+a run was made."""
+
+
+[[reruns.reads]]
+results = "results-start"
+corpus = "xs/latent/seed=0"
+landed = "out/floors-start-xs-s0/test-request"
+wrote = "out/floors-start-rerun-xs-s0/test-request"
+started = "2026-12-05T17:32:54Z"
+finished = "2026-12-05T17:32:54Z"
+files = [
+    { name = "prediction-request-floor-bigram-none-frozen.json", sha256 = "d7c2685c933f93d3ade8fdac1763443de8c6f323e7d18a702df20916d7edabab", bytes = 41290 },
+    { name = "prediction-request-floor-topology-none-frozen.json", sha256 = "8712e1a81c96453e287e99a071ac9830cef55f51feecb862f3913d4f0356008d", bytes = 41108 },
+    { name = "ranking-request-floor-bigram-none.json", sha256 = "7ec8d072811c8fe2961539c684fabc3612e86303474858e3db8d1230fd149be4", bytes = 41273 },
+    { name = "ranking-request-floor-topology-none.json", sha256 = "3210dde9a84009de9bf7754b84dfce1b1670814d7fb6d716b199f3c3a20cbe4f", bytes = 41090 },
+]
+
+[[reruns.reads]]
+results = "results-start"
+corpus = "xs/latent/seed=1"
+landed = "out/floors-start-xs-s1/test-request"
+wrote = "out/floors-start-rerun-xs-s1/test-request"
+started = "2026-12-05T17:33:00Z"
+finished = "2026-12-05T17:33:00Z"
+files = [
+    { name = "prediction-request-floor-bigram-none-frozen.json", sha256 = "11faaac5b3ad59336708f6859fb671b4504e791bd008733ff51cee73ccbd1225", bytes = 40497 },
+    { name = "prediction-request-floor-topology-none-frozen.json", sha256 = "bc2c8c693c9af3b387aecebb0ba6927fc862bc07d788a06554ff68c2c73bfc8b", bytes = 39457 },
+    { name = "ranking-request-floor-bigram-none.json", sha256 = "4d457ceee162822ee7f3ac36a2623c4ef058b1734fcfe4f6ad2ef069fb715178", bytes = 42709 },
+    { name = "ranking-request-floor-topology-none.json", sha256 = "a87f28687dcf87c557a52af85a36c9436edb5d17635033f3d51177859030f36d", bytes = 39440 },
+]
+
+[[reruns.reads]]
+results = "results-start"
+corpus = "xs/latent/seed=2"
+landed = "out/floors-start-xs-s2/test-request"
+wrote = "out/floors-start-rerun-xs-s2/test-request"
+started = "2026-12-05T17:33:06Z"
+finished = "2026-12-05T17:33:06Z"
+files = [
+    { name = "prediction-request-floor-bigram-none-frozen.json", sha256 = "ac4970bd06191a7b2a5d1911afdb005ef9018dbb048f1e595fac47b059f554aa", bytes = 31437 },
+    { name = "prediction-request-floor-topology-none-frozen.json", sha256 = "de75d37d134e5073e309cef263819b9734c075f75785f10751fdb9512d07d719", bytes = 37907 },
+    { name = "ranking-request-floor-bigram-none.json", sha256 = "a7c2fbb20cd94159def69e28b3b5d68dd32b8a8bf2eac4233e5d6ac6cfc21bd5", bytes = 31420 },
+    { name = "ranking-request-floor-topology-none.json", sha256 = "2fec68eb8d905ec132bc0c758876d1d27e7677c72f0e9b4d38e4ef86a664947d", bytes = 37890 },
+]
+
+[[reruns.reads]]
+results = "results-start"
+corpus = "xs/latent/seed=3"
+landed = "out/floors-start-xs-s3/test-request"
+wrote = "out/floors-start-rerun-xs-s3/test-request"
+started = "2026-12-05T17:33:12Z"
+finished = "2026-12-05T17:33:13Z"
+files = [
+    { name = "prediction-request-floor-bigram-none-frozen.json", sha256 = "fbdcaa432c639e5c541eb5788445b4ab9f96b3b7187f1ee2350bd6bc04246795", bytes = 24374 },
+    { name = "prediction-request-floor-topology-none-frozen.json", sha256 = "25a7a39dd1d4f8eabc4f63045a4ef3a34e3156466a32be9678db9a4140ef6029", bytes = 29758 },
+    { name = "ranking-request-floor-bigram-none.json", sha256 = "3c5e236ec9e963ddf3a8b91bb82e555f8217b1917038594a346257175d881a33", bytes = 26109 },
+    { name = "ranking-request-floor-topology-none.json", sha256 = "b539fd08e14ab0859e5ea2f12101ff744eace930518f8f283d3ec6a9a598fbe0", bytes = 29740 },
+]
+
+[[reruns.reads]]
+results = "results-start"
+corpus = "xs/latent/seed=4"
+landed = "out/floors-start-xs-s4/test-request"
+wrote = "out/floors-start-rerun-xs-s4/test-request"
+started = "2026-12-05T17:33:19Z"
+finished = "2026-12-05T17:33:19Z"
+files = [
+    { name = "prediction-request-floor-bigram-none-frozen.json", sha256 = "8113a1b18366ec2b23f47391741c63cb16daea1a1ded802b66ad2bdddcf54367", bytes = 43664 },
+    { name = "prediction-request-floor-topology-none-frozen.json", sha256 = "3fe3fa01b40800b00f6e27ab53963ac7565c77936218706de4c44e65e28ecd48", bytes = 39507 },
+    { name = "ranking-request-floor-bigram-none.json", sha256 = "eec27ee60200d818049cf46b810a20d9dd2338a5723352534813fece8ef749eb", bytes = 46120 },
+    { name = "ranking-request-floor-topology-none.json", sha256 = "fb176ddd748d6616aba191b265330527835054c2466c71781c1fe498fc086286", bytes = 39490 },
+]
+
+[[reruns.reads]]
+results = "results-start"
+corpus = "s/latent/seed=0"
+landed = "out/floors-start-s-s0/test-request"
+wrote = "out/floors-start-rerun-s-s0/test-request"
+started = "2026-12-05T17:33:31Z"
+finished = "2026-12-05T17:33:31Z"
+files = [
+    { name = "prediction-request-floor-bigram-none-frozen.json", sha256 = "293163a9bd81b793a1c978c00dda0f15485692a0ed57b0f565de74b75242c49d", bytes = 240212 },
+    { name = "prediction-request-floor-topology-none-frozen.json", sha256 = "bdbd54ba31fb87c1182fb8ab00e0bb8d822090607e67f18c9fa650ce829c0847", bytes = 193007 },
+    { name = "ranking-request-floor-bigram-none.json", sha256 = "0fff11f7796a8fb73e772e0bd737e134d3882ea9cd37b436054885502defe7ca", bytes = 240195 },
+    { name = "ranking-request-floor-topology-none.json", sha256 = "5f2823c4f2749204bcd01f5a85ce3ecfb8215292159cedae2adbe21f87d5a18a", bytes = 192989 },
+]
+
+[[reruns.reads]]
+results = "results-start"
+corpus = "s/latent/seed=1"
+landed = "out/floors-start-s-s1/test-request"
+wrote = "out/floors-start-rerun-s-s1/test-request"
+started = "2026-12-05T17:33:44Z"
+finished = "2026-12-05T17:33:45Z"
+files = [
+    { name = "prediction-request-floor-bigram-none-frozen.json", sha256 = "79d876af5d76725405ec06686c4ba09b25d5a54b987f79a21cc5f573711ac9d3", bytes = 272984 },
+    { name = "prediction-request-floor-topology-none-frozen.json", sha256 = "6a943526340b958620685e86fb4abf070c04e1e8e3df20ebd64bf8bb8fe744a0", bytes = 229857 },
+    { name = "ranking-request-floor-bigram-none.json", sha256 = "2ec139a18459e4a0f40612d03649eb423802152f1575263f1975e162c3b68b6a", bytes = 272967 },
+    { name = "ranking-request-floor-topology-none.json", sha256 = "1cd8da10d0690f0a985c06dba1dd6cb81889dff9a9b4769de981b5fc5b42e2f0", bytes = 229839 },
+]
+
+[[reruns.reads]]
+results = "results-start"
+corpus = "s/latent/seed=2"
+landed = "out/floors-start-s-s2/test-request"
+wrote = "out/floors-start-rerun-s-s2/test-request"
+started = "2026-12-05T17:33:58Z"
+finished = "2026-12-05T17:33:59Z"
+files = [
+    { name = "prediction-request-floor-bigram-none-frozen.json", sha256 = "b985ec0eab44e3c3189d2bec1b0f38c13a36fdfdc51402f50c753896377378ca", bytes = 322507 },
+    { name = "prediction-request-floor-topology-none-frozen.json", sha256 = "7068da93b5b570ba984aa9f333820b8f8825d24f847469b5a468d2bd7b3bafe9", bytes = 232157 },
+    { name = "ranking-request-floor-bigram-none.json", sha256 = "190646648331869f5c26a910d0e9dd2905dc7a5f1ffa1816852a2f8968a9abc6", bytes = 322490 },
+    { name = "ranking-request-floor-topology-none.json", sha256 = "bbfa85a87f73ab2ce1956b4117c07b73ec6978dbedec2c458f1b09bfc192bc40", bytes = 232139 },
+]
+
+[[reruns.reads]]
+results = "results-start"
+corpus = "s/latent/seed=3"
+landed = "out/floors-start-s-s3/test-request"
+wrote = "out/floors-start-rerun-s-s3/test-request"
+started = "2026-12-05T17:34:11Z"
+finished = "2026-12-05T17:34:12Z"
+files = [
+    { name = "prediction-request-floor-bigram-none-frozen.json", sha256 = "8e90330ea8984ff8775c689c5e151da84d1ea870a554201c3d5a61c0f37048e5", bytes = 276080 },
+    { name = "prediction-request-floor-topology-none-frozen.json", sha256 = "cba66d0ca72a8354da0ee9ab85c7d7fbfc741d2da6a1efd47fd3cdd519752fb0", bytes = 231932 },
+    { name = "ranking-request-floor-bigram-none.json", sha256 = "88cd0ed936256b63f6de614b36194d23b4adf2e3ba6598c0df4545d5d5584664", bytes = 276063 },
+    { name = "ranking-request-floor-topology-none.json", sha256 = "79c6259dd4e5fb53a38ae9d7266826e843a708407a1d4859b7e47caeb9d66c78", bytes = 231914 },
+]
+
+[[reruns.reads]]
+results = "results-start"
+corpus = "s/latent/seed=4"
+landed = "out/floors-start-s-s4/test-request"
+wrote = "out/floors-start-rerun-s-s4/test-request"
+started = "2026-12-05T17:34:25Z"
+finished = "2026-12-05T17:34:26Z"
+files = [
+    { name = "prediction-request-floor-bigram-none-frozen.json", sha256 = "3dee37b8a27551d342372228f754cb24b10fb8be7dd1275ce2537042fce08603", bytes = 282781 },
+    { name = "prediction-request-floor-topology-none-frozen.json", sha256 = "fb4b7bc2178ae6a00210173f62f7f5dd2a1864f893ec6e56a5f572e08647c0e0", bytes = 249707 },
+    { name = "ranking-request-floor-bigram-none.json", sha256 = "077068d9e8e67b3b41f8d8a537a139598194511088e3b7ee00b6f9c79f67a3eb", bytes = 282764 },
+    { name = "ranking-request-floor-topology-none.json", sha256 = "d29487b977bacdbbdf369af09c4d6aad460c96b0c0ececcc285276ee48293716", bytes = 249689 },
+]
