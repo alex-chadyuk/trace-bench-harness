@@ -545,6 +545,11 @@ the two. In the earlier harness it is a dated file per corpus,
 directed F1 on validation, at the default floor, over the whole grid of context, particles and
 threshold; ties go to fewer particles, then less context, then the larger threshold.
 
+**freeze: null** (this harness). What an imported entry states when the earlier harness froze
+nothing for its result: a method that chose nothing on validation, run at values its code
+fixes (owner's ruling, 2026-12-05). Format 0 only; the start of the test read is recorded all
+the same. A result this harness runs always carries a freeze.
+
 **from a re-run** (this harness). Said of a prediction file of an imported result that the
 landed run did not leave and a run of the earlier harness, made again at the same commit with
 the same arguments, wrote. The entry carries the hash the re-run's manifest states and a step,
@@ -1211,6 +1216,12 @@ settings.
 an event on one node can excite events on nodes within a few hops of it in a topology. A
 hill-climbing search over edges under a penalised likelihood. The topology is a hard mask, and
 the method returns a graph, not scores.
+
+**time-series** (this harness). The grain of a root-cause roster entry that reads the series
+the export bins requests into, one per service, in place of traces (owner's ruling,
+2026-12-05). An entry that reads traces carries `request`. A `time-series` entry carries the
+export's bin width as a setting, `bin_width_s`: the earlier harness fixed one width a rung.
+The targets table states each roster entry's grain.
 
 **time_scale** (method: CausalNET). The factor that turns milliseconds into CausalNET's own
 time unit. `auto` keeps the window at the two units its shipped configuration uses.

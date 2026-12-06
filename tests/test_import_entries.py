@@ -19,7 +19,8 @@ from pathlib import Path
 import pytest
 
 from tbharness import canon, cli, conditions, manifest, summary
-from tbharness.importer import classify, dryrun, entries, inventory, reruns, source
+from tbharness.importer import classify, dryrun, entries, inventory, reruns, rootcause, source
+from tbharness.importer import targets as targeting
 from tbharness.importer.source import ImportRefused
 from tbharness.record import declared, formats
 from tbharness.scenarios import structure
@@ -63,6 +64,7 @@ revision = "coordinate"
 grain = "grain"
 grains = "grain"
 arms = "entry"
+arm = "entry"
 cell = "entry"
 method = "entry"
 floor_taus = "sweep"
@@ -71,6 +73,18 @@ replica = "place"
 output_folder = "mechanics"
 run_dir = "mechanics"
 sweep_dir = "mechanics"
+reading = "setting"
+corpus_dir = "coordinate"
+export_record = "provenance"
+rank_record = "provenance"
+bootstrap_b = "scoring"
+bootstrap_seed = "scoring"
+prior_rung_record = "mechanics"
+staging_ledger = "mechanics"
+dest = "mechanics"
+tier = "mechanics"
+out = "mechanics"
+workers = "mechanics"
 
 [commands]
 
@@ -79,10 +93,32 @@ differs = []
 
 [fixed]
 """
+# The root-cause roster of the fixture: one arm of a family the import does not write yet.
+TARGETS = """
+[[entries]]
+name = "rca/x"
+arm = "rca-x"
+grain = "request"
+case = [{ folder = ".", is = "target", settings = { reading = "hop0" } }]
+"""
 ARMS = ("floor/bigram", "floor/topology")
 CUTS = {"floor/bigram": 0.0, "floor/topology": 0.07}
 SETTINGS = {"max_len": 64, "num_sequences": 0, "ordering": "end", "sequence_sample": "head"}
 SEEDS = range(5)
+# What an export record of the fixture says of the export: the fields of the benchmark's own.
+EXPORTER = {
+    "cases": [{"dir": "case-00", "inject_time": 1, "end_time": 2}],
+    "config_hash": "c0ffee",
+    "corpus_tool_version": "0.3.0",
+    "labels_fields_read": ["inject_time_s", "end_time_s"],
+    "labels_not_read": ["labels/faults.json"],
+    "metrics": ["count", "error"],
+    "rule": {"N": 10},
+    "rung": "xs",
+    "shard_s": 900,
+    "width_s": 30,
+    "window_s": 3600,
+}
 METHOD, METHOD_ARM, METHOD_CUT = "lmt", "lmt/topology", 0.07
 METHOD_ARGS = ["epochs=200", "device=auto", "seed=0"]
 SEARCHED, GRID = 10000, [1000, 10000, 100000]
@@ -230,6 +266,7 @@ class Earlier:
         (self.root / "imports" / NAME / "source.toml").write_text(SOURCE)
         (self.root / "imports" / NAME / "classification.toml").write_text(TABLE)
         (self.root / "imports" / NAME / reruns.FILE).write_text("# no run was made again\n")
+        (self.root / "imports" / NAME / targeting.FILE).write_text(TARGETS)
         for seed in SEEDS:
             self._corpus(seed)
         self._table()
@@ -857,9 +894,95 @@ class Earlier:
             source.load(self.root, NAME),
             classify.load(self.root, NAME),
             reruns.load(self.root, NAME),
+            targeting.load(self.root, NAME),
             self.folder,
             self.held,
         )
+
+    def rc_corpus(self, seed):
+        return self.folder / ROOTCAUSE / "results" / "xs" / "latent" / f"seed={seed}"
+
+    def rootcause(self, name="rca/y", grain="time-series"):
+        """Add a published root-cause arm to the tag, on every corpus: an export and a fetch
+        of the corpus, and the arm's rank record, its ranking keyed by case, its score and
+        its score record, each record stating the hash of the one it read. And its row of
+        the targets table: the one configuration it landed, with no setting."""
+        arm = name.replace("/", "-")
+        for seed in SEEDS:
+            corpus_id, corpus = f"xs/latent/seed={seed}", self.rc_corpus(seed)
+            if not (corpus / "export").exists():
+                self._run(
+                    corpus / "pull-rca",
+                    "pull",
+                    {"dest": "corpora", "output_folder": f"results/{corpus_id}/pull-rca"}
+                    | {"repo": "example/bench", "revision": "v0.3.0", "tier": "rca"}
+                    | {"rung": "xs", "seed": seed, "variant": "latent"},
+                    {"corpus": f"instances/{corpus_id}"},
+                    _meta("pull", 29),
+                )
+                self._run(
+                    corpus / "export",
+                    "export",
+                    {"corpus_dir": f"corpora/instances/{corpus_id}", "out": f"exports/xs-s{seed}"}
+                    | {"output_folder": f"results/{corpus_id}/export", "rung": "xs", "workers": 2},
+                    {"corpus_id": corpus_id, "export_dir": "/srv/work/exports", "rung": "xs"}
+                    | {
+                        "stage": "export",
+                        "exporter": dict(EXPORTER, corpus_dir_name=f"seed={seed}"),
+                    },
+                    _meta("export", 30),
+                )
+            folder = corpus / arm
+            self._run(
+                folder / "rank",
+                "rank",
+                {"arm": name, "export_record": f"results/{corpus_id}/export", "rung": "xs"}
+                | {"output_folder": f"results/{corpus_id}/{arm}/rank"}
+                | {"prior_rung_record": "smallest-rung", "staging_ledger": "plans/ledger.json"},
+                {"arm": name, "corpus_id": corpus_id, "rung": "xs", "stage": "rank"}
+                | {"cases": [{"case_dir": "case-00"}], "code": {"commit": "5" * 40, "repo": "x/y"}}
+                | {"export_record_sha256": _sha(corpus / "export" / "run" / "results.json")}
+                | {"misses_by_reason": {}, "n_cases": 2, "n_empty_rankings": 0}
+                | {"n_filled_cells": 0, "n_metrics_lt_min_pre": 0, "n_unranked_cases": 0}
+                | {"ranking_file": "ranking-positional.json", "ranking_sha256": "a" * 64}
+                | {"staging": {"form": "smallest-rung", "previous_rung": None, "rung": "xs"}},
+                _meta("rank", 31),
+            )
+            _write(folder / "ranking.json", {"cases": {f"xs_svc-{seed}_crash_0": ["svc-a", arm]}})
+            score = {
+                "axis": "ranking",
+                "bootstrap": {"b": 2000, "seed": 0, "level": 0.95, "intervals": {}},
+                "cases": [],
+                "corpus_dir_name": f"seed={seed}",
+                "metrics": {"ac@1": 0.5, "avg@5": 0.1 * (seed + 1), "n_cases": 2},
+                "n_missing": 0,
+                "random": {"ac@1": 0.2, "n_candidates": 5},
+            }
+            _write(folder / "score-rca.json", score)
+            self._run(
+                folder,
+                "score-rca",
+                {
+                    "bootstrap_b": 2000,
+                    "bootstrap_seed": 0,
+                    "rank_record": f"results/{corpus_id}/{arm}/rank",
+                }
+                | {"corpus_dir": f"corpora/instances/{corpus_id}"}
+                | {"output_folder": f"results/{corpus_id}/{arm}"},
+                {"arm": name, "corpus_id": corpus_id, "rung": "xs", "stage": "score-rca"}
+                | {key: score[key] for key in ("bootstrap", "metrics", "random")}
+                | {"n_missing": 0, "n_unranked_cases": 0}
+                | {"rank_record_sha256": _sha(folder / "rank" / "run" / "results.json")}
+                | {"ranking_sha256": _sha(folder / "ranking.json")}
+                | {"score_rca_sha256": _sha(folder / "score-rca.json")},
+                _meta("score-rca", 32),
+            )
+        with open(self.root / "imports" / NAME / targeting.FILE, "a") as handle:
+            handle.write(
+                f'\n[[entries]]\nname = "{name}"\narm = "{arm}"\ngrain = "{grain}"\n'
+                'case = [{ folder = ".", is = "target", settings = {} }]\n'
+            )
+        return name
 
     def made_again(self, seed, change=None):
         """Make the test read of one corpus a read whose files are held nowhere and that
@@ -980,8 +1103,8 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     listed = json.loads((out / dryrun.NOT_IMPORTED).read_text())["not_imported"]
     assert [(item["reason"], item["count"]) for item in listed] == [
         (dryrun.PER_SEQUENCE, 5),
+        (rootcause.TRACE_READERS, 1),
         ("family not imported yet: unwritten", 1),
-        (dryrun.ROOT_CAUSE, 1),
     ]
     assert len(list((out / "record").rglob("v0-*.json"))) == 10
     # one conditions digest for the five seeds of a roster entry
@@ -1391,7 +1514,7 @@ def test_the_command_prints_one_count_per_check(earlier, capsys):
     # every count is zero, so the exit status is 0
     assert cli.main(["import", "dry-run", *common, "--out", out, "--now", NOW]) == 0
     printed = capsys.readouterr().out
-    assert "11 landed cells; 10 entries written" in printed
+    assert "11 landed cells and 1 landed root-cause configurations; 10 entries written" in printed
     assert "     0  closure (of 27)" in printed and "not run yet: " not in printed
     assert "     0  inventory (of 20)" in printed
     assert "     0  re-scoring (of 0)" in printed  # no corpus's truth is held there

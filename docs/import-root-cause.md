@@ -6,11 +6,11 @@ version 0 to be identified and proposed. This is that account, and its proposal 
 ruling, with the proposed answer to each of the three choices that were the owner's. The
 short form is the last ruled `[[review]]` item of
 `imports/predecessor-2026-11-14/classification.toml`. The roster and the targets are now a
-tracked table, checked against the tag (below, *The targets table*). Nothing of the
-root-cause scenario is imported yet: its entry writer comes next. Of the three things it
-needs, the owner approved two on 2026-12-05 (*What the ruling left open*) and asked for the
-third to be looked into first: the rows that are no run of their arm. That account and a
-proposal for the root-cause baselines are the last section.
+tracked table, checked against the tag (below, *The targets table*). The entry writer has
+its first family: the published methods and the rule control at the case level (the last
+section). Of the three things the writer needs, the owner approved two on 2026-12-05 (*What
+the ruling left open*) and asked for the third to be looked into first: the rows that are no
+run of their arm (*The root-cause baselines*).
 
 What was read, on 2026-12-04: the earlier harness's root-cause source, both of its plans with
 every dated addendum, its tables and findings, and its 2,361 root-cause run records, all at
@@ -145,7 +145,8 @@ conditions.
 
 `imports/predecessor-2026-11-14/rootcause-targets.toml` is the root-cause roster of version
 0 and its targets: 18 roster entries from the earlier registry's 17 arms (CausalRCA is two).
-For each entry it gives the arm's folder and, on each axis the arm landed on, every landed
+For each entry it gives the arm's folder, its grain (`time-series` or `request`: *The
+owner's word for the entry writer*) and, on each axis the arm landed on, every landed
 configuration: the folder of its score file, whether it is the `target`, an `other`
 configuration of the same entry, or a `validation` scoring, and its values of the four
 arguments that are settings.
@@ -445,3 +446,74 @@ set of conditions per block does not reach them. **What the answer leaves open**
 seven sample-graph arms, which are benchmarked methods, take the same two arguments, and
 have a target on each of two axes. Nothing of them is written before the owner has said
 which holds: a block per scored object, or one entry that carries both objects.
+
+## The entries: the published methods and the rule control
+
+The first family of root-cause entries: ten roster entries, each with the one case-level
+configuration it landed (`rca/baro`, `rca/baro-bocpd`, `rca/circa`, `rca/circa-topology`,
+`rca/pc-pagerank`, `rca/rcd`, `rca/tracerca`, the two of `rca/causalrca`, and
+`control/rule`). 180 landed configurations: `rca/baro`, `rca/rcd` and `control/rule` on five
+rungs, the other seven on three, five seeds each. `importer/rootcause.py` writes them; the
+dry run walks every landed configuration the targets table names, and lists the rest as not
+imported with the family as the reason.
+
+**The links are hashes.** A score record states the SHA-256 of the rank record it scored, of
+the ranking it wrote beside its score, and of the score file; a rank record states the
+SHA-256 of the export record it read. Each record also names the folder of the one before
+it, but as a path on the machine that ran it, which is absolute in a part of the tree, so
+the writer does not follow the folder: it takes the one record of the corpus, of the right
+command, whose results have the stated hash. Measured with the writer over all 180: every
+one has exactly one such rank record and exactly one such export record, the ranking and the
+score file each have the hash the score record states, and the score record's numbers are
+the score file's.
+
+**What an entry holds.**
+
+- *Coordinates:* the roster entry, the corpus, the split `test`, and as benchmark version
+  the release the export record states for the corpus.
+- *Conditions:* the grain of the roster entry, and no setting but the bin: 165 entries read
+  the exported series and carry `bin_width_s` (30 at xs, 15 at s, 60 at m, 180 at l and xl),
+  15 are `rca/tracerca`, which reads spans and carries none.
+- *No freeze.* `freeze: null`, and the start of the rank step as the start of the test read.
+- *Steps:* `export`, `test-read` (the rank step) and `score`, each with the hashes its
+  record states, under the earlier names. No root-cause record names a replica, so every
+  step says `no replica named`.
+- *The prediction* is the ranking keyed by case that the earlier score step wrote beside the
+  score and that the tag tracks, under the hash the score record states (`hashed: by the
+  predecessor`). The ranking keyed by position, which the method wrote and the tag does not
+  track, is named by its hash on the `test-read` step.
+- *The score* is `score-rca.json`, whole.
+- *The unscored block* holds, field by field from fixed lists, what the three records say
+  beside the score: the method's code and its counts, the score step's counts, and of the
+  export the label fields it read and did not read, its series and its bin rule. A field in
+  no list stops the import. The label values the export read, the per-case diagnostics and
+  the package listings stay in the tracked records, which the entry names.
+- *The dataset revision* is the one every fetch of the corpus in the tag states (`v0.3.0`
+  in all 180). No record links a fetch to an export, so no fetch is a step.
+
+An entry is 7 to 10 kB.
+
+**The rule control is an entry and sets no benchmarking conditions.** It is a baseline,
+reported apart from the benchmarked methods (the owner's word, above): the import declares
+first benchmarking conditions for the nine published entries and none for `control/rule`.
+The agent's reading, to be corrected if wrong.
+
+**Scoring again.** A landed ranking is scored by the root-cause scoring program's
+`score_rca`, or by `run_averaged` where the score record states an aggregation over a case's
+runs (`rca/rcd` and the two of `rca/causalrca`), with the bootstrap the score file states.
+All 180 were scored again on 2026-12-05. 175 give the landed score exactly; five differ by
+one unit in the last place of one number, and the cause is the Python of the scoring
+environment, not the rankings: [the import](import.md), *The dry run with the root-cause
+family*.
+
+**Not written yet,** and listed by the dry run with that reason:
+
+- the 555 case-level and 150 per-trace configurations of the seven sample-graph arms and of
+  `control/trace-earliest`. They read a model and a freeze of the structure scenario, and
+  the sample-graph arms wait for the owner's word on two axes of one entry (above);
+- the 30 graph-axis configurations of CausalRCA (ruled: an entry for each of the four test
+  seeds);
+- reference rows and broadcast rows, which wait for the ruling on the baselines.
+
+One check is not built for this family: the earlier root-cause tables are not read, so
+`table parity` covers the structure entries only, and the dry run says so and does not pass.

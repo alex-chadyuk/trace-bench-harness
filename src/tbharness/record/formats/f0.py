@@ -9,6 +9,11 @@ An imported step for which no replica was recorded says so (`no replica named`) 
 refused. With no content link between freeze and test read, the order is checked on the two
 times the earlier harness recorded: the freeze's must be the earlier (acceptance scenario 11).
 
+An imported result for which the earlier harness froze nothing states `freeze: null` (owner's
+ruling, 2026-12-05): a method that chose nothing on validation, run at values its code fixed.
+The start of its test read is recorded as for any test read. This is format 0's alone: a
+result this harness runs always carries a freeze.
+
 The earlier harness gave a cell's validation read another value of some settings than its
 test read (a smaller sample, from the second rung up). An entry's conditions hold the test
 read's values; its freeze holds, as `validation_settings`, each setting whose value at the
@@ -38,7 +43,12 @@ SCHEMA = schema.load(SCHEMA_FILE)
 def check(document, what):
     schema.check(document, SCHEMA, what)
     common.check_address(document, what)
-    common.check_split(document, what)
+    is_test = document["coordinates"]["split"] == "test"
+    if is_test and document["test_read_started"] is None:
+        raise EntryRefused(f"{what}.test_read_started is missing: a test read records it")
+    for field in ("freeze", "test_read_started"):
+        if not is_test and document[field] is not None:
+            raise EntryRefused(f"{what}.{field} is given for a validation read")
     for index, step in enumerate(document["steps"]):
         if not manifest.is_place(step["place"], imported=True):
             raise EntryRefused(

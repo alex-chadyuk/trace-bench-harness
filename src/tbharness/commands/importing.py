@@ -6,7 +6,7 @@ from pathlib import Path
 from .. import coords
 from ..bench import call, pins
 from ..cli import add_group
-from ..importer import classify, dryrun, entries, index, reruns, source, targets
+from ..importer import classify, dryrun, entries, index, reruns, rootcause, source, targets
 from ..scenarios import structure
 from ..transfer import local, objectstore
 
@@ -68,15 +68,24 @@ def _run_targets(args):
 def _rescorer(args):
     """Scores a held prediction file again, in the scoring environment of the entry's
     benchmark version, against the corpus's truth under `--truth`. None where that corpus is
-    not there with its truth."""
+    not there with the truth its scenario's scorer reads: the scoring target for structure,
+    the labelled cases for root cause. A corpus fetched for one scenario holds a part of the
+    other's folders, so the file is asked for and not its folder."""
     work = args.out / "rescored"
 
     def rescore(document, scored_object, file):
         where = document["coordinates"]
         truth = args.truth / where["rung"] / where["variant"] / f"seed={where['seed']}"
-        if not (truth / "graphs").is_dir():
-            return None
-        name, arguments = structure.call(scored_object, file.name, document["conditions"]["grain"])
+        if where["scenario"] == rootcause.SCENARIO:
+            if not (truth / "labels" / "cases.json").is_file():
+                return None
+            name, arguments = rootcause.call(document, scored_object, file)
+        else:
+            if not (truth / "graphs" / "scoring-target.json").is_file():
+                return None
+            name, arguments = structure.call(
+                scored_object, file.name, document["conditions"]["grain"]
+            )
         folder = work / file.parent.name / where["rung"] / f"seed={where['seed']}"
         folder.mkdir(parents=True, exist_ok=True)
         given = folder / f"{file.stem}.args.json"
@@ -106,6 +115,7 @@ def _run_dry_run(args):
         source.load(args.root, args.name),
         classify.load(args.root, args.name),
         reruns.load(args.root, args.name),
+        targets.load(args.root, args.name),
         args.tree,
         args.held,
     )
@@ -115,7 +125,8 @@ def _run_dry_run(args):
         staging = local.FolderStore(Path(args.staging))
     report = dryrun.run(importing, args.out, staging, args.now, _rescorer(args))
     print(
-        f"{report['cells']} landed cells; {report['entries']} entries written to {args.out}; "
+        f"{report['cells']} landed cells and {report['configurations']} landed root-cause "
+        f"configurations; {report['entries']} entries written to {args.out}; "
         f"{report['score_files']['listed as not imported']} of "
         f"{report['score_files']['in the tag']} score files listed as not imported"
     )

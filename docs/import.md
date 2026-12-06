@@ -147,12 +147,22 @@ root-cause arguments, `reading`, `subtract`, `select` and `cap` are settings; `s
 the entry (CausalRCA is two roster entries); `phase` names a step; `extras` is mechanics.
 The roster and the targets are a tracked table, `rootcause-targets.toml`, beside the
 classification: 18 roster entries, 59 landed configurations, checked against the tag by
-`tbh import targets`. **Nothing of the root-cause scenario is imported yet:** its entry
-writer comes next. Of the three things it needs, the owner approved two on 2026-12-05 (one
-per-trace entry per roster entry; the graph axis of CausalRCA) and asked for the third to be
-looked into before ruling: the rows a score file holds that are no run of its arm. That
-account, and what is proposed for the root-cause baselines, is the last section of that
-document.
+`tbh import targets`. The table also gives each roster entry its grain: `time-series` for
+one that reads the exported series, `request` for one that reads traces (the owner's ruling
+of 2026-12-05).
+
+**One root-cause family is written:** the published methods and the rule control at the
+case level, 10 roster entries and 180 landed configurations. Such a result chose nothing on
+validation, and its entry states `freeze: null`, which format 0 allows an imported test
+entry since the owner's ruling of 2026-12-05. Its links are the hashes the earlier records
+state of one another, its prediction is the tracked ranking under the hash the earlier
+score step recorded, and its bin width is a setting. The account is the last section of
+that document. The other 735 landed configurations (the arms that read traces, on both
+axes, and the graph axis of CausalRCA) are listed as not imported, with the family as the
+reason. Of the three things the writer needs, the owner approved two (one per-trace entry
+per roster entry; the graph axis of CausalRCA) and asked for the third to be looked into
+before ruling: the rows a score file holds that are no run of its arm. That account, and
+what is proposed for the root-cause baselines, is in that document too.
 
 ## From a landed cell to an entry
 
@@ -509,9 +519,11 @@ record, which names the result folder it was written from, the rung and the vari
 compares an entry with every table that holds its row. It compares every written entry,
 landed or not: the numbers are in the tracked score files.
 
-`re-scoring` is asked only where `--truth` holds the corpus (`<rung>/<variant>/seed=<k>` with
-its `graphs` folder), so the dry run is run on a host that holds truth and has the scoring
-environment built. A score is compared as it is written, so an integer is not a float.
+`re-scoring` is asked only where `--truth` holds the corpus (`<rung>/<variant>/seed=<k>`)
+with the file its scenario's scorer reads: the scoring target for structure
+(`graphs/scoring-target.json`), the labelled cases for root cause (`labels/cases.json`). So
+the dry run is run on a host that holds truth and has the scoring environment built. A score
+is compared as it is written, so an integer is not a float.
 
 The import sets each roster entry's first benchmarking conditions: the conditions of its
 imported main results, one declaration per entry and block of a table (a rung, a variant and
@@ -584,9 +596,49 @@ of 1,720.
 - An entry of the reference family is 22 to 95 kB, 39 kB on average: it carries 35 settings
   and 33 to 42 source records. A floor's or an external method's is 17 to 87 kB.
 
+## The dry run with the root-cause family
+
+On the tag (2026-12-05), on the laptop, with the same staging folder and the files of the
+run made again among the held ones, and with the root-cause truth of all 25 corpora held
+(the labelled cases) and no structure truth:
+
+- 1,720 landed cells and 915 landed root-cause configurations. 1,090 entries land: the 910
+  above and the 180 of the root-cause family. `not walked` is 0 of 1,900: every cell and
+  every configuration of a written family is followed.
+- 6,395 landed score files in the tag, the 30 of the graph axis now among them: 2,000 are in
+  an entry, 2,775 are listed as not imported (2,040 per-sequence scores; 705 of the arms
+  that read traces and 30 of the graph axis, each with its family as the reason), and 1,620
+  are the unstaged files' above.
+- `landing` 810, `inventory` 1,620 of 3,620 and `closure` 1,620 are the reference family's
+  unstaged files, as above; `re-runs` is 40 of 40, since no structure truth was held.
+- `timing`, `two reads` and `places` are 0 of 1,900; `digest` 0 of 1,090; `one conditions` 0
+  of 218 groups; `cut parity` 0 of 690; `table parity` 0 of 7,336 numbers, of the structure
+  tables alone. 139 first benchmarking conditions are declared: the 108 above and 31 of the
+  nine published root-cause entries, one a rung.
+- Of the 3,620 prediction files, 3,340 carry a hash the earlier harness recorded, 240 were
+  hashed at the import and 40 are a re-run's.
+- The dry run names one check as not run yet, the comparison with the earlier root-cause
+  tables, and does not pass.
+
+**`re-scoring` counts 5 of 180, and the fault is the scoring environment's.** All 180
+rankings were scored again. 175 give their landed score exactly. Five, all at rung s, differ
+in one number by one unit in the last place: `avg@5` is 0.6 as landed and
+0.5999999999999999 scored again. The benchmark's ranking scorer adds five ratios with the
+language's built-in sum. Every one of the 735 landed root-cause score steps ran under Python
+3.12, which made that sum a compensated one; the scoring environment of benchmark 0.3.0 is
+Python 3.11, under which every one of the 1,720 landed structure score steps ran.
+Recomputed over the 680 landed case-level score files that hold one ranking a case, the
+number is the landed one in 680 of 680 under a 3.12 interpreter and in 644 under 3.11: 36
+landed scores that one scoring environment on 3.11 does not give back exactly, five of them
+in this family. The check that found the scoring programs exact, at M1, read rung xs alone,
+where a corpus has two cases and every such sum is exact. Nothing is changed for it here:
+the entries carry the landed scores as they are, the count stays, and how the scoring
+environment is to give both scenarios' scores back is the owner's to decide.
+
 ## Not built yet
 
-Root cause: its entry writer. The targets table, which is also its roster, is written and
-checked against the tag. No entry is proposed, and
-nothing is written under `record/`, before every family is written and every check passes
-on a host that holds every file.
+Root cause: the entries of the arms that read traces (the seven sample-graph arms and the
+earliest-error control, on both axes), the graph axis of CausalRCA, the reference rows, and
+the comparison with the earlier root-cause tables, which the dry run names as not run yet.
+No entry is proposed, and nothing is written under `record/`, before every family is
+written and every check passes on a host that holds every file.

@@ -15,6 +15,10 @@
 #
 #   name      the roster entry
 #   arm       the earlier arm's folder under a corpus's results
+#   grain     `time-series` for an entry that reads the exported series of each service,
+#             `request` for one that reads traces: the corpus's request view, or the spans
+#             the export takes from it. As the earlier registry declares each arm's inputs
+#             (owner's ruling, 2026-12-05)
 #   names     arguments that name the entry, which its rank records must state (`series`)
 #   case      its configurations scored once per fault case     (score-rca.json)
 #   trace     its configurations scored once per failed trace   (score-trace.json)
@@ -32,47 +36,56 @@
 [[entries]]
 name = "rca/baro"
 arm = "rca-baro"
+grain = "time-series"
 case = [{ folder = ".", is = "target", settings = {} }]
 
 [[entries]]
 name = "rca/baro-bocpd"
 arm = "rca-baro-bocpd"
+grain = "time-series"
 case = [{ folder = ".", is = "target", settings = {} }]
 
 [[entries]]
 name = "rca/circa"
 arm = "rca-circa"
+grain = "time-series"
 case = [{ folder = ".", is = "target", settings = {} }]
 
 [[entries]]
 name = "rca/circa-topology"
 arm = "rca-circa-topology"
+grain = "time-series"
 case = [{ folder = ".", is = "target", settings = {} }]
 
 [[entries]]
 name = "rca/pc-pagerank"
 arm = "rca-pc-pagerank"
+grain = "time-series"
 case = [{ folder = ".", is = "target", settings = {} }]
 
 [[entries]]
 name = "rca/rcd"
 arm = "rca-rcd"
+grain = "time-series"
 case = [{ folder = ".", is = "target", settings = {} }]
 
 [[entries]]
 name = "rca/tracerca"
 arm = "rca-tracerca"
+grain = "request"
 case = [{ folder = ".", is = "target", settings = {} }]
 
 [[entries]]
 name = "control/rule"
 arm = "control-rule"
+grain = "time-series"
 case = [{ folder = ".", is = "target", settings = {} }]
 
 # --- CausalRCA: two roster entries, one per series; on the graph axis the cut frozen on seed 0 --
 [[entries]]
 name = "rca/causalrca/latency-50"
 arm = "rca-causalrca"
+grain = "time-series"
 names = { series = "latency-50" }
 case = [{ folder = "latency-50", is = "target", settings = {} }]
 graph = [
@@ -83,6 +96,7 @@ graph = [
 [[entries]]
 name = "rca/causalrca/latency-95"
 arm = "rca-causalrca"
+grain = "time-series"
 names = { series = "latency-95" }
 case = [{ folder = "latency-95", is = "target", settings = {} }]
 graph = [
@@ -94,6 +108,7 @@ graph = [
 [[entries]]
 name = "control/trace-earliest"
 arm = "control-trace-earliest"
+grain = "request"
 case = [{ folder = ".", is = "target", settings = { select = "window", cap = 500 } }]
 trace = [{ folder = "trace", is = "target", settings = { select = "post-nonok", cap = 0 } }]
 
@@ -101,6 +116,7 @@ trace = [{ folder = "trace", is = "target", settings = { select = "post-nonok", 
 [[entries]]
 name = "rca/trace"
 arm = "rca-trace"
+grain = "request"
 case = [
     { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
     { folder = ".", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
@@ -113,6 +129,7 @@ trace = [
 [[entries]]
 name = "rca/trace-core"
 arm = "rca-trace-core"
+grain = "request"
 case = [
     { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
     { folder = ".", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
@@ -126,6 +143,7 @@ trace = [
 [[entries]]
 name = "rca/trace-ig-overwrite"
 arm = "rca-trace-ig-overwrite"
+grain = "request"
 case = [
     { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
     { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
@@ -141,6 +159,7 @@ trace = [
 [[entries]]
 name = "rca/trace-cmi-overwrite"
 arm = "rca-trace-cmi-overwrite"
+grain = "request"
 case = [
     { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
     { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
@@ -156,6 +175,7 @@ trace = [
 [[entries]]
 name = "rca/trace-ig-keep"
 arm = "rca-trace-ig-keep"
+grain = "request"
 case = [
     { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
     { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
@@ -171,6 +191,7 @@ trace = [
 [[entries]]
 name = "rca/trace-cmi-keep"
 arm = "rca-trace-cmi-keep"
+grain = "request"
 case = [
     { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
     { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
@@ -186,6 +207,7 @@ trace = [
 [[entries]]
 name = "rca/trace-atomic-cmi-keep"
 arm = "rca-trace-atomic-cmi-keep"
+grain = "request"
 case = [
     { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
     { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },

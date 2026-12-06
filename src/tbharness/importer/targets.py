@@ -12,6 +12,8 @@ table.
     [[entries]]
     name     the roster entry
     arm      the earlier arm's folder under a corpus's results
+    grain    `time-series` for an entry that reads the exported series of each service,
+             `request` for one that reads traces (owner's ruling, 2026-12-05)
     names    arguments that name the entry, which its rank records must state
     case, trace, graph
              its configurations on each axis, each `{folder, is, settings}`: the folder of
@@ -46,9 +48,15 @@ RESULTS = "results"
 RUN, RANK = "run", "rank"
 # An axis, and the landed score file that is a configuration's on it.
 AXES = {"case": "score-rca.json", "trace": "score-trace.json", "graph": "score-service.json"}
+# The scored object of the scenario that an axis is (plan D6).
+OBJECTS = {"case": "case-level", "trace": "per-trace", "graph": "graph"}
 TARGET, OTHER, VALIDATION = "target", "other", "validation"
 ROLES = (TARGET, OTHER, VALIDATION)
-ENTRY_FIELDS = ("name", "arm", "names", *AXES)
+# The grains of the root-cause scenario at version 0 (owner's ruling, 2026-12-05): an entry
+# reads the series the export bins requests into, or it reads the requests' traces.
+TIME_SERIES, REQUEST = "time-series", "request"
+GRAINS = (TIME_SERIES, REQUEST)
+ENTRY_FIELDS = ("name", "arm", "grain", "names", *AXES)
 CONFIGURATION_FIELDS = ("folder", "is", "settings")
 HERE = "."
 _NAME = re.compile(r"[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)+")
@@ -80,6 +88,8 @@ def load(root, name):
         if entry["name"] in names:
             raise ImportRefused(f"{what} is listed twice")
         names.add(entry["name"])
+        if entry.get("grain") not in GRAINS:
+            raise ImportRefused(f"{what}: its grain is one of {GRAINS}")
         if not isinstance(entry.get("names", {}), dict):
             raise ImportRefused(f"{what}: names is not a table")
         if not any(axis in entry for axis in AXES):
