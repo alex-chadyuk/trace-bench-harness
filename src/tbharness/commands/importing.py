@@ -66,8 +66,8 @@ def _run_targets(args):
 
 
 def _rescorer(args):
-    """Scores a held prediction file again, in the scoring environment of the entry's
-    benchmark version, against the corpus's truth under `--truth`. None where that corpus is
+    """Scores a held prediction file again, in the scoring environment its scenario is
+    scored in at the entry's benchmark version, against the corpus's truth under `--truth`. None where that corpus is
     not there with the truth its scenario's scorer reads: the scoring target for structure,
     the labelled cases for root cause. A corpus fetched for one scenario holds a part of the
     other's folders, so the file is asked for and not its folder."""
@@ -221,7 +221,8 @@ def register(commands):
             "count per check. Every count must be zero before an entry is proposed; the "
             "exit status is 1 until then. Nothing is written into the repository. Held "
             "prediction files are scored again where --truth holds their corpus, so the "
-            "host that runs this holds truth and the scoring environment must be built."
+            "host that runs this holds truth and has built the scoring environment of each "
+            "scenario."
         ),
     )
     _common(dry)

@@ -49,12 +49,15 @@ repository = "https://example.org/bench"
 commit = "{SCORER_COMMIT}"
 equivalent_commits = []
 environment = "tbh-bench-fixture"
+python = "3.11"
 dataset = "{DATASET}"
 dataset_revision = "{REVISION}"
 headline = "scoring/headline.py"
 
 [versions."{VERSION}".programs]
 structure = "scoring/structure/program.py"
+
+[versions."{VERSION}".scenario_environments]
 """
 
 PLAN_HEAD = """
@@ -335,7 +338,7 @@ class FixtureBench:
     def method_readable_files(self, root, pin, scenario, corpus_folder, work):
         return readable_files(corpus_folder)
 
-    def lock(self, pin):
+    def lock(self, environment):
         return "bench==0.3.0\nnumpy==2.4.6\n"
 
     def score(self, root, pin, scenario, call, predictions, truth, arguments, out):

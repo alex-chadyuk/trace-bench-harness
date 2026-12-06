@@ -1,8 +1,9 @@
 """Shared test set-up.
 
 Tests that run a scoring program for real need a scoring environment, which is a conda
-environment built by `tbh bench env build`. On a machine that has not built it those tests are
-skipped and say so. With `--require-scoring-env` (the test workflow's scoring job) a missing
+environment built by `tbh bench env build`, and one more for a scenario that is scored in
+an environment of its own. On a machine that has not built them those tests are skipped and
+say so. With `--require-scoring-env` (the test workflow's scoring job) a missing
 environment is a failure instead.
 
 Tests that run a container need a container runtime on Linux (`tests/test_containers.py`).
@@ -34,10 +35,12 @@ def pytest_addoption(parser):
 
 @pytest.fixture(scope="session", params=sorted(pins.load(ROOT)))
 def scoring_pin(request):
-    """Each pinned benchmark version whose scoring environment is built and passes its check."""
+    """Each pinned benchmark version whose scoring environments are all built and pass their
+    check: the version's own, and the one of every scenario that is scored in another."""
     pin = pins.pin(ROOT, request.param)
     try:
-        envs.check(pin)
+        for environment in pin.environments():
+            envs.check(environment)
     except envs.EnvironmentRefused as refusal:
         if request.config.getoption("--require-scoring-env"):
             raise

@@ -1,0 +1,17 @@
+# The scoring environment of the root-cause scenario for benchmark version 0.3.0. Build it
+# with the script beside this file, which also installs the benchmark itself:
+#
+#     bash benchmarks/0.3.0/tbh-bench-0.3.0-rootcause/build.sh
+#
+# It differs from the version's own environment (the folder above) in one thing, the
+# interpreter: Python 3.12, which the landed root-cause scores were computed under. The
+# packages are the same, at the same exact versions.
+name: tbh-bench-0.3.0-rootcause
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - -r environment.lock

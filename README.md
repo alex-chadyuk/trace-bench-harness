@@ -43,9 +43,17 @@ names. Scoring is a separate process: a scoring program under `scoring/`, run by
 environment's interpreter, which writes the benchmark's own output unchanged with provenance
 fields added.
 
+A scenario is scored in its version's environment unless `benchmarks/pins.toml` gives it one
+of its own for that version: the same benchmark at the same commit, and the same packages,
+under another minor version of Python. For 0.3.0 root cause has one, on Python 3.12, and
+structure is scored in the version's, on 3.11: every landed score of the earlier harness is
+scored again under the interpreter it was computed with, because the benchmark's ranking
+scorer adds with the language's built-in sum, which is not the same sum in both.
+
 ```
-tbh bench env build --root . --benchmark 0.3.0     # build the scoring environment, then check it
-tbh bench env check --root . --benchmark 0.3.0     # exactly one benchmark, at the pinned commit?
+tbh bench env build --root . --benchmark 0.3.0 --scenario structure   # build, then check
+tbh bench env build --root . --benchmark 0.3.0 --scenario rootcause
+tbh bench env check --root . --benchmark 0.3.0 --scenario rootcause   # is it what its pin says?
 tbh score --root . --benchmark 0.3.0 --scenario rootcause --call score_rca \
     --predictions <folder> --truth <corpus folder> --args <arguments.json> --out <result.json>
 tbh score-compare --scored <result.json> --landed <a landed score file>
@@ -57,9 +65,9 @@ the same types, keys and lengths, and the same bits in every number.
 
 A table's five-seed summary (mean, sample standard deviation, quantiles) is computed by the
 harness. `tbh bench check-summary` checks it bit for bit against the benchmark's own summary
-function when a benchmark version is added, and keeps the values compared in
-`benchmarks/<version>/summary-check.json`; the tests recompute them without a scoring
-environment.
+function, in every scoring environment of the version, when one is added, and keeps the
+values compared in `benchmarks/<version>/summary-check.json`; the tests recompute them
+without a scoring environment.
 
 `checks/rescore_public.py` re-scores landed results of the earlier harness from public files
 and compares them exactly. The test workflow runs it on every pull request.

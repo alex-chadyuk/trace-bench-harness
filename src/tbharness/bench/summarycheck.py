@@ -5,6 +5,9 @@ to the benchmark's `headline`, in that environment, and to `summary.five_seed_su
 and compares the two bit for bit. The vectors and the benchmark's answers are kept, as
 hexadecimal floats, in `benchmarks/<version>/summary-check.json`. From then on a test
 recomputes every kept value with no scoring environment built.
+
+A version with more than one scoring environment (a scenario scored in one of its own) is
+asked in each, and every one must give the same answers: there is one kept file a version.
 """
 
 from __future__ import annotations
@@ -117,20 +120,33 @@ def run(root, pin):
     the benchmark's answers) and the list of values the harness's summary does not reproduce
     (empty when the two agree)."""
     vectors = check_vectors()
+    documents = {}
     with tempfile.TemporaryDirectory() as work:
         given = Path(work) / "vectors.json"
         given.write_text(
             json.dumps({"vectors": [[v.hex() for v in vector] for vector in vectors]}),
             encoding="utf-8",
         )
-        result = call.headline(root, pin, given, Path(work) / "headline.json")
-    answers = result["output"]
-    if len(answers) != len(vectors):
-        raise call.ScoringFailed(f"{len(answers)} answers for {len(vectors)} vectors")
-    document = {
-        "benchmark": result["benchmark"],
-        "function": FUNCTION,
-        "numpy": result["environment"]["numpy"],
-        "vectors": [_row(vector, answer) for vector, answer in zip(vectors, answers, strict=True)],
-    }
+        for environment in pin.environments():
+            result = call.headline(root, environment, given, Path(work) / "headline.json")
+            answers = result["output"]
+            if len(answers) != len(vectors):
+                raise call.ScoringFailed(
+                    f"{environment.name}: {len(answers)} answers for {len(vectors)} vectors"
+                )
+            documents[environment.name] = {
+                "benchmark": result["benchmark"],
+                "function": FUNCTION,
+                "numpy": result["environment"]["numpy"],
+                "vectors": [
+                    _row(vector, answer) for vector, answer in zip(vectors, answers, strict=True)
+                ],
+            }
+    first, document = next(iter(documents.items()))
+    for name, other in documents.items():
+        if other != document:
+            raise call.ScoringFailed(
+                f"the benchmark's five-seed summary in {name} is not the one in {first}: the "
+                f"scoring environments of benchmark {pin.version} do not agree"
+            )
     return document, differing(document)

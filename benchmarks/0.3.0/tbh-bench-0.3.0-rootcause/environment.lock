@@ -1,0 +1,13 @@
+# The scoring environment's exact versions, installed by environment.yml: the versions of
+# the version's own environment (the lock in the folder above), which install unchanged on
+# Python 3.12. Checked 2026-12-06 by building the environment from this file.
+# The benchmark itself is not listed: build.sh installs it, alone, at its pinned commit.
+annotated-types==0.8.0
+gadjid==0.1.0
+numpy==2.4.6
+pyarrow==25.0.1
+pydantic==2.14.4
+pydantic_core==2.50.5
+PyYAML==6.0.4
+typing-inspection==0.4.5
+typing_extensions==4.16.0

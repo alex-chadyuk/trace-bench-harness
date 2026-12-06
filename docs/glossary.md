@@ -1050,7 +1050,9 @@ every candidate threshold and writes the validation table the freeze reads.
 
 **scoring environment** (this harness). A conda environment that holds exactly one benchmark
 version at a pinned commit. Scoring runs there as a separate process; the harness itself never
-imports the benchmark.
+imports the benchmark. A benchmark version has one, and a scenario may be given one of its own
+for a version: the same benchmark and packages under another minor version of Python (root
+cause for 0.3.0, on Python 3.12, since the landed root-cause scores were computed under it).
 
 **scoring program** (this harness). A self-contained file under `scoring/` that calls the
 benchmark's scorer and writes its output unchanged, with what ran. Once it has scored a landed

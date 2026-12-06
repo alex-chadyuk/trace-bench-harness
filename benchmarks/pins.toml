@@ -4,6 +4,10 @@
 # exactly one benchmark distribution, installed at the commit named here. The harness's own
 # environment holds none. Adding a version adds a table here and a folder beside this file;
 # it changes no existing table, folder or scoring program.
+#
+# A scenario is scored in its version's environment unless `scenario_environments` gives it
+# one of its own, whose recipe is in `benchmarks/<version>/<that environment's name>/`. Such
+# an environment holds the same benchmark at the same commit, and the same packages.
 
 [versions."0.3.0"]
 distribution = "trace-bench"                  # the installed distribution's name
@@ -14,6 +18,7 @@ commit = "d86d822a307e612997be0c3412c4f7fc3f8e5277"
 # one of them is re-scored in this environment.
 equivalent_commits = ["a3eb104ed0dc7d5934da2b4c80e136dbedb23018"]
 environment = "tbh-bench-0.3.0"               # the conda environment's name
+python = "3.11"                               # its interpreter's minor version
 dataset = "chadyuk/trace-bench"               # the dataset this version's corpora are published in
 dataset_revision = "v0.3.0"
 headline = "scoring/headline.py"              # runs the benchmark's own five-seed summary
@@ -22,3 +27,12 @@ headline = "scoring/headline.py"              # runs the benchmark's own five-se
 [versions."0.3.0".programs]
 structure = "scoring/structure/program.py"
 rootcause = "scoring/rootcause/program.py"
+
+# Root cause is scored under Python 3.12 (owner's ruling, 2026-12-06). Every landed
+# root-cause score of the earlier harness was computed under 3.12, and every landed structure
+# score under 3.11. The benchmark's ranking scorer adds ratios with the language's built-in
+# sum, which is a compensated sum from 3.12 on, so one interpreter does not give both
+# scenarios' landed scores back exactly: each is scored again under its own.
+[versions."0.3.0".scenario_environments.rootcause]
+environment = "tbh-bench-0.3.0-rootcause"
+python = "3.12"

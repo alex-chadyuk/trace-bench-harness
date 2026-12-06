@@ -87,8 +87,8 @@ class JobRefused(Refusal):
 
 
 class Bench:
-    """The scoring environment of a benchmark version, as the job uses it. A test gives a
-    stand-in with the same three methods."""
+    """The scoring environments of a benchmark version, as the job uses them. A test gives
+    a stand-in with the same three methods."""
 
     def method_readable_files(self, root, pin, scenario, corpus_folder, work):
         return bench_call.method_readable_files(root, pin, scenario, corpus_folder, work)
@@ -96,8 +96,8 @@ class Bench:
     def score(self, root, pin, scenario, call, predictions, truth, arguments, out):
         return bench_call.score(root, pin, scenario, call, predictions, truth, arguments, out)
 
-    def lock(self, pin):
-        return bench_envs.lock(pin)
+    def lock(self, environment):
+        return bench_envs.lock(environment)
 
 
 @dataclass(frozen=True)
@@ -737,7 +737,7 @@ class _Run:
             "rows": rows,
         }
         table_file = _write(folder / "sweep-table.json", table)
-        environment, lock = self.lock(self.host.bench.lock(self.pin))
+        environment, lock = self.lock(self.host.bench.lock(self.pin.scored_in(self.scenario.NAME)))
         shutil.copyfile(lock, folder / "lock.txt")
         _write(
             folder / "manifest.json",
@@ -996,7 +996,7 @@ class _Run:
                     "bytes": len(data),
                 }
             )
-        environment, _ = self.lock(self.host.bench.lock(self.pin))
+        environment, _ = self.lock(self.host.bench.lock(self.pin.scored_in(self.scenario.NAME)))
         scoring = self.harness_manifest(
             describe.SCORE_TEST,
             step["name"],
