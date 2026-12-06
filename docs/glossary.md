@@ -315,8 +315,10 @@ from the model, or `none`, which keeps the observed tokens (the **keep** layout,
 
 **control** (earlier harness). A row that is not a method, kept to calibrate a table:
 `control/random` (the random expectation), `control/rule` (the alert rule), and on the trace
-axis `control/trace-random`, `control/trace-callees` and `control/trace-earliest`. Built-in
-adapters in this harness.
+axis `control/trace-random`, `control/trace-callees` and `control/trace-earliest`. In this
+harness the two that rank (`control/rule`, `control/trace-earliest`) are roster entries with
+built-in adapters and benchmarking conditions of their own, shown in the reference block; the
+others are reference rows.
 
 **control/trace-callees** (earlier harness). Trace-axis control: the expectation of a random
 pick among the services below a trace's failed spans. It shows what naming everything
@@ -324,6 +326,11 @@ downstream would score.
 
 **control/trace-earliest** (earlier harness). Control on both axes: services ordered by the
 start of their earliest failed span. Model-free and label-free.
+
+**controls beside methods** (this harness). A check of the import's dry run: a control whose
+declared benchmarking conditions are not those of the methods it is shown beside. It counts a
+control at a grain no method of its table and variant is declared at, and one that states
+another value of `bin_width_s`, `select` or `cap` than a method of its block.
 
 **coordinates** (this harness). Where an entry sits in the record: scenario, benchmark
 version, rung, variant, roster entry, seed and split. With the conditions digest they are its
@@ -959,10 +966,20 @@ found in staging and hashed again.
 **record** (this harness). The results kept in this repository under `record/`: one file per
 entry, append-only. See also *run record*.
 
+**reference block** (this harness). The block of a comparison table that stands beside the
+headline block and holds what calibrates it: the controls that rank, which are roster entries
+with benchmarking conditions of their own, and the reference rows the scorer computes with no
+prediction. A row there is not ranked among the methods.
+
 **reference method** (method: reference). TRACE, the algorithm the earlier harness was built
 around: a sequence model is trained on a corpus's sequences, and probes of that model score
 how much an earlier token changes the prediction of a later one. Its arms are named
 `trace/...`; its root-cause arms `rca/trace...`.
+
+**reference row** (this harness). A number the benchmark's scorer computes with no prediction,
+from the corpus itself: a chance level, the expectation of naming everything below a failure,
+the reading of the true call tree. A property of a corpus under a scorer, so it is no roster
+entry: it is recorded once per corpus and shown in the reference block.
 
 **refusal** (this harness). How the harness stops: an error that names the fault. A
 sub-command prints it and exits with status 1.

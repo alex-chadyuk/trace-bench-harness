@@ -36,7 +36,14 @@ a count that must be zero:
     benchmarking conditions
                      a roster entry in a block of a table (a rung, variant and grain of the
                      main results) whose imported entries are not at one set of conditions,
-                     or whose first declaration the record refused
+                     or whose first declaration the record refused. A control declares
+                     conditions like any roster entry
+    controls beside methods
+                     a control (a baseline that ranks, shown in a reference block beside
+                     the methods' block) whose declared benchmarking conditions are not
+                     those of the methods it is shown beside: no method of its table and
+                     variant is declared at its grain, or it and a method of its block
+                     state different values of `bin_width_s`, `select` or `cap`
     inventory        a prediction file that a tracked manifest of the earlier harness names
                      and that is not in the staging store under the hash the manifest
                      states, or a held file that is not the content its manifest names
@@ -49,18 +56,22 @@ a count that must be zero:
 No entry is proposed, and nothing is written under the repository's `record/`, before every
 count is zero.
 
-Two things are reported and are not checks. One is how many entries hold, in their freeze, a
-setting whose value at the validation read was another one than the test read's, by setting:
-the earlier harness chose a cut on a smaller sample than its test read used, from the second
-rung up, and the classification lists the settings that may differ so. The other is the
-saved predictions themselves: how many files carry a hash the earlier harness recorded, how
-many were hashed at the import and how many are not held, with their size by rung as they
-are and compressed.
+Three things are reported and are not checks. One is how many entries hold, in their freeze,
+a setting whose value at the validation read was another one than the test read's, by
+setting: the earlier harness chose a cut on a smaller sample than its test read used, from
+the second rung up, and the classification lists the settings that may differ so. Another is
+the saved predictions themselves: how many files carry a hash the earlier harness recorded,
+how many were hashed at the import and how many are not held, with their size by rung as
+they are and compressed. The third is every pair of a control and a method of its block in
+which one states `bin_width_s`, `select` or `cap` and the other does not: the program of
+the other takes no such argument, so there is nothing to compare, and the pair is shown.
 
 The import sets each roster entry's first benchmarking conditions (PRD, External Surfaces):
 the conditions of its imported main results, one declaration per entry and block, written
 through the record's own door (`record.declared`) under `--out`. Results of a study family
-declare none.
+declare none. A control declares its own, at most one set per entry and block as for any
+entry (owner's ruling, 2026-12-06); its row is kept out of the methods' block by the kind of
+entry it is.
 
 A file a manifest names and the staging store does not hold is listed in `to-fetch.json`,
 with the hash and size the manifest states and the place its test read ran, so that it can
@@ -87,6 +98,7 @@ REPORT = "report.json"
 EXAMPLES = 5
 VALIDATION_DIFFERS = "validation read given another value of a setting"
 SAVED_PREDICTIONS = "saved predictions"
+STATED_BY_ONE = "a setting that a control or a method of its block states and the other does not"
 # A check that is not built for a family that is written: the dry run does not pass with one.
 ROOT_CAUSE_TABLES = "table parity of the root-cause entries"
 TABLES = "tables"
@@ -345,6 +357,52 @@ def rerun_files_not_shown(written, cut_compared, rescored, rescored_differing):
     return not_shown, files
 
 
+def control_differences(declarations):
+    """`(differing, controls, stated by one)` over the declared benchmarking conditions,
+    given as `{declared.Block: conditions}`. A control is shown in a reference block beside
+    the methods' block of its table (a scenario, benchmark version and rung), variant and
+    grain, so it is compared with every method declared there. It is counted, and named,
+    when no method of its table and variant is declared at its grain, and when it and a
+    method of its block state different values of a setting of
+    `rootcause.SHARED_WITH_METHODS`. A setting one of the two states and the other does not
+    is no difference of value (the other's program takes no such argument); each such pair
+    is returned, to be reported."""
+    tables = {}
+    for block, stated in declarations.items():
+        table = (block.scenario, block.benchmark, block.rung, block.variant)
+        tables.setdefault(table, []).append((block, stated))
+    differing, controls, by_one = [], 0, []
+    for _, members in sorted(tables.items()):
+        members.sort(key=lambda member: member[0].named())
+        methods = [(b, c) for b, c in members if not rootcause.is_control(b.entry)]
+        for block, own in members:
+            if not rootcause.is_control(block.entry):
+                continue
+            controls += 1
+            beside = [(b, c) for b, c in methods if b.grain == block.grain]
+            if not beside:
+                differing.append(
+                    f"{block.named()}: no method of its table and variant is declared at its grain"
+                )
+                continue
+            for other, theirs in beside:
+                for name in rootcause.SHARED_WITH_METHODS:
+                    in_own, in_theirs = name in own["settings"], name in theirs["settings"]
+                    if in_own != in_theirs:
+                        by_one.append(
+                            f"{block.named()}: {name}, beside {other.entry} "
+                            f"(stated by {block.entry if in_own else other.entry} alone)"
+                        )
+                    elif in_own and canon.canonical(own["settings"][name]) != canon.canonical(
+                        theirs["settings"][name]
+                    ):
+                        differing.append(
+                            f"{block.named()}: {name} is {own['settings'][name]!r}, and "
+                            f"{theirs['settings'][name]!r} for {other.entry} beside it"
+                        )
+    return differing, controls, by_one
+
+
 def _stage(document, facts, staging, faults, to_fetch):
     """Put an entry's held prediction files in the staging store, and look there for the
     ones a manifest names and the import does not hold. A file found in the store joins the
@@ -490,7 +548,7 @@ def run(importing, out, staging, now, rescore):
         len(groups),
     )
     # the first benchmarking conditions: one declaration per roster entry and block
-    blocks, undeclared, declarations = {}, [], []
+    blocks, undeclared, declarations, declared_conditions = {}, [], [], {}
     for _, document, facts in landed:
         if not facts["main_results"]:
             continue
@@ -520,9 +578,13 @@ def run(importing, out, staging, now, rescore):
             declarations.append(
                 declared.declare(out, block, entry_conditions, declared_by, None).as_posix()
             )
+            declared_conditions[block] = entry_conditions
         except Refusal as fault:
             undeclared.append(f"{block.named()}: {fault}")
     check("benchmarking conditions", undeclared, len(blocks))
+    # a control's declared conditions against those of the methods it is shown beside
+    differing, controls, stated_by_one = control_differences(declared_conditions)
+    check("controls beside methods", differing, controls)
     check(
         "two reads",
         [
@@ -610,7 +672,11 @@ def run(importing, out, staging, now, rescore):
             "entries with neither or one": len(written) - len(compared),
         },
         "checks": checks,
-        "reported": {VALIDATION_DIFFERS: validation_differs, SAVED_PREDICTIONS: _saved(written)},
+        "reported": {
+            VALIDATION_DIFFERS: validation_differs,
+            SAVED_PREDICTIONS: _saved(written),
+            STATED_BY_ONE: {"pairs": len(stated_by_one), "examples": stated_by_one[:EXAMPLES]},
+        },
         "not_run_yet": not_run_yet,
         "passes": all(c["count"] == 0 for c in checks.values()) and not not_run_yet,
     }

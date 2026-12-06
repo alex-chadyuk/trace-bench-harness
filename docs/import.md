@@ -504,7 +504,8 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `timing` | an entry whose freeze is not earlier than the start of its test read |
 | `digest` | an entry not under the digest of its own conditions, or not reproduced byte for byte by a second writing |
 | `one conditions` | a roster entry under more than one conditions digest at one rung and grain |
-| `benchmarking conditions` | a roster entry in a block of a table whose imported entries are not at one set of conditions, or whose first declaration the record refused |
+| `benchmarking conditions` | a roster entry in a block of a table whose imported entries are not at one set of conditions, or whose first declaration the record refused. A control declares conditions like any roster entry |
+| `controls beside methods` | a control whose declared benchmarking conditions are not those of the methods it is shown beside: no method of its table and variant is declared at its grain, or it and a method of its block state different values of `bin_width_s`, `select` or `cap` |
 | `two reads` | an entry whose validation and test reads were given different values of a setting the table does not list as one that may differ |
 | `places` | an entry that holds a local path, a device or a host name |
 | `cut parity` | an entry whose saved ranking, cut at the imported cut by this harness, is not its saved prediction. An entry the algorithm cut by its own rule has no cut value and is passed over |
@@ -531,9 +532,11 @@ a grain), written through the record's own door under `--out`, with the import n
 declared them. A later benchmarking plan that names other conditions for the entry and block
 must say that it replaces them. Results of a study family declare none.
 
-Two things are printed that are not checks: how many entries hold a setting whose value at
-the validation read was another one, by setting; and the saved predictions, by where their
-hash comes from, with their size by rung as they are and compressed.
+Three things are printed that are not checks: how many entries hold a setting whose value at
+the validation read was another one, by setting; the saved predictions, by where their hash
+comes from, with their size by rung as they are and compressed; and every pair of a control
+and a method of its block in which one states `bin_width_s`, `select` or `cap` and the other
+does not, which is no difference of value and is shown.
 
 A file that a manifest names and the staging store does not hold is listed in
 `to-fetch.json`, with the hash and size the manifest states and the place its test read ran.
@@ -572,9 +575,10 @@ of 1,720.
 - `re-scoring` compared 1,660 files with truth held for rungs xs and s, in a second run of
   about three hours: both scored objects of the 100 floor and external entries there and of
   the 730 entries of the reference family. Every one gives its landed score back exactly.
-  On a replica that holds the truth of rung l (the owner's, 2026-12-05, at `main` of that
-  morning): the 40 floor files of rung l, none differing. Rungs m, l and xl of the
-  reference family, and xl of the floors, wait for a host that holds their truth.
+  On two replicas that each hold the truth of one rung (the owner's, 2026-12-05, at `main`
+  of that morning): the 40 floor files of rung l, none differing, and the 40 floor files of
+  rung xl, none differing. Rungs m, l and xl of the reference family wait for a host that
+  holds their truth.
 - 108 first benchmarking conditions were declared, one for each roster entry and block
   among the landed entries. With every entry landed there are 222: the 32 of the floors and
   the external methods, and 19 roster entries of the reference family at both grains on five
@@ -589,7 +593,11 @@ of 1,720.
   differing of 40; `re-runs` 0 of 40. Every file gives the landed score exactly. Those three
   counts are from the dry run's own functions run over the 20 entries alone, not from a
   whole dry run with truth, which takes about three hours on the laptop. The 40 files are
-  in the laptop's staging folder and not yet in the private staging store.
+  in the private staging store since 2026-12-06 (the owner's word): 20 were copied there
+  inside the store, each with the store's own SHA-256 of the copy equal to its manifest's
+  hash, and 20 were there already, downloaded and hashed to the same end. Those 20 are the
+  topology floor's: it reads no data, so its files of the start view are byte for byte its
+  files of the main results.
 - 1,660 entries hold a validation value of a setting in their freeze: `num_sequences` in
   1,250, and `cells_sequences` (not given to the validation read) in the 1,540 of the
   reference family.
@@ -598,9 +606,10 @@ of 1,720.
 
 ## The dry run with the root-cause family
 
-On the tag (2026-12-05), on the laptop, with the same staging folder and the files of the
-run made again among the held ones, and with the root-cause truth of all 25 corpora held
-(the labelled cases) and no structure truth:
+On the tag, on the laptop (2026-12-05, and again on 2026-12-06 after the owner's rulings of
+that day), with the same staging folder and the files of the run made again among the held
+ones, and with the root-cause truth of all 25 corpora held (the labelled cases) and no
+structure truth:
 
 - 1,720 landed cells and 915 landed root-cause configurations. 1,090 entries land: the 910
   above and the 180 of the root-cause family. `not walked` is 0 of 1,900: every cell and
@@ -613,8 +622,11 @@ run made again among the held ones, and with the root-cause truth of all 25 corp
   unstaged files, as above; `re-runs` is 40 of 40, since no structure truth was held.
 - `timing`, `two reads` and `places` are 0 of 1,900; `digest` 0 of 1,090; `one conditions` 0
   of 218 groups; `cut parity` 0 of 690; `table parity` 0 of 7,336 numbers, of the structure
-  tables alone. 139 first benchmarking conditions are declared: the 108 above and 31 of the
-  nine published root-cause entries, one a rung.
+  tables alone. 144 first benchmarking conditions are declared, and `benchmarking
+  conditions` is 0 of 144: the 108 above, 31 of the nine published root-cause entries and 5
+  of the rule control, one a rung. `controls beside methods` is 0 of 5: on each rung the
+  rule control is at the grain and the bin of the methods of its block, and no pair states
+  a setting the other does not.
 - Of the 3,620 prediction files, 3,340 carry a hash the earlier harness recorded, 240 were
   hashed at the import and 40 are a re-run's.
 - The dry run names one check as not run yet, the comparison with the earlier root-cause
@@ -645,8 +657,11 @@ under either interpreter.
 
 ## Not built yet
 
-Root cause: the entries of the arms that read traces (the seven sample-graph arms and the
-earliest-error control, on both axes), the graph axis of CausalRCA, the reference rows, and
-the comparison with the earlier root-cause tables, which the dry run names as not run yet.
-No entry is proposed, and nothing is written under `record/`, before every family is
-written and every check passes on a host that holds every file.
+The five scenarios the owner ruled on 2026-12-06 in place of two, of which the names and
+the form of a read that two scenarios share are [proposed](five-scenarios.md) and not ruled.
+After them, root cause: the entries of the arms that read traces (the seven sample-graph
+arms and the earliest-error control, per case and per trace), the graph axis of CausalRCA,
+the reference rows, and the comparison with the earlier root-cause tables, which the dry
+run names as not run yet. And structure per sequence, whose 2,040 landed scores are listed
+as not imported today. No entry is proposed, and nothing is written under `record/`, before
+every family is written and every check passes on a host that holds every file.

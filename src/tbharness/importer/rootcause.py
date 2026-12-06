@@ -54,8 +54,14 @@ RANKING = "ranking.json"  # the ranking keyed by case, tracked beside a case-lev
 TEST = "test"
 SCORE, RANK, EXPORT, PULL = "score-rca", "rank", "export", "pull"
 PUBLISHED = "published"
-CONTROL = "control/"  # a roster entry that is a baseline: reported apart, in no comparison block
 BIN_WIDTH = "bin_width_s"  # the setting; the export record calls it `width_s`
+# A control that ranks: a roster entry like any other, with benchmarking conditions of its
+# own, whose row stands in a reference block beside the methods' block by what kind of entry
+# it is (owner's ruling, 2026-12-06).
+CONTROL = "control/"
+# The settings a control must share with the methods it is shown beside, where both state
+# them: the export's bin, and which traces of a case are read and how many.
+SHARED_WITH_METHODS = (BIN_WIDTH, "select", "cap")
 AGGREGATION = "aggregation"  # a score record states one where a case has several rankings
 NOT_WRITTEN = "family not imported yet: "
 GRAPH_AXIS = f"{NOT_WRITTEN}the graph axis"
@@ -173,6 +179,12 @@ def _carried(found, unscored, elsewhere, what):
             "reaches an entry unnamed"
         )
     return {field: found[field] for field in unscored if field in found}
+
+
+def is_control(name):
+    """Whether a roster entry is a control: a baseline that ranks, shown in the reference
+    block of a table and not among the benchmarked methods."""
+    return name.startswith(CONTROL)
 
 
 def family_of(row, axis, item):
@@ -394,8 +406,9 @@ def entry(importing, row, axis, item, score_file):
         "cell": reading.path(folder),
         "family": family,
         "results": results if is_target else f"{results}: {item['folder']}",
-        # a baseline is reported apart and sets no benchmarking conditions of a comparison block
-        "main_results": is_target and not row["name"].startswith(CONTROL),
+        # a control declares benchmarking conditions like any roster entry; what keeps its
+        # row out of the methods' block is the kind of entry it is, not a missing declaration
+        "main_results": is_target,
         "held": {scored_object: ranking},
         "wrote": {scored_object: reading.path(ranking)},
         "from_rerun": [],

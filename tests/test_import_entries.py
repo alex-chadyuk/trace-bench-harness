@@ -1059,6 +1059,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     assert sorted(report["checks"]) == [
         "benchmarking conditions",
         "closure",
+        "controls beside methods",
         "cut parity",
         "digest",
         "inventory",

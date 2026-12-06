@@ -10,7 +10,9 @@ tracked table, checked against the tag (below, *The targets table*). The entry w
 its first family: the published methods and the rule control at the case level (the last
 section). Of the three things the writer needs, the owner approved two on 2026-12-05 (*What
 the ruling left open*) and asked for the third to be looked into first: the rows that are no
-run of their arm (*The root-cause baselines*).
+run of their arm (*The root-cause baselines*). On 2026-12-06 the owner accepted the proposal
+of that section, ruled that a control declares benchmarking conditions like any roster
+entry, and ruled that the two scenarios become five ([the proposal](five-scenarios.md)).
 
 What was read, on 2026-12-04: the earlier harness's root-cause source, both of its plans with
 every dated addendum, its tables and findings, and its 2,361 root-cause run records, all at
@@ -214,8 +216,9 @@ none). The rows of the other readings are in the carried file and are no entries
 was scored separately for them, and a score file in two entries is what `closure` counts as
 a fault.
 
-**2. Rows that are no run of their arm.** Not ruled: the owner asked for the motivation of
-these rows and for a way to represent the root-cause baselines. See the next section.
+**2. Rows that are no run of their arm.** The owner asked for the motivation of these rows
+and for a way to represent the root-cause baselines, and accepted the proposal of the next
+section on 2026-12-06.
 
 **3. The graph axis of CausalRCA. Ruled on 2026-12-05, as proposed.** For each series and
 rung the cut was chosen once, on the validation split of seed 0 over 15 candidate values,
@@ -320,14 +323,20 @@ repeated the same way: 1,110 copies of 180 rows. Each names the SHA-256 of the r
 was computed from, and in 1,110 of 1,110 that is the tracked ranking of the arm's own
 case-level result on that corpus.
 
-### Proposed: how to represent them
+### How they are represented
+
+**Accepted by the owner on 2026-12-06, as proposed.** Point 1 is as the owner ruled it the
+same day.
 
 **A baseline is one of two things, by whether a program ranked.**
 
 1. **A control that ranks is a roster entry, and is reported with the baselines.**
    `control/rule` and `control/trace-earliest` are entries already, each with a built-in
    adapter at version 1 as the PRD has it. In a table they stand in the reference block of
-   point 5, not among the benchmarked methods: the owner's word of 2026-12-05 (below).
+   point 5, not among the benchmarked methods: the owner's word of 2026-12-05 (below). A
+   control declares benchmarking conditions like any roster entry, at most one set per
+   entry and block; what keeps its row out of the methods' block is the kind of entry it
+   is (owner's ruling, 2026-12-06).
 
 2. **A number the scorer computes with no prediction is a reference row, and is no roster
    entry, at version 0 or later.** It is a property of a corpus under a scorer, not of a
@@ -384,9 +393,12 @@ case-level result on that corpus.
   no reference block.
 - A reference record needs a small written form of its own, fixed like the entry formats
   before anything lands.
+- The PRD's comparison tables (Output 2) have no reference block beside the headline block.
 
-None of it is built. The entry writer does not depend on the answer: under every answer the
-per-trace score files are carried whole in the per-trace entries of the seven arms.
+Accepted, and not built yet. A reference record's path names its scenario and its scored
+object, which the five scenarios rename, so the record is built once their names are ruled
+([five scenarios](five-scenarios.md)). The per-trace score files are carried whole in the
+per-trace entries of the seven arms either way.
 
 ## The owner's word for the entry writer (2026-12-05)
 
@@ -414,11 +426,11 @@ is recorded as a fixed setting. By the inputs each arm declares in the earlier r
 
 The bin is the export's: one width a rung in every export record of the tag (30 s at xs, 15
 s at s, 60 s at m, and 180 s at l and xl, where the earlier harness relaxed its bin rule
-and says so). It reaches only the arms that read the series. The agent's reading of "a
-fixed setting", to be corrected if wrong: a setting in the entry's conditions, in the PRD's
-sense of a setting the plan fixes, written `bin_width_s`; not the classification's class
-`fixed`, which holds one value for every record of a command and could not hold a width
-that differs by rung. The PRD's definition of conditions names the grain as "request or
+and says so). It reaches only the arms that read the series. "A fixed setting" is a setting
+in the entry's conditions, in the PRD's sense of a setting the plan fixes, written
+`bin_width_s`; not the classification's class `fixed`, which holds one value for every
+record of a command and could not hold a width that differs by rung. That was the agent's
+reading, and the owner confirmed it on 2026-12-06. The PRD's definition of conditions names the grain as "request or
 session" and gains the word: listed for the owner.
 
 **3. The controls, and `select` and `cap`.** The question was how a roster entry with a
@@ -440,12 +452,36 @@ Verified at the imported commit and on the tag:
   the per-trace selection independent of the arm.
 
 So the two are fixed in the earlier harness, as the owner says, and they stay settings of
-an entry, with the one value its axis has. What follows for the two controls: they are
-baselines, reported in the reference block and in no comparison block, so the rule of one
-set of conditions per block does not reach them. **What the answer leaves open** is the
-seven sample-graph arms, which are benchmarked methods, take the same two arguments, and
-have a target on each of two axes. Nothing of them is written before the owner has said
-which holds: a block per scored object, or one entry that carries both objects.
+an entry, with the one value its axis has: settings in the entry's conditions, as for the
+bin (confirmed on 2026-12-06).
+
+**The owner's ruling of 2026-12-06 on the controls.** The agent had read the answer as
+saying that a control sets no benchmarking conditions. The owner replaced that reading: a
+control that ranks (`control/rule`, `control/trace-earliest`) declares benchmarking
+conditions like any roster entry, at most one set per entry and block, and is kept out of
+the methods' block by what kind of entry it is, which places its row in a separate
+reference block beside the headline block. The dry run declares a control's conditions
+with the others, and a check of its own, `controls beside methods`, counts any control
+whose declared conditions differ from those of the methods it is shown beside in the
+grain, `bin_width_s`, `select` or `cap`.
+
+How the check reads "the methods it is shown beside" is the agent's, to be corrected if
+wrong. A reference block stands beside the methods' block of the same table (a scenario,
+a benchmark version and a rung), variant and grain, so a control is compared with every
+method that has declared conditions there. It is counted when no method of its table and
+variant is declared at its grain, and when it and a method of its block state different
+values of one of the three settings. A setting that one of the two states and the other
+does not is no difference of value: `rca/tracerca` reads the exported spans and its
+program takes no trace selection, so there is nothing to hold against the `select` and
+`cap` of `control/trace-earliest`. Every such pair is printed by the dry run, as a report
+and not as a count.
+
+**The question of two axes is replaced.** The seven sample-graph arms are benchmarked
+methods, take the same two arguments, and have a target per case and a target per trace.
+The owner ruled on 2026-12-06 that the two scenarios and their scored-object axes become
+five scenarios, so each of those arms has one set of conditions per block in each
+scenario. Nothing of them is written before the names of the five and the form of a read
+that two scenarios share are ruled: [the proposal](five-scenarios.md).
 
 ## The entries: the published methods and the rule control
 
@@ -493,27 +529,33 @@ the score file's.
 
 An entry is 7 to 10 kB.
 
-**The rule control is an entry and sets no benchmarking conditions.** It is a baseline,
-reported apart from the benchmarked methods (the owner's word, above): the import declares
-first benchmarking conditions for the nine published entries and none for `control/rule`.
-The agent's reading, to be corrected if wrong.
+**The rule control declares benchmarking conditions like any roster entry** (the owner's
+ruling of 2026-12-06, above). The import declares first benchmarking conditions for all ten
+entries, one a rung: 36 declarations, 31 of the nine published entries and 5 of
+`control/rule`. Its row is kept out of the methods' block by the kind of entry it is. On
+every one of the five rungs its declared conditions are those of the methods of its block
+(eight at xs, s and m; `rca/baro` and `rca/rcd` at l and xl): the grain `time-series` and
+the rung's bin. `controls beside methods` counts 0 of 5.
 
 **Scoring again.** A landed ranking is scored by the root-cause scoring program's
 `score_rca`, or by `run_averaged` where the score record states an aggregation over a case's
 runs (`rca/rcd` and the two of `rca/causalrca`), with the bootstrap the score file states.
-All 180 were scored again on 2026-12-05. 175 give the landed score exactly; five differ by
-one unit in the last place of one number, and the cause is the Python of the scoring
-environment, not the rankings: [the import](import.md), *The dry run with the root-cause
-family*.
+All 180 were scored again on 2026-12-06 in the scoring environment root cause has of its
+own, on Python 3.12, which the landed scores were computed under: 125 by `score_rca` and 55
+by `run_averaged`, and every one gives the landed score exactly. Under the version's
+environment on Python 3.11, the day before, five had differed by one unit in the last place
+of one number: [the import](import.md), *The dry run with the root-cause family*.
 
 **Not written yet,** and listed by the dry run with that reason:
 
 - the 555 case-level and 150 per-trace configurations of the seven sample-graph arms and of
   `control/trace-earliest`. They read a model and a freeze of the structure scenario, and
-  the sample-graph arms wait for the owner's word on two axes of one entry (above);
+  they wait for the five scenarios: a case-level and a per-trace result of one arm are
+  entries of two scenarios (above);
 - the 30 graph-axis configurations of CausalRCA (ruled: an entry for each of the four test
-  seeds);
-- reference rows and broadcast rows, which wait for the ruling on the baselines.
+  seeds), a scenario of their own under the same ruling;
+- reference rows and broadcast rows: their representation is accepted, and their record is
+  built once the scenarios are named.
 
 One check is not built for this family: the earlier root-cause tables are not read, so
 `table parity` covers the structure entries only, and the dry run says so and does not pass.
