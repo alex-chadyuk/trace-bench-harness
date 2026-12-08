@@ -36,7 +36,7 @@ in a table. Either way the import has to know which configuration of an arm is t
 
 | Argument | Values | What it does | Which arms it reaches |
 |---|---|---|---|
-| `reading` | `hop1`, `hop0`, `source` | The rule that turns a trace's sample graph into a ranking of services. `hop1`: services upstream of a failed position. `hop0`: the same, with the failed position's own service. `source`: only failed positions with no failed parent | The seven arms that read the reference method's sample graph |
+| `reading` | `hop1`, `hop0`, `source` | The rule that turns a trace's sample graph into a ranking of services. `hop1`: services upstream of a failed position. `hop0`: the same, with the failed position's own service. `source`: only failed positions with no failed parent | The seven arms that read TRACE's sample graph |
 | `subtract` | `none`, `pre` | `pre`: a service's score is its credit rate in the fault window minus its rate in the stretch before the fault. Case level only | The five context arms |
 | `phase` | `post`, `pre` | Which stretch of a case is probed. A `pre` probe is the input of a subtracted ranking and has no score of its own | The same seven arms |
 | `select` | `window`, `post-nonok` | Which traces of a case are probed: those that start in the fault window, or those wholly inside it that hold a failed span | The same seven arms, and the earliest-error control |
@@ -51,7 +51,7 @@ Three facts decide most of what follows.
    rows), CIRCA (both rows), PC-PageRank, RCD, TraceRCA and the rule control take none of
    the eight. Each of those methods compares the fault window with the time before it inside
    its own code, so a subtraction or a phase would repeat what the method already does.
-2. **A reading is not a property of the reference method.** It is a rule applied to the
+2. **A reading is not a property of TRACE.** It is a rule applied to the
    sample graph after the method has run, written for the earlier harness. On the trace axis
    one run writes all three readings and one score file holds them as rows; the recorded
    `reading` there only names the primary (`hop0` in 95 records, absent in 30).
@@ -105,7 +105,7 @@ score files of the seven arms.
 | `rca/rcd` | The suite's RCD entry point: `gamma = 5`, `bins = 5`, localised; ten seeded runs averaged | none |
 | `rca/causalrca` | The authors' training script on the rows after the injection: `gamma = 0.25`, `eta = 10`, 1,000 epochs; ten seeded trainings averaged | `series`: the method takes one latency series and its paper names no percentile |
 | `rca/tracerca` | The suite's reimplementation on the exported spans | `extras`: the spans |
-| The seven sample-graph arms | The reference method's probe on each selected trace, then a reading | `reading`, `subtract`, `phase`, `select`, `cap`, `axis`: all written for the earlier harness |
+| The seven sample-graph arms | TRACE's probe on each selected trace, then a reading | `reading`, `subtract`, `phase`, `select`, `cap`, `axis`: all written for the earlier harness |
 
 The values in the middle column are fixed in the earlier harness's code at the imported
 commit and are recorded as no argument, so version 0 of a published arm has no settings.

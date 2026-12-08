@@ -54,13 +54,13 @@ def _row(folder, role, settings):
 def trace_arm(earlier):
     """A sample-graph arm on every corpus: its target configuration, and one that subtracts
     the ranking before the fault. Returns the folders of the two on seed 1."""
-    earlier.reference()
+    earlier.trace()
     earlier.rootcause(ARM, grain="request")
     table = earlier.root / "imports" / NAME / "classification.toml"
     table.write_text(table.read_text().replace("[arguments]\n", "[arguments]\n" + ROWS, 1))
     for seed in SEEDS:
         folder = earlier.rc_corpus(seed) / FOLDER
-        freeze = earlier.ref_freeze(seed)
+        freeze = earlier.trace_freeze(seed)
         runner = {"N": 8, "c": 1, "g": 1, "cell": CELL, "tau": 0.07, "model_sha256": MODEL_SHA}
         runner |= {"freeze_sha256": _sha(freeze), "device": "cuda:0", "python": "3.11.18"}
         runner |= {"seq2cause_file": "/srv/work/src/seq2cause/__init__.py"}
@@ -147,7 +147,7 @@ def test_a_sample_graph_entry_states_the_freeze_and_the_steps_of_the_cell_it_rea
         assert (step in document["steps"]) == (step["step"] in rootcause.CELL_STEPS)
     (read,) = [step for step in document["steps"] if step["step"] == "test-read"]
     assert read["hashes"]["model_sha256"] == MODEL_SHA
-    assert read["hashes"]["freeze_sha256"] == _sha(earlier.ref_freeze(1))
+    assert read["hashes"]["freeze_sha256"] == _sha(earlier.trace_freeze(1))
     reads = document["unscored"]["reads"]
     assert reads["cell"] == CELL and reads["conditions_digest"] == home["conditions_digest"]
     # the probe's plain facts are carried; where it ran and its local paths are not
@@ -217,7 +217,7 @@ def test_two_exports_with_the_same_bytes_are_told_apart_by_the_folder_the_rank_n
 
 
 def test_the_earliest_error_control_reads_no_model_and_has_no_freeze(earlier):
-    earlier.reference()
+    earlier.trace()
     earlier.rootcause("control/trace-earliest", grain="request")
     table = earlier.root / "imports" / NAME / "classification.toml"
     table.write_text(table.read_text().replace("[arguments]\n", "[arguments]\n" + ROWS, 1))

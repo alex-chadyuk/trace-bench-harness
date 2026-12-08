@@ -92,7 +92,7 @@ truth and scoring of its own. The proposal had it the other way round (the first
 scenario, the 200 listed as not imported).
 
 **Owner's ruling, 2026-12-08: the first rule is deprecated, and no trace of it is
-imported.** Until then a score file was carried whole, and the score file of the reference
+imported.** Until then a score file was carried whole, and the score file of TRACE's main
 cell under the second rule holds ten counts its score run copied from the truth-building
 run (`truth_counts`), three of them counted under the first rule: `candidates_landed`,
 `sequences_with_candidates_landed` and `truth_directed_landed`. The ruling replaces "a
@@ -109,8 +109,8 @@ What that leaves, measured on the tag on 2026-12-07:
   it was listed as not imported under one reason. The dry run now lists the 1,840 under the
   ruling, by the score file's own field, and a score file that states a rule the import
   does not know is counted by `closure`.
-- **The 200 are of three roster entries, on all 25 corpora, at both grains.** 50 of the
-  reference method's main cell (`trace/core/shipped/frozen`); 100 of the two floors, each
+- **The 200 are of three roster entries, on all 25 corpora, at both grains.** 50 of
+  TRACE's main cell (`trace/core/shipped/frozen`); 100 of the two floors, each
   laid over that cell's read on every candidate pair (the row `broadcast`); 50 of the bigram
   floor on neighbouring positions only (the row `adjacent`).
 - **The truth is built from a read.** A truth-building run of the earlier harness (50
@@ -121,7 +121,8 @@ What that leaves, measured on the tag on 2026-12-07:
 **The floors' target (owner's ruling, 2026-12-07).** A floor has no per-sequence read of its
 own: its type-level prediction, from its own test read, is laid over the position pairs of a
 reference arm's read. Under the second rule both floors were laid over
-`trace/core/shipped/frozen` alone, so no choice of reference arm is left. The bigram floor's
+`trace/core/shipped/frozen` alone, so no choice of reference arm is left: "reference" names the role of the arm a
+floor is laid over, and that arm is TRACE's. The bigram floor's
 target row is `broadcast`; the topology floor has that row only. The bigram floor's
 `adjacent` row is the same roster entry at other conditions: in the record, in no
 comparison table.
@@ -149,11 +150,11 @@ Measured over every per-sequence score record of the tag on 2026-12-06.
 
 | | Records | What they name |
 |---|---|---|
-| Reference method and its baselines (`seqscore`) | 1,590 | In 1,560 the folder of the test read is the one their cell's type-level score names. In 30 only the last folder name is the same: those read a copy of the read |
+| TRACE and its baselines (`seqscore`) | 1,590 | In 1,560 the folder of the test read is the one their cell's type-level score names. In 30 only the last folder name is the same: those read a copy of the read |
 | Floors (`floorseq`) | 450 | No read of their own: the record names the floor's own test read, and the read and the cell of the reference arm it was laid over |
 
-Measured again with the writer on 2026-12-07: none of the 50 second-rule score runs of the
-reference method names a folder that a run of the corpus recorded writing to. All 50 read a
+Measured again with the writer on 2026-12-07: none of the 50 second-rule score runs of
+TRACE names a folder that a run of the corpus recorded writing to. All 50 read a
 copy (the 30 above under one folder name, the other 20 under the name their cell's
 type-level score also names). A folder's name is no link, so all 50 are tied by what a read
 itself names: the one test read of the corpus whose cut arguments name the cell, the form
@@ -247,7 +248,7 @@ re-scoring and name one roster entry per scenario for the fresh run.
   `rootcause-case`, `-trace` or `-servicegraph` by the axis of the targets table.
 - **The first rule's 1,840 score files** are listed as not imported under the ruling, and
   since 2026-12-08 the three counts under that rule are taken out of the 50 score files of
-  the reference cell that held them. The check `deprecated fields` holds that no entry
+  TRACE's main cell that held them. The check `deprecated fields` holds that no entry
   carries one.
 - **The 200 entries of `structure-sequence`,** each built on the walk of its cell's
   type-level entry, with the checks `shared reads` and `table parity per sequence`

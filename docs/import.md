@@ -77,7 +77,7 @@ at the imported commit, and each is the owner's ruling, of 2026-12-04 or of 2026
 - **The seed is a coordinate, not a setting.** `seed` is one name with three meanings there.
   In the freeze and fetch commands it is the corpus's seed. In the floors and the external
   methods it is the seed of a uniform sample that no landed run used. In the training, sweep
-  and probe commands of the reference method it is the run's random seed: the model's
+  and probe commands of TRACE it is the run's random seed: the model's
   initial weights, the order of batches and the particle sampling all follow it, and the
   earlier plans fix it to the corpus's seed (it equals it in every record). So the five
   seeds of a cell share their conditions, and the rule of version 0 is *the run's random
@@ -121,12 +121,12 @@ at the imported commit, and each is the owner's ruling, of 2026-12-04 or of 2026
   values when its family is written, and each entry carries its fits' own filled lists in
   its unscored block. A version 1 adapter of such a method declares every item, with no
   default, and no device item.
-- **The 20 training arguments are settings** of every roster entry that reads the reference
-  method's sequence model. A floor or an external method reads no model and carries none.
+- **The 20 training arguments are settings** of every roster entry that reads TRACE's
+  sequence model. A floor or an external method reads no model and carries none.
 - **`shapley_sequences` is a setting and never a condition.** The Shapley probe has a sample
   of its own, the same at validation and at test; the earlier sweep records it under this
   name and the probe's test read as `num_sequences`.
-- **`cells_sequences` is a setting.** A cell with the reference method's own cut is cut from
+- **`cells_sequences` is a setting.** A cell with TRACE's own cut is cut from
   the stored per-sequence matrices, so the number of sequences stored changes its result.
 - **Score-side arguments are not carried.** What a landed score depends on is stated by the
   score's own output, which an entry holds: whole, but for a field the import names as
@@ -240,7 +240,7 @@ read that was made again*). Any other file is `held: false` with the reason.
 
 Three families are written, and they are every landed cell of the structure tree, each an
 entry of the scenario `structure-population`: **the floors**, **the external methods**, and
-**the reference method with its baselines**. A cell of any other family would be listed in
+**TRACE with its baselines**. A cell of any other family would be listed in
 `not-imported.json` with that as its reason. A per-sequence score is listed there by the
 truth rule its own file states (owner's ruling, 2026-12-07; [five
 scenarios](five-scenarios.md)): the 1,840 scored under the first rule are not imported, and
@@ -249,7 +249,7 @@ the 200 scored under the counterfactual replay are entries of the scenario
 
 ## The external methods
 
-The earlier harness ran three published methods from outside the reference method's
+The earlier harness ran three published methods from outside TRACE's
 repository, each as a subprocess under the method's own interpreter: LMT (`lmt/topology`),
 THP (`thp/topology`, the TTPM implementation of gCastle) and CausalNET
 (`causalnet/topology`). Each landed on the two smallest rungs, at both grains, on five
@@ -323,14 +323,14 @@ to, so the folder links nothing in any of the 60 cells. The hash does in all 60:
 the freeze file names is, byte for byte, the table of that corpus's and that method's own
 validation scoring.
 
-## The reference method and its baselines
+## TRACE and its baselines
 
-The reference method's arms, and the three baselines that read its trained model, are one
+TRACE's arms, and the three baselines that read its trained model, are one
 family: an entry of each comes from the same two commands of the earlier harness, a
 validation sweep and a test read of one probe. 1,540 cells: 950 in the main results (150 of
-the reference method and 40 of the baselines at each of the five rungs), 190 in the start
+TRACE and 40 of the baselines at each of the five rungs), 190 in the start
 view (the two smallest rungs, request grain) and 400 in the context family (80 at each rung,
-the reference method only).
+TRACE only).
 
 **The roster entries.** An entry's name is its arm, its path and its cut, as in every family.
 
@@ -354,7 +354,7 @@ among its `contexts`, the particles among its `particles_grid` (a probe that dra
 particles records 0), the guidance equal to the smaller of the sweep's cap and the context.
 
 **The cut.** A `frozen` entry's cut is a number, as in the other families. A `shipped` entry
-is cut by the reference method's own rule: its test read's cut argument says `shipped`, its
+is cut by TRACE's own rule: its test read's cut argument says `shipped`, its
 freeze cell holds no value, and the entry's `freeze.cut` is `null`. The rule's eight
 arguments (`shipped_*`) are settings, and what the rule came to on the test read is in the
 unscored block. `cut parity` has no value to apply to such an entry and passes it over: 460
@@ -446,8 +446,8 @@ start-view floors differ by `ordering = start`), so both are current and neither
 the other. A study's entries set no benchmarking conditions, and they are checked against
 the study's own tables.
 
-Of the four, the start view holds the floors, the reference method's arms and its
-baselines, and the context family holds five more arms of the reference method: all are
+Of the four, the start view holds the floors, TRACE's arms and its
+baselines, and the context family holds five more arms of TRACE: all are
 written. The view-order and sensitivity folders hold no landed cell and no score file: the
 first is a statistic of the data with no method behind it, the second is validation reads
 from which nothing was frozen. Nothing of those two becomes an entry.
@@ -471,13 +471,14 @@ entry's sources. The check `shared reads` holds it.
 
 | | Entries | How the score run names its read |
 |---|---|---|
-| The reference method's main cell (`trace/core/shipped/frozen`) | 50 | by a folder, which in all 50 is a copy that no run of the corpus recorded writing to. The read is then the one test read of the corpus whose cut arguments name the cell, as for a type-level score that read a copy, and it must be the test read of the cell's own entry. The score file states the hash of the model, which must be the one that read states |
+| TRACE's main cell (`trace/core/shipped/frozen`) | 50 | by a folder, which in all 50 is a copy that no run of the corpus recorded writing to. The read is then the one test read of the corpus whose cut arguments name the cell, as for a type-level score that read a copy, and it must be the test read of the cell's own entry. The score file states the hash of the model, which must be the one that read states |
 | The floors, on every candidate pair (`broadcast`) | 100 | the floor's own test read by the tracked path of its record; the reference arm by its per-sequence score file, in the folder the reference's score run recorded writing to |
 | The bigram floor, on neighbouring positions (`adjacent`) | 50 | as above |
 
 **A floor has no per-sequence prediction.** Its type-level prediction is laid over the
-position pairs of the reference cell's read, so its entry states that read as a step of its
-own, `reference-read`, with the hash of the model the read states. `row` says which pairs
+position pairs of the reference cell's read ("reference" names the role of the cell a
+floor is laid over; the cell is TRACE's, `trace/core/shipped/frozen`), so its entry states
+that read as a step of its own, `reference-read`, with the hash of the model the read states. `row` says which pairs
 the floor was laid over and changes the number: it is a setting of the entry in this
 scenario, and the one setting such an entry adds to its type-level entry's conditions.
 `broadcast` is the floors' target and sets their benchmarking conditions; the bigram
@@ -503,7 +504,7 @@ ruling, 2026-12-08, in place of "a score file is carried whole"). Each field tak
 listed by name, with the reason, in the entry's unscored block (`deprecated`, by scored
 object), and the entry states the hash of the file as it landed (`scores.<object>.source`),
 so the landed file can always be told from what is carried. Three fields are named, all in
-`truth_counts`, the ten counts that the score run of the reference cell copied from its
+`truth_counts`, the ten counts that the score run of TRACE's main cell copied from its
 truth-building run: `candidates_landed`, `sequences_with_candidates_landed` and
 `truth_directed_landed`. They are counts under the earlier harness's first per-sequence
 truth rule, which is deprecated.
@@ -514,7 +515,7 @@ first rule (a pair is truth where the view's parent column says the cause's pare
 effect), then decides the replay's truth, and counts both: the three `_landed` counts are
 the first rule's candidate pairs, its sequences with a candidate, and its truth pairs. The
 score run copies the builder's counts into its file unchanged. Measured over the tag: the
-block is in the 50 score files of the reference cell and in none of the floors' 150; it is
+block is in the 50 score files of TRACE's main cell and in none of the floors' 150; it is
 the truth-building record's counts, key for key, in 50 of 50; and every score of those
 files is on the replay's sets, whose sizes are the other counts, in 50 of 50. The other
 seven keys of the block are carried, from a list, so a count under a name the import does
@@ -526,7 +527,7 @@ unscored, by reason; with the replay's candidates it adds up to the first rule's
 candidates in 50 of 50), and `n_links_lost`, a counter the first rule's induction fills
 and the replay's leaves at 0, which is 0 in all 200 files.
 
-On the tag, 2026-12-08, measured with the writer: each of the 50 entries of the reference
+On the tag, 2026-12-08, measured with the writer: each of the 50 entries of TRACE's main
 cell lists the three fields and carries the other seven counts; none of the floors' 150
 lists any; in all 200 the hash an entry states is that of the landed file, and the carried
 score with the listed fields put back is the landed file. The dry run of the whole import
@@ -543,11 +544,11 @@ and all 200 land, on every corpus, since none carries a prediction file. `not wa
 of 2,100 (1,720 cells, 200 per-sequence scores, 180 root-cause configurations of the
 written family); `shared reads` 0 of 200; `table parity per sequence` 0 of 690 (five
 tables of six rows: eleven numbers of the floor, eleven of the reference cell and the
-floor's cut); 30 more first benchmarking conditions are declared, 174 in all (the
-reference cell and the two floors, at two grains on five rungs); `one conditions` is 0 of
+floor's cut); 30 more first benchmarking conditions are declared, 174 in all (TRACE's
+main cell and the two floors, at two grains on five rungs); `one conditions` is 0 of
 258, now by scenario. 2,200 of the 6,395 landed score files are in an entry and 2,575 are
 listed as not imported. The counts that are not zero are the ones of before, for the same
-reasons: the reference family's files of rungs m, l and xl are not staged on the laptop
+reasons: the TRACE family's files of rungs m, l and xl are not staged on the laptop
 (`inventory` 1,620, `landing` 810, `closure` 1,620) and no structure truth is held
 (`re-runs` 40 of 40).
 
@@ -652,12 +653,12 @@ again. An entry whose file is not staged does not land, so the dry run cannot pa
 missing file.
 
 On the tag (2026-12-05), on the laptop, with a staging folder that holds the floors' and
-the external methods' files and, of the reference family, the files of the two smallest
+the external methods' files and, of the TRACE family, the files of the two smallest
 rungs. 1,720 landed cells (1,110 of the main results, 210 of the start view, 400 of the
 context family), and **every one is walked**: `not walked` is 0 of 1,720. The command exits
 with status 1, on two things that are not faults of the writer.
 
-- **The reference family's files of rungs m, l and xl are not in the laptop's staging
+- **The TRACE family's files of rungs m, l and xl are not in the laptop's staging
   folder:** 1,620 names of 810 entries, 1,380 distinct files, 10.48 GiB. `inventory` counts
   the 1,620, `landing` the 810 entries, which do not land without their files, and
   `closure` their 1,620 score files. They are in the private staging store (above), and the
@@ -670,7 +671,7 @@ Every other count is zero, `two reads` among them since the ruling on `cells_seq
 of 1,720.
 
 - 910 entries land: the 120 floors, the 60 of the external methods, and the 730 of the
-  reference family at xs and s (380 of the main results, 190 of the start view, 160 of the
+  TRACE family at xs and s (380 of the main results, 190 of the start view, 160 of the
   context family).
 - `timing` and `places` cover all 1,720 written entries, `digest` the 910 landed, and
   `one conditions` 182 groups of five seeds.
@@ -680,14 +681,14 @@ of 1,720.
   the 20 of the start view's floors among them, since the re-run.
 - `re-scoring` compared 1,660 files with truth held for rungs xs and s, in a second run of
   about three hours: both scored objects of the 100 floor and external entries there and of
-  the 730 entries of the reference family. Every one gives its landed score back exactly.
+  the 730 entries of the TRACE family. Every one gives its landed score back exactly.
   On two replicas that each hold the truth of one rung (the owner's, 2026-12-05, at `main`
   of that morning): the 40 floor files of rung l, none differing, and the 40 floor files of
-  rung xl, none differing. Rungs m, l and xl of the reference family wait for a host that
+  rung xl, none differing. Rungs m, l and xl of the TRACE family wait for a host that
   holds their truth.
 - 108 first benchmarking conditions were declared, one for each roster entry and block
   among the landed entries. With every entry landed there are 222: the 32 of the floors and
-  the external methods, and 19 roster entries of the reference family at both grains on five
+  the external methods, and 19 roster entries of the TRACE family at both grains on five
   rungs.
 - Of the 3,440 prediction files, 3,160 carry a hash the earlier harness recorded, 240 were
   hashed at the import and 40 are a re-run's (the start view's floors). None is `held:
@@ -706,8 +707,8 @@ of 1,720.
   files of the main results.
 - 1,660 entries hold a validation value of a setting in their freeze: `num_sequences` in
   1,250, and `cells_sequences` (not given to the validation read) in the 1,540 of the
-  reference family.
-- An entry of the reference family is 22 to 95 kB, 39 kB on average: it carries 35 settings
+  TRACE family.
+- An entry of the TRACE family is 22 to 95 kB, 39 kB on average: it carries 35 settings
   and 33 to 42 source records. A floor's or an external method's is 17 to 87 kB.
 
 ## The dry run with the root-cause family
@@ -725,7 +726,7 @@ structure truth:
   as 1,840 under the first truth rule and 200 under the second; 705 of the arms
   that read traces and 30 of the graph axis, each with its family as the reason), and 1,620
   are the unstaged files' above.
-- `landing` 810, `inventory` 1,620 of 3,620 and `closure` 1,620 are the reference family's
+- `landing` 810, `inventory` 1,620 of 3,620 and `closure` 1,620 are the TRACE family's
   unstaged files, as above; `re-runs` is 40 of 40, since no structure truth was held.
 - `timing`, `two reads` and `places` are 0 of 1,900; `digest` 0 of 1,090; `one conditions` 0
   of 218 groups; `cut parity` 0 of 690; `table parity` 0 of 7,336 numbers, of the structure

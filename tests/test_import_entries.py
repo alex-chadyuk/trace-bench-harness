@@ -8,8 +8,8 @@ records in one way and reads the count that moves.
 The earlier harness's repository is not needed: `Earlier` builds an exported tag in its
 form, with the floors of five seeds, their freezes, validation steps and table, one cell of
 a family the import does not write, a per-sequence score and a root-cause score.
-`Earlier.external` adds an external method to it, and `Earlier.reference` the reference
-method with one baseline."""
+`Earlier.external` adds an external method to it, and `Earlier.trace` TRACE
+with one baseline."""
 
 import hashlib
 import json
@@ -123,18 +123,18 @@ METHOD, METHOD_ARM, METHOD_CUT = "lmt", "lmt/topology", 0.07
 METHOD_ARGS = ["epochs=200", "device=auto", "seed=0"]
 SEARCHED, GRID = 10000, [1000, 10000, 100000]
 METHOD_SHA = "c" * 64
-# The reference family of the fixture: one arm at two cuts, and one baseline with a probe of
+# The TRACE family of the fixture: one arm at two cuts, and one baseline with a probe of
 # its own. `PROBE_OF` is the probe each arm reads, which is the name its reads know it by.
 CORE, SHAPLEY = "trace/core/fixed", "baseline/shapley/none"
-REFERENCE_CELLS = (f"{CORE}/frozen", f"{CORE}/shipped", f"{SHAPLEY}/frozen")
+TRACE_CELLS = (f"{CORE}/frozen", f"{CORE}/shipped", f"{SHAPLEY}/frozen")
 PROBE_OF = {f"{CORE}/frozen": "core", f"{CORE}/shipped": "core", f"{SHAPLEY}/frozen": "shapley"}
 CHOSEN_OF = {"core": (1, 8, 1), "shapley": (2, 0, 2)}  # context, particles, guidance
 MODEL_SHA, PREPARED_SHA = "d" * 64, "e" * 64
 BUDGET = {"configs_tried_on_val": 1, "total_steps": 12000, "wall_clock_s": 30.0}
 TRAINING = {"lr": 0.0003, "steps": 12000}
 READ = {"max_lag": 63, "max_len": 64, "ordering": "end", "sequence_sample": "head"}
-REFERENCE_SETTINGS = READ | TRAINING | {"cells_sequences": 0, "num_sequences": 0}
-REFERENCE_TABLE = (
+TRACE_SETTINGS = READ | TRAINING | {"cells_sequences": 0, "num_sequences": 0}
+TRACE_TABLE = (
     TABLE.replace(
         "[arguments]\n",
         """[arguments]
@@ -475,32 +475,32 @@ class Earlier:
             {**structure.cut(ranking, METHOD_CUT), "meta": {"arm": METHOD_ARM}},
         )
 
-    def reference(self):
-        """Add the reference method to every corpus, as the earlier harness landed it: a
+    def trace(self):
+        """Add TRACE to every corpus, as the earlier harness landed it: a
         model trained once, a validation sweep over two probes, a validation scoring whose
         table a tracked manifest names, a freeze that ran elsewhere over a copy of that
         table, one test read a probe, and three cells. The classification gains the rows
         those records need."""
-        (self.root / "imports" / NAME / "classification.toml").write_text(REFERENCE_TABLE)
+        (self.root / "imports" / NAME / "classification.toml").write_text(TRACE_TABLE)
         for seed in SEEDS:
-            self._reference(seed)
+            self._trace(seed)
 
         def rows(table):
-            for name in REFERENCE_CELLS:
+            for name in TRACE_CELLS:
                 table["cells"][f"{name}/request"] = _table_row(name.rsplit("/", 2)[0])
 
         _edit(self.table(), rows)
 
-    def ref_work(self, seed, step):
+    def trace_work(self, seed, step):
         return f"out/ref-xs-s{seed}/{step}"
 
-    def ref_freeze(self, seed):
+    def trace_freeze(self, seed):
         return self.folder / STRUCTURE / f"freezes/2026-10-10-xs-latent-s{seed}.json"
 
-    def ref_table(self, seed):
-        return self.held / self.ref_work(seed, "scoresweep-request") / "val-table.json"
+    def trace_table(self, seed):
+        return self.held / self.trace_work(seed, "scoresweep-request") / "val-table.json"
 
-    def ref_read(self, seed, probe):
+    def trace_read(self, seed, probe):
         return self.corpus(seed) / "test-read" / f"discover-request-{probe}" / "run"
 
     def tracked_manifest(self, path, records, files):
@@ -518,10 +518,10 @@ class Earlier:
             }
         _write(path, {"files": named, "run_name": "out", "schema": "seq2causebench/artifacts@1"})
 
-    def _reference(self, seed):
+    def _trace(self, seed):
         corpus_id = f"xs/latent/seed={seed}"
         instance = f"corpora/instances/{corpus_id}"
-        freeze_path = self.ref_freeze(seed).relative_to(self.folder / STRUCTURE).as_posix()
+        freeze_path = self.trace_freeze(seed).relative_to(self.folder / STRUCTURE).as_posix()
         frozen = {"path": freeze_path, "sha": "7" * 40, "committed_at": "2026-10-09T22:05:00-04:00"}
         on_validation, on_test = "bench-26-10-10-ref-val.tfvars", "bench-26-10-10-ref-test.tfvars"
         sweep = self.corpus(seed) / "val-sweep"
@@ -529,7 +529,7 @@ class Earlier:
             sweep / "prepare",
             "prepare",
             {"corpus": instance, "grain": "session", "max_len": 64, "ordering": "end"}
-            | {"output_folder": self.ref_work(seed, "prepare")},
+            | {"output_folder": self.trace_work(seed, "prepare")},
             {"prepare_json": "prepare.json"},
             _meta("prepare", 0),
         )
@@ -537,8 +537,8 @@ class Earlier:
             sweep / "pretrain",
             "pretrain",
             {**TRAINING, "corpus": instance, "grain": "session", "max_len": 64, "ordering": "end"}
-            | {"prepare_record": self.ref_work(seed, "prepare"), "replica": on_validation}
-            | {"seed": seed, "output_folder": self.ref_work(seed, "pretrain")},
+            | {"prepare_record": self.trace_work(seed, "prepare"), "replica": on_validation}
+            | {"seed": seed, "output_folder": self.trace_work(seed, "pretrain")},
             {"model_sha256": MODEL_SHA, "budget": dict(BUDGET)}
             | {"prepare_record": {"prepare_json_sha256": PREPARED_SHA, "vocab_size": 9}},
             _meta("pretrain", 0, on_validation),
@@ -550,8 +550,8 @@ class Earlier:
             | {"grains": ["request"], "probes": ["core", "shapley"], "noises": ["all", "real"]}
             | {"contexts": [1, 2], "particles_grid": [2, 8], "guidance": 3}
             | {"num_sequences": [0], "shapley_sequences": [0], "replica": on_validation}
-            | {"model": self.ref_work(seed, "pretrain") + "/model"}
-            | {"output_folder": self.ref_work(seed, "sweep-request")},
+            | {"model": self.trace_work(seed, "pretrain") + "/model"}
+            | {"output_folder": self.trace_work(seed, "sweep-request")},
             {"model_sha256": MODEL_SHA},
             _meta("sweep", 1, on_validation),
         )
@@ -559,7 +559,7 @@ class Earlier:
             sweep / "pull-score",
             "pull",
             {"repo": "lab/bench", "revision": "v0.3.0", "rung": "xs", "seed": seed}
-            | {"variant": "latent", "output_folder": self.ref_work(seed, "pull-score")},
+            | {"variant": "latent", "output_folder": self.trace_work(seed, "pull-score")},
             {},
             _meta("pull", 1),
         )
@@ -567,23 +567,27 @@ class Earlier:
             sweep / "scoresweep-request",
             "scoresweep",
             {"corpus": instance, "grains": ["request"], "taus": [0.0, 0.07]}
-            | {"sweep_dir": self.ref_work(seed, "sweep-request")}
-            | {"output_folder": self.ref_work(seed, "scoresweep-request")},
+            | {"sweep_dir": self.trace_work(seed, "sweep-request")}
+            | {"output_folder": self.trace_work(seed, "scoresweep-request")},
             {"val_table": "val-table.json", "model_sha256": MODEL_SHA},
             _meta("scoresweep", 2),
         )
         rows = [
             {"arm": name.rsplit("/", 2)[0], "path": name.split("/")[2], "grain": "request"}
-            for name in REFERENCE_CELLS
+            for name in TRACE_CELLS
         ]
-        _write(self.ref_table(seed), {"cells": rows, "seed": seed})
+        _write(self.trace_table(seed), {"cells": rows, "seed": seed})
         self.tracked_manifest(
             sweep / "artifacts.json",
             [
                 sweep / step / "run"
                 for step in ("pull-score", "scoresweep-request", "sweep-request")
             ],
-            {self.ref_work(seed, "scoresweep-request") + "/val-table.json": self.ref_table(seed)},
+            {
+                self.trace_work(seed, "scoresweep-request") + "/val-table.json": self.trace_table(
+                    seed
+                )
+            },
         )
         self._run(
             self.corpus(seed) / "freeze",
@@ -596,17 +600,17 @@ class Earlier:
             _meta("freeze", 3),
         )
         cells = {}
-        for name in REFERENCE_CELLS:
+        for name in TRACE_CELLS:
             context, particles, guidance = CHOSEN_OF[PROBE_OF[name]]
             cells[f"{name}/request"] = {"N": particles, "c": context, "g": guidance}
             cells[f"{name}/request"] |= {"noise": "all", "probe": PROBE_OF[name]}
             cells[f"{name}/request"] |= {"tau": None if name.endswith("/shipped") else 0.07}
         _write(
-            self.ref_freeze(seed),
+            self.trace_freeze(seed),
             {
                 "corpus_id": corpus_id,
                 "frozen_at": "2026-10-10T02:03:30Z",
-                "val_tables": [{"name": "val-table.json", "sha256": _sha(self.ref_table(seed))}],
+                "val_tables": [{"name": "val-table.json", "sha256": _sha(self.trace_table(seed))}],
                 "cells": cells,
             },
         )
@@ -620,11 +624,11 @@ class Earlier:
         written = {}
         for probe in ("core", "shapley"):
             context, particles, guidance = CHOSEN_OF[probe]
-            names = [name for name in REFERENCE_CELLS if PROBE_OF[name] == probe]
-            work = self.ref_work(seed, f"discover-request-{probe}")
+            names = [name for name in TRACE_CELLS if PROBE_OF[name] == probe]
+            work = self.trace_work(seed, f"discover-request-{probe}")
             cut = ["shipped" if name.endswith("/shipped") else "0.07" for name in names]
             self._run(
-                self.ref_read(seed, probe).parent,
+                self.trace_read(seed, probe).parent,
                 "discover",
                 {**READ, "corpus": instance, "rung": "xs", "seed": seed, "split": "test"}
                 | {"grain": "request", "probe": probe, "noise": "all", "freeze": freeze_path}
@@ -653,14 +657,14 @@ class Earlier:
                 for file_name, content in files.items():
                     _write(self.held / work / file_name, {**content, "meta": {"arm": arm}})
                     written[f"{work}/{file_name}"] = self.held / work / file_name
-                self._reference_cell(seed, name, probe, frozen, work)
+                self._trace_cell(seed, name, probe, frozen, work)
         self.tracked_manifest(
             self.corpus(seed) / "test-read" / "artifacts.json",
-            [self.ref_read(seed, probe) for probe in ("core", "shapley")],
+            [self.trace_read(seed, probe) for probe in ("core", "shapley")],
             written,
         )
 
-    def _reference_cell(self, seed, name, probe, frozen, work):
+    def _trace_cell(self, seed, name, probe, frozen, work):
         corpus_id = f"xs/latent/seed={seed}"
         arm, path, cut_name = name.rsplit("/", 2)
         cell = f"{name}/request"
@@ -1792,7 +1796,7 @@ def test_an_entry_whose_row_no_table_holds_is_counted(earlier):
     ]
 
 
-def _reference_entry(earlier, name=f"{CORE}/frozen", seed=1):
+def _trace_entry(earlier, name=f"{CORE}/frozen", seed=1):
     return entries.entry(earlier.importing(), earlier.corpus(seed) / name / "request")
 
 
@@ -1800,8 +1804,8 @@ def _steps(document, name):
     return [step for step in document["steps"] if step["step"] == name]
 
 
-def test_the_reference_methods_entries_are_written_and_every_count_is_zero(earlier):
-    earlier.reference()
+def test_the_entries_of_trace_are_written_and_every_count_is_zero(earlier):
+    earlier.trace()
     report = earlier.dry_run("a")
     assert _counts(report) == dict.fromkeys(report["checks"], 0) and report["passes"] is True
     assert (report["cells"], report["entries"]) == (26, 25)
@@ -1818,13 +1822,13 @@ def test_the_reference_methods_entries_are_written_and_every_count_is_zero(earli
     assert (saved[inventory.BY_THE_PREDECESSOR], saved[inventory.AT_IMPORT]) == (30, 20)
 
 
-def test_a_reference_entry_holds_its_training_and_its_chosen_values(earlier):
-    earlier.reference()
-    document, facts = _reference_entry(earlier)
-    assert facts["family"] == "reference"
+def test_an_entry_of_trace_holds_its_training_and_its_chosen_values(earlier):
+    earlier.trace()
+    document, facts = _trace_entry(earlier)
+    assert facts["family"] == "trace"
     assert document["coordinates"]["entry"] == f"{CORE}/frozen"
     # the settings of its test read, and the arguments its model was trained with
-    assert document["conditions"]["settings"] == REFERENCE_SETTINGS
+    assert document["conditions"]["settings"] == TRACE_SETTINGS
     freeze = document["freeze"]
     assert freeze["chosen"] == {"context": 1, "guidance": 1, "particles": 8}
     assert freeze["cut"] == {"rule": entries.CUT_RULE, "value": 0.07}
@@ -1840,8 +1844,8 @@ def test_a_reference_entry_holds_its_training_and_its_chosen_values(earlier):
         ("training", "pretrain", {"model_sha256": MODEL_SHA}),
         ("validation-read", "sweep", {"model_sha256": MODEL_SHA}),
         ("validation-pull", "pull", {}),
-        ("validation-scoring", "scoresweep", {"val_table": _sha(earlier.ref_table(1))}),
-        ("freeze", "freeze", {"val_tables[0]": _sha(earlier.ref_table(1))}),
+        ("validation-scoring", "scoresweep", {"val_table": _sha(earlier.trace_table(1))}),
+        ("freeze", "freeze", {"val_tables[0]": _sha(earlier.trace_table(1))}),
         ("test-read", "discover", {"model_sha256": MODEL_SHA}),
         ("score", "annotate", {}),
     ]
@@ -1857,13 +1861,13 @@ def test_a_reference_entry_holds_its_training_and_its_chosen_values(earlier):
     }
     assert dryrun.place_fault(document) is None
     # the same arm and path cut by the algorithm's own rule: another roster entry, with no cut
-    shipped, _ = _reference_entry(earlier, f"{CORE}/shipped")
+    shipped, _ = _trace_entry(earlier, f"{CORE}/shipped")
     assert shipped["freeze"]["cut"] is None and shipped["freeze"]["chosen"] == freeze["chosen"]
     assert shipped["conditions_digest"] == document["conditions_digest"]
     assert shipped["predictions"][structure.RANKING] == document["predictions"][structure.RANKING]
     assert dryrun.cut_differs(shipped, {}) is None
     # a baseline is an entry of the same family, known to its reads by the probe it reads
-    baseline, _ = _reference_entry(earlier, f"{SHAPLEY}/frozen")
+    baseline, _ = _trace_entry(earlier, f"{SHAPLEY}/frozen")
     assert baseline["freeze"]["chosen"] == {"context": 2, "guidance": 2, "particles": 0}
     assert baseline["unscored"]["annotate"]["arm_class"] == "baseline"
 
@@ -1875,11 +1879,11 @@ def _score_step(earlier, name=f"{CORE}/frozen", seed=1):
 def test_a_score_step_that_read_a_copy_is_linked_to_the_read_that_names_its_cell(earlier):
     """The score step ran on another machine over a copy of the read's folder, so the folder
     it names is one no run wrote to. The read's own cut arguments name the cell."""
-    earlier.reference()
-    before, _ = _reference_entry(earlier)
+    earlier.trace()
+    before, _ = _trace_entry(earlier)
     copy = "input/ref-xs-s1/test-read/discover-request-core"
     _edit(_score_step(earlier), lambda d: d["arguments"].update(run_dir=copy))
-    after, facts = _reference_entry(earlier)
+    after, facts = _trace_entry(earlier)
     assert _steps(after, "test-read") == _steps(before, "test-read")
     assert after["predictions"] == before["predictions"]
     # its files are where the read wrote them, not where the score step read a copy
@@ -1888,14 +1892,14 @@ def test_a_score_step_that_read_a_copy_is_linked_to_the_read_that_names_its_cell
     )
     assert set(_counts(earlier.dry_run("a")).values()) == {0}
     # two reads of the corpus on the test split that name the cell are no link
-    again = earlier.ref_read(1, "core").parent.parent / "discover-request-core-again"
-    shutil.copytree(earlier.ref_read(1, "core").parent, again)
+    again = earlier.trace_read(1, "core").parent.parent / "discover-request-core-again"
+    shutil.copytree(earlier.trace_read(1, "core").parent, again)
     _edit(
         again / "run" / "arguments.json",
         lambda d: d["arguments"].update(output_folder="out/ref-xs-s1/again"),
     )
     with pytest.raises(entries.NotImported, match="and 2 reads of the corpus on the test split"):
-        _reference_entry(earlier)
+        _trace_entry(earlier)
 
 
 @pytest.mark.parametrize(
@@ -1908,33 +1912,33 @@ def test_a_score_step_that_read_a_copy_is_linked_to_the_read_that_names_its_cell
     ],
 )
 def test_a_read_must_agree_with_the_score_record_on_what_both_state(earlier, change, fault):
-    earlier.reference()
+    earlier.trace()
     _edit(earlier.corpus(1) / CORE / "frozen" / "request" / "annotate.json", change)
     with pytest.raises(entries.NotImported, match=fault):
-        _reference_entry(earlier)
+        _trace_entry(earlier)
 
 
 def test_a_freeze_is_linked_to_its_scoring_by_the_hash_a_tracked_manifest_states(earlier):
-    earlier.reference()
-    table = _sha(earlier.ref_table(1))
+    earlier.trace()
+    table = _sha(earlier.trace_table(1))
     manifest = earlier.corpus(1) / "val-sweep" / "artifacts.json"
-    earlier.ref_table(1).unlink()  # the table is not held: the manifest's word is the link
-    document, _ = _reference_entry(earlier)
+    earlier.trace_table(1).unlink()  # the table is not held: the manifest's word is the link
+    document, _ = _trace_entry(earlier)
     assert _steps(document, "validation-scoring")[0]["hashes"] == {"val_table": table}
     paths = [record["path"] for record in document["imported_from"]["records"]]
     assert any(path.endswith("seed=1/val-sweep/artifacts.json") for path in paths)
     # a manifest that does not name the scoring's own record says nothing of its table
     _edit(manifest, lambda d: d["files"].pop("ref-xs-s1/scoresweep-request/run/run_meta.json"))
     with pytest.raises(entries.NotImported, match="and 0 validation scorings of the corpus hold"):
-        _reference_entry(earlier)
+        _trace_entry(earlier)
 
 
 def test_without_a_manifest_the_freezes_table_is_looked_for_among_the_held_files(earlier):
-    earlier.reference()
+    earlier.trace()
     (earlier.corpus(1) / "val-sweep" / "artifacts.json").unlink()
-    document, _ = _reference_entry(earlier)
+    document, _ = _trace_entry(earlier)
     assert _steps(document, "validation-scoring")[0]["hashes"] == {
-        "val_table": _sha(earlier.ref_table(1))
+        "val_table": _sha(earlier.trace_table(1))
     }
     paths = [record["path"] for record in document["imported_from"]["records"]]
     assert not any(path.endswith("val-sweep/artifacts.json") for path in paths)
@@ -1944,7 +1948,7 @@ def test_two_scorings_that_wrote_to_one_folder_are_told_apart_by_their_own_recor
     """Two machines scored the same validation read into a folder of one name, and each
     pushed a manifest. The freeze's table is the one of the machine whose manifest states
     its hash, and that manifest names the scoring by the hash of its own record."""
-    earlier.reference()
+    earlier.trace()
     sweep = earlier.corpus(1) / "val-sweep"
     for step, started in (("scoresweep-request", "01:30"), ("pull-score", "00:30")):
         shutil.copytree(sweep / step, sweep / f"{step}-first")
@@ -1957,15 +1961,15 @@ def test_two_scorings_that_wrote_to_one_folder_are_told_apart_by_their_own_recor
     earlier.tracked_manifest(
         sweep / "artifacts-first.json",
         [sweep / "scoresweep-request-first" / "run", sweep / "pull-score-first" / "run"],
-        {earlier.ref_work(1, "scoresweep-request") + "/val-table.json": other},
+        {earlier.trace_work(1, "scoresweep-request") + "/val-table.json": other},
     )
     assert [m.name for m, _ in inventory.manifests(sweep)] == [
         "artifacts-first.json",
         "artifacts.json",
     ]
     kept = earlier.tmp / "the-table.json"
-    earlier.ref_table(1).rename(kept)
-    document, _ = _reference_entry(earlier)
+    earlier.trace_table(1).rename(kept)
+    document, _ = _trace_entry(earlier)
     assert [step["started"] for step in _steps(document, "validation-scoring")] == [
         "2026-10-10T02:02:00Z"
     ]
@@ -1977,10 +1981,10 @@ def test_two_scorings_that_wrote_to_one_folder_are_told_apart_by_their_own_recor
     earlier.tracked_manifest(
         sweep / "artifacts-first.json",
         [sweep / "scoresweep-request-first" / "run"],
-        {earlier.ref_work(1, "scoresweep-request") + "/val-table.json": kept},
+        {earlier.trace_work(1, "scoresweep-request") + "/val-table.json": kept},
     )
     with pytest.raises(entries.NotImported, match="for 2 validation scorings of the corpus"):
-        _reference_entry(earlier)
+        _trace_entry(earlier)
 
 
 def _scoring(earlier, seed=1, step="scoresweep-request"):
@@ -1988,11 +1992,11 @@ def _scoring(earlier, seed=1, step="scoresweep-request"):
 
 
 def test_a_scoring_that_read_a_copy_is_linked_to_the_read_that_names_the_entry(earlier):
-    earlier.reference()
-    before, _ = _reference_entry(earlier)
+    earlier.trace()
+    before, _ = _trace_entry(earlier)
     copy = "input/ref-xs-s1/sweep-request"
     _edit(_scoring(earlier), lambda d: d["arguments"].update(sweep_dir=copy))
-    after, _ = _reference_entry(earlier)
+    after, _ = _trace_entry(earlier)
     assert _steps(after, "validation-read") == _steps(before, "validation-read")
     # a second read on the validation split, at the grain, that names the probe: no link
     again = earlier.corpus(1) / "val-sweep" / "sweep-request-again"
@@ -2005,17 +2009,17 @@ def test_a_scoring_that_read_a_copy_is_linked_to_the_read_that_names_the_entry(e
         entries.NotImported,
         match="2 reads of the corpus on the validation split name core at the grain request",
     ):
-        _reference_entry(earlier)
+        _trace_entry(earlier)
 
 
 def test_of_two_tables_at_one_grain_the_cells_is_the_one_that_holds_its_rows(earlier):
     """A study family scored two sweeps at one grain, each from a copy. Nothing recorded says
     which read each scoring scored; the table the freeze names by hash says whose rows it
     holds."""
-    earlier.reference()
+    earlier.trace()
     sweep = earlier.corpus(1) / "val-sweep"
     shutil.copytree(sweep / "scoresweep-request", sweep / "scoresweep-request-keep")
-    kept = earlier.ref_work(1, "scoresweep-request-keep")
+    kept = earlier.trace_work(1, "scoresweep-request-keep")
     for step, copy in (
         ("scoresweep-request", "sweep-request"),
         ("scoresweep-request-keep", "keep"),
@@ -2031,32 +2035,32 @@ def test_of_two_tables_at_one_grain_the_cells_is_the_one_that_holds_its_rows(ear
     table = earlier.held / kept / "val-table.json"
     _write(table, {"cells": [{"arm": "trace/core-keep", "path": "fixed", "grain": "request"}]})
     _edit(
-        earlier.ref_freeze(1),
+        earlier.trace_freeze(1),
         lambda d: d["val_tables"].append({"name": "val-table.json", "sha256": _sha(table)}),
     )
     _edit(
         earlier.corpus(1) / "freeze" / "run" / "arguments.json",
         lambda d: d["arguments"]["val_tables"].append("out/ref-xs-s1-val/keep/val-table.json"),
     )
-    document, _ = _reference_entry(earlier)
+    document, _ = _trace_entry(earlier)
     assert _steps(document, "validation-scoring")[0]["hashes"] == {
-        "val_table": _sha(earlier.ref_table(1))
+        "val_table": _sha(earlier.trace_table(1))
     }
     # with the cell's own table not held, nothing says which of the two it is
-    earlier.ref_table(1).unlink()
+    earlier.trace_table(1).unlink()
     with pytest.raises(entries.NotImported, match="and 0 of them, among the held files, hold"):
-        _reference_entry(earlier)
+        _trace_entry(earlier)
 
 
 def test_a_study_family_that_trained_no_model_names_the_training_of_the_main_results(earlier):
-    earlier.reference()
+    earlier.trace()
     earlier.study("results-context")
     study = earlier.folder / STRUCTURE / "results-context" / "xs" / "latent" / "seed=1"
     for step in ("prepare", "pretrain"):
         shutil.rmtree(study / "val-sweep" / step)
     document, facts = entries.entry(earlier.importing(), study / CORE / "frozen" / "request")
     assert facts["results"] == "results-context"
-    assert document["conditions"]["settings"] == REFERENCE_SETTINGS
+    assert document["conditions"]["settings"] == TRACE_SETTINGS
     paths = [record["path"] for record in document["imported_from"]["records"]]
     trained = f"{STRUCTURE}/results/xs/latent/seed=1/val-sweep/pretrain/run/results.json"
     assert trained in paths
@@ -2067,27 +2071,27 @@ def test_a_study_family_that_trained_no_model_names_the_training_of_the_main_res
 
 
 def test_the_planned_budget_is_the_training_records_and_only_a_trained_entry_states_one(earlier):
-    earlier.reference()
+    earlier.trace()
     cell = earlier.corpus(1) / CORE / "frozen" / "request" / "annotate.json"
     _edit(cell, lambda d: d["budget"].update(total_steps=1))
     with pytest.raises(entries.NotImported, match="the budget of the training record"):
-        _reference_entry(earlier)
+        _trace_entry(earlier)
     _edit(cell, lambda d: d.update(budget=None))
     with pytest.raises(entries.NotImported, match="reads a trained model and states no budget"):
-        _reference_entry(earlier)
+        _trace_entry(earlier)
     _edit(earlier.cell(1, ARMS[0]) / "annotate.json", lambda d: d.update(budget=dict(BUDGET)))
     with pytest.raises(entries.NotImported, match="which only an entry that reads a trained"):
         entries.entry(earlier.importing(), earlier.cell(1, ARMS[0]))
 
 
 def test_a_chosen_value_the_validation_read_did_not_search_is_not_imported(earlier):
-    earlier.reference()
+    earlier.trace()
     record = earlier.corpus(1) / "val-sweep" / "sweep-request" / "run" / "arguments.json"
     _edit(record, lambda d: d["arguments"].update(contexts=[2], particles_grid=[2]))
     with pytest.raises(entries.NotImported, match="did not search its context, particles"):
-        _reference_entry(earlier)
+        _trace_entry(earlier)
     # a probe that draws no particles records none, and the sweep's grid does not list it
-    baseline, _ = _reference_entry(earlier, f"{SHAPLEY}/frozen")
+    baseline, _ = _trace_entry(earlier, f"{SHAPLEY}/frozen")
     assert baseline["freeze"]["chosen"]["particles"] == 0
 
 
@@ -2121,14 +2125,14 @@ def test_a_sweeps_sample_is_one_value_a_grain_and_the_shapley_probe_has_its_own(
 def test_a_record_may_name_a_tracked_file_or_folder_by_an_absolute_path(earlier):
     """A step run from an absolute path recorded one. Only its tail is compared, with the
     path the earlier repository tracks; none of it reaches an entry."""
-    earlier.reference()
+    earlier.trace()
     record = earlier.corpus(1) / "freeze" / "run" / "results.json"
     _edit(record, lambda d: d.update(freeze="/srv/work/earlier/" + d["freeze"]))
-    document, _ = _reference_entry(earlier)
+    document, _ = _trace_entry(earlier)
     assert dryrun.place_fault(document) is None
     _edit(record, lambda d: d.update(freeze="/srv/work/earlier/freezes/another.json"))
     with pytest.raises(entries.NotImported, match="0 freeze runs of the corpus wrote"):
-        _reference_entry(earlier)
+        _trace_entry(earlier)
     # a table's record names the result folder it was written from the same way
     earlier.study("results-context")
     table = earlier.folder / STRUCTURE / "tables" / "xs-latent-context" / "run" / "arguments.json"

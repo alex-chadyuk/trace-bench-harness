@@ -24,13 +24,14 @@ the type-level score step the truth-building run and the per-sequence score run.
 
 Two kinds of score are written.
 
-- **The reference method** (`seqscore`): the score run names the read it scored by a folder.
+- **TRACE** (`seqscore`): the score run names the read it scored by a folder.
   Where a run of the corpus recorded writing to that folder, the folder is the link;
   otherwise the one test read of the corpus whose cut arguments name the cell is
   (`entries.Import.test_read`). Either way it must be the test read of the cell's own entry.
 - **A floor** (`floorseq`): a floor has no per-sequence prediction. Its type-level
   prediction, from its own test read, is laid over the position pairs of a reference arm's
-  read. The score run names the floor's test read by the tracked path of its record, and the
+  read ("reference" names the role of the arm a floor is laid over, in the earlier
+  harness's words `reference_cell` and `reference_read`; under this rule the arm is TRACE's). The score run names the floor's test read by the tracked path of its record, and the
   reference arm by its per-sequence score file, in the folder the reference's score run
   recorded writing to. The entry states the reference's read as a step of its own. `row`
   says which pairs the floor was laid over and is a setting of the entry in this scenario:

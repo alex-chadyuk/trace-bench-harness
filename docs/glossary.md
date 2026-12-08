@@ -9,7 +9,7 @@ Each entry says whose word it is:
 - **benchmark**: [trace-bench](https://github.com/alex-chadyuk/trace-bench) itself, its
   datasets and its scorer.
 - **this harness**: `tbh`, this repository.
-- **earlier harness**: the lab's first harness, in the reference method's repository. Its
+- **earlier harness**: the lab's first harness, in TRACE's repository. Its
   landed results are imported here ([the import](import.md)); its words appear in imported
   entries and in the classification of its arguments.
 - **both harnesses**: used by both, in the same sense.
@@ -66,21 +66,21 @@ re-run lands as a new entry that names the one it supersedes.
 `from-method` and `results`. A method host is never given `results`.
 
 **arm** (earlier harness). A named producer of a row: one method in one configuration, or a
-control. Structure arms are `trace/...` (the reference method), `baseline/...`, `floor/...`
-and `<external method>/topology`; root-cause arms are `rca/...`, `control/...` and
-`floor/...`. This harness's roster entry is an arm with its path and cut.
+control. Structure arms are `trace/...` (TRACE), `baseline/...`, `floor/...` and `<external
+method>/topology`; root-cause arms are `rca/...`, `control/...` and `floor/...`. This
+harness's roster entry is an arm with its path and cut.
 
-**arm class** (earlier harness). The kind of an arm. Structure: `reference`, `baseline`,
-`floor`, `external`. Root cause: `root-cause`, `floor-control`, `discovery`. The import writes
-the entries of one class at a time.
+**arm class** (earlier harness). The kind of an arm. Structure: `reference` (TRACE's arms),
+`baseline`, `floor`, `external`. Root cause: `root-cause`, `floor-control`, `discovery`. The
+import writes the entries of one class at a time.
 
 **artifacts manifest** (earlier harness). A tracked `artifacts.json` that lists every file of
 a run folder pushed to the object store, each with its size and SHA-256, and never the
 location. The import's inventory reads these.
 
-**atomic** (method: reference). The probe layout in which only the candidate cause is replaced
-and the result is compared with the unchanged sequence. The default of the method's command
-line. Opposed to *full*.
+**atomic** (method: TRACE). The probe layout in which only the candidate cause is replaced and
+the result is compared with the unchanged sequence. The default of the method's command line.
+Opposed to *full*.
 
 **attempt** (benchmark). One execution of an operation inside a request. A retry is a further
 attempt of the same operation.
@@ -103,9 +103,9 @@ service graph against the service-level truth; CausalRCA only).
 
 ## B
 
-**backbone** (method: reference). The one sequence model trained per corpus, a small
-decoder-only transformer trained to predict the next token, and shared by every arm that reads
-a model. It is trained on the session view and read at both grains.
+**backbone** (method: TRACE). The one sequence model trained per corpus, a small decoder-only
+transformer trained to predict the next token, and shared by every arm that reads a model. It
+is trained on the session view and read at both grains.
 
 **BARO** (method: BARO). A published root-cause method. As `rca/baro` it is given the
 injection time: the table of series is split there and RobustScorer ranks the series. As
@@ -122,17 +122,17 @@ environment build starts from, pinned by digest in `isolation/base-image.toml`.
 **base op** (benchmark). One operation as the model vocabulary lists it: its id, service, name
 and kind.
 
-**baseline (arm)** (method: reference (baselines)). One of three standard read-outs of the
-same backbone that the reference method's paper compares against: `baseline/granger`,
-`baseline/saliency`, `baseline/shapley`.
+**baseline (arm)** (method: TRACE (baselines)). One of three standard read-outs of the same
+backbone that TRACE's paper compares against: `baseline/granger`, `baseline/saliency`,
+`baseline/shapley`.
 
-**baseline/granger** (method: reference (baselines)). A Granger-style score read from the core
+**baseline/granger** (method: TRACE (baselines)). A Granger-style score read from the core
 probe's own forward pass: the gain in the effect's probability when the cause is observed.
 
-**baseline/saliency** (method: reference (baselines)). Input-times-gradient on the input
+**baseline/saliency** (method: TRACE (baselines)). Input-times-gradient on the input
 embeddings. No particles. Its threshold is searched over quantiles of the validation scores.
 
-**baseline/shapley** (method: reference (baselines)). Sampled Shapley values over the input
+**baseline/shapley** (method: TRACE (baselines)). Sampled Shapley values over the input
 tokens. No particles. Costly, so it is read on a smaller sample of its own
 (`shapley_sequences`: 2,000 request sequences, 500 session sequences).
 
@@ -197,9 +197,9 @@ carries its searched value in the N slot.
 UTF-8, shortest round-trip floats, typed values coerced first. Hashes and comparisons are made
 on these bytes.
 
-**cap (traces)** (method: reference). In root-cause ranking, how many selected traces of a
-case are probed, in start order; 0 is all. It changes the result. 500 on the ranking axis and
-0 on the trace axis in every landed run.
+**cap (traces)** (method: TRACE). In root-cause ranking, how many selected traces of a case
+are probed, in start order; 0 is all. It changes the result. 500 on the ranking axis and 0 on
+the trace axis in every landed run.
 
 **caps** (this harness). The limits of a method process, from the plan: memory, processes,
 seconds, threads. A process stopped at a cap leaves no result.
@@ -270,7 +270,7 @@ not a deployed service and never a root-cause candidate.
 **closure (check)** (this harness). A check of the import's dry run: every landed score file
 of the imported commit is in exactly one entry or listed once as not imported, with a reason.
 
-**CMI** (method: reference). Conditional mutual information: the second score of the context
+**CMI** (method: TRACE). Conditional mutual information: the second score of the context
 family. Unlike the information gain it is bounded, and it is always computed in log space.
 
 **co-occurrence support** (benchmark). The pairs of operations that can share a request
@@ -301,17 +301,16 @@ validation table it read; where the freeze ran over a copy in a folder no run wr
 validation scoring whose held table has those bytes is the step. Such a step carries the hash
 as `val_table`.
 
-**context** (method: reference). c: how many leading positions of a sequence form the past and
-are not tested. Chosen on validation and frozen. A chosen value of an imported entry.
+**context** (method: TRACE). c: how many leading positions of a sequence form the past and are
+not tested. Chosen on validation and frozen. A chosen value of an imported entry.
 
 **context family** (earlier harness). A study: two scores (information gain, CMI) by two
 context layouts (overwrite, keep) on the core probe, and one atomic CMI arm, at eight
 particles, with freezes and a results tree of its own (`results-context`).
 
-**context mode** (method: reference). How the past before the tested tokens is built in the
-core probes: `overwrite`, in which the positions after the guided ones are replaced by samples
-from the model, or `none`, which keeps the observed tokens (the **keep** layout, at context
-1).
+**context mode** (method: TRACE). How the past before the tested tokens is built in the core
+probes: `overwrite`, in which the positions after the guided ones are replaced by samples from
+the model, or `none`, which keeps the observed tokens (the **keep** layout, at context 1).
 
 **control** (earlier harness). A row that is not a method, kept to calibrate a table:
 `control/random` (the random expectation), `control/rule` (the alert rule), and on the trace
@@ -347,9 +346,8 @@ manifest and the topology.
 **correlator** (benchmark). The benchmark's reconstruction of sequences from the raw feed,
 which has no parent pointers. Its output is the views.
 
-**corrupted cells** (method: reference). A diagnostic: entries of a score matrix that the
-released arithmetic collapsed or saturated. The `fixed-kl` and `fixed` paths exist because of
-them.
+**corrupted cells** (method: TRACE). A diagnostic: entries of a score matrix that the released
+arithmetic collapsed or saturated. The `fixed-kl` and `fixed` paths exist because of them.
 
 **counted miss** (earlier harness). A case for which a method returned no ranking, for a
 registered reason. It scores as a miss at every k and is never filled in.
@@ -360,8 +358,8 @@ and skipped, how many pairs were scored, and the reachable-recall ceiling.
 **CPDAG** (benchmark). The partially directed graph of the truth DAG, used to tell compelled
 edges from reversible ones.
 
-**credit rate** (method: reference). In root-cause ranking by the reference method: per phase,
-the share of probed traces in which a service is credited.
+**credit rate** (method: TRACE). In root-cause ranking by TRACE: per phase, the share of
+probed traces in which a service is credited.
 
 **current entry** (this harness). The entry at a set of coordinates and conditions that
 nothing supersedes.
@@ -372,7 +370,7 @@ and frozen. In this harness the harness applies it, in the score step, and a met
 it. See also *cut (slot of a cell)*.
 
 **cut (slot of a cell)** (earlier harness). The third part of a cell's key: `frozen`, the
-threshold chosen on validation, or `shipped`, the reference method's own threshold rule.
+threshold chosen on validation, or `shipped`, TRACE's own threshold rule.
 
 **cut parity** (this harness). A check of the import's dry run: the saved ranking of an
 imported result, cut by this harness at the imported cut, is the saved prediction, edge for
@@ -414,9 +412,9 @@ or settings, kept with its adapter (`DEVIATIONS.md`). The earlier harness number
 **directed (axis)** (benchmark). Precision, recall, F1 and SHD on directed edges, over ordered
 token pairs of the universe.
 
-**discover** (earlier harness). The command that runs one probe of the reference method over
-one split with one frozen model and writes every cell that shares that pass. The test read of
-the reference method and its baselines.
+**discover** (earlier harness). The command that runs one probe of TRACE over one split with
+one frozen model and writes every cell that shares that pass. The test read of TRACE and its
+baselines.
 
 **dry run** (this harness). `tbh import dry-run`: the whole import written to a scratch folder
 through the record's own landing, with one count per check. Nothing is proposed for the record
@@ -469,10 +467,10 @@ nothing else of them.
 **exposure profile** (benchmark). Which groups of hidden state a variant lets a method
 observe: none (latent), all (twin), four of seven (metrics).
 
-**external method** (earlier harness). A published discovery method from outside the reference
-method's repository, fitted as a subprocess under its own interpreter through a small runner:
-LMT, THP and CausalNET. Each has one arm, `<method>/topology`, which is given the deployment
-topology. They read no trained sequence model.
+**external method** (earlier harness). A published discovery method from outside TRACE's
+repository, fitted as a subprocess under its own interpreter through a small runner: LMT, THP
+and CausalNET. Each has one arm, `<method>/topology`, which is given the deployment topology.
+They read no trained sequence model.
 
 **external service** (benchmark). A third-party-style service with one endpoint, at the
 deepest layer.
@@ -574,8 +572,8 @@ shows it to be the landed result's: scored again it gives the landed score exact
 ranking cut at the imported cut is its prediction (the check `re-runs`). Not a declared
 re-run, which is a new result of this harness.
 
-**full** (method: reference). The probe layout of the core probe, with a sampled past. Opposed
-to *atomic*.
+**full** (method: TRACE). The probe layout of the core probe, with a sampled past. Opposed to
+*atomic*.
 
 ## G
 
@@ -596,9 +594,9 @@ topology mask (`mask`) or at zero, and the logit given to a pair outside the mas
 **grid edge** (earlier harness). A frozen value at an end of its grid. Flagged in the freeze
 (`at_grid_edge`) and never refused.
 
-**guidance** (method: reference). g: how many leading observed tokens the core probe keeps
-before it samples the rest of the context. Not chosen by itself: a sweep took a cap (3 in
-every landed run) and each cell used the smaller of the cap and its context.
+**guidance** (method: TRACE). g: how many leading observed tokens the core probe keeps before
+it samples the rest of the context. Not chosen by itself: a sweep took a cap (3 in every
+landed run) and each cell used the smaller of the cap and its context.
 
 ## H
 
@@ -617,9 +615,8 @@ re-scored.
 k items a method ranks for a trace, k = 1, 3. Written `s@k` over the trace's services and
 `p@k` over its positions.
 
-**hop0, hop1** (method: reference). Two readings of the upstream-closure rule. `hop1` credits
-the services upstream of a failed position; `hop0` also credits the failed position's own
-service.
+**hop0, hop1** (method: TRACE). Two readings of the upstream-closure rule. `hop1` credits the
+services upstream of a failed position; `hop0` also credits the failed position's own service.
 
 **host** (this harness). One machine. For a given corpus a host either runs methods or holds
 truth, never both, in neither order.
@@ -644,9 +641,9 @@ repository.
 states: `data only`, `data plus a prior`, or `reference` (a row that is close to the answer by
 construction and is no competitor).
 
-**information gain** (method: reference). The reference method's landed score: the divergence
-between the model's probability of the effect with the cause observed and with the cause
-replaced by noise, averaged over particles.
+**information gain** (method: TRACE). TRACE's landed score: the divergence between the model's
+probability of the effect with the cause observed and with the cause replaced by noise,
+averaged over particles.
 
 **inputs folder** (this harness). The folder a method process reads, built by an explicit list
 of files that both the corpus manifest and the benchmark's own rule call method-readable.
@@ -676,8 +673,8 @@ per-sequence fault labels. Never readable by a method.
 token of one sequence. `max_lag` bounds the lags that enter the type-level result (in `sweep`
 and `discover`) or that are per-sequence candidates (in the per-sequence commands).
 
-**landed arms** (earlier harness). The two root-cause arms of the reference method landed
-first, `rca/trace` and `rca/trace-core`. Their unsuffixed row is the `hop1` reading.
+**landed arms** (earlier harness). The two root-cause arms of TRACE landed first, `rca/trace`
+and `rca/trace-core`. Their unsuffixed row is the `hop1` reading.
 
 **landing** (this harness). Writing a proposed entry into the record (`tbh land`): it is
 checked against its format, its prediction files are fetched from staging and hashed again,
@@ -763,8 +760,8 @@ The scoring target of the latent and metrics variants.
 between truth and prediction, with directed and bidirected edges counted together. `shd_mixed`
 in a score.
 
-**model choice** (method: reference). Which training checkpoint becomes the model:
-`argmin-val`, the one with the smallest validation loss, in every landed run.
+**model choice** (method: TRACE). Which training checkpoint becomes the model: `argmin-val`,
+the one with the smallest validation loss, in every landed run.
 
 **model hash** (earlier harness). The SHA-256 of a trained model's weights file, carried by
 every record of an arm that reads it. An arm that reads no model carries `none`.
@@ -777,7 +774,7 @@ and the external methods.
 
 ## N
 
-**noise** (method: reference). What replaces a cause in a probe: `all`, a draw over the whole
+**noise** (method: TRACE). What replaces a cause in a probe: `all`, a draw over the whole
 range of token ids, as released, or `real`, over real tokens only. Fixed by a cell's path, not
 chosen. A floor has `none`.
 
@@ -798,9 +795,9 @@ a roster entry at one rung and grain sit under one conditions digest.
 **oracle** (benchmark). The simulator's own record of how the feed was produced: true parents,
 true request trees, true sessions. Never readable by a method.
 
-**oracle score** (method: reference). A diagnostic of the backbone: how far its validation
-loss lies above an entropy floor of the training data, on a scale from 0 to 1. Reported, never
-a gate. (The benchmark's *oracle* is something else.)
+**oracle score** (method: TRACE). A diagnostic of the backbone: how far its validation loss
+lies above an entropy floor of the training data, on a scale from 0 to 1. Reported, never a
+gate. (The benchmark's *oracle* is something else.)
 
 **ordering** (benchmark). How the spans of a sequence are sorted in a view: `end`, by
 completion time, so a callee comes before its caller, or `start`, by start time. In both
@@ -814,17 +811,17 @@ one direction, the share the prediction orients that way.
 
 ## P
 
-**particles** (method: reference). N: how many noised copies of each tested row a probe
-averages over. Chosen on validation and frozen. A chosen value of an imported entry; 0 for a
-probe that uses none.
+**particles** (method: TRACE). N: how many noised copies of each tested row a probe averages
+over. Chosen on validation and frozen. A chosen value of an imported entry; 0 for a probe that
+uses none.
 
 **pass** (earlier harness). One forward of one probe per sequence. The cells of a pass are the
 read-outs that share it.
 
-**path** (method: reference). The second part of a cell's key: which of the lab's fixes to the
-reference method's arithmetic a read-out runs with. `shipped` is the released code, `fixed-kl`
-computes one divergence in log space, `fixed` also draws noise over real tokens only, and
-`none` is for an arm with no such choice.
+**path** (method: TRACE). The second part of a cell's key: which of the lab's fixes to TRACE's
+arithmetic a read-out runs with. `shipped` is the released code, `fixed-kl` computes one
+divergence in log space, `fixed` also draws noise over real tokens only, and `none` is for an
+arm with no such choice.
 
 **PC-PageRank** (method: PC-PageRank). A root-cause baseline from the standard suite: a PC
 graph over every series of a case, then PageRank. One deterministic run.
@@ -843,7 +840,7 @@ type-level number. The earlier harness saved no prediction file for it.
 **per-trace axis** (benchmark). The root-cause question asked for each failed request instead
 of each fault case: which service of this trace is the root. Also *trace axis*.
 
-**phase** (method: reference). Which stretch of a case is probed: `post`, the fault window, or
+**phase** (method: TRACE). Which stretch of a case is probed: `post`, the fault window, or
 `pre`, the stretch before the injection. A `pre` ranking is not a result; it is what a
 `subtract = pre` ranking reads. (The benchmark uses the word for a trace's position relative
 to a fault.)
@@ -884,8 +881,8 @@ succeeds is refused.
 **prepare** (earlier harness). The command that reports what a method can see of one view:
 rows per split, vocabulary size, length quantiles, and an entropy floor of the training split.
 
-**pretrain** (earlier harness). The command that trains the reference method's sequence model
-on a corpus's training split and saves the chosen checkpoint. See *backbone*.
+**pretrain** (earlier harness). The command that trains TRACE's sequence model on a corpus's
+training split and saves the chosen checkpoint. See *backbone*.
 
 **prior** (benchmark). The deployment topology as edge confidences, callee to caller, the
 direction in which outcomes travel (`topology/prior.json`). An entry that reads it is labelled
@@ -894,11 +891,11 @@ as given the prior.
 **prior_weight_milli** (method: LMT). LMT's searched value: the weight of the prior term, in
 thousandths.
 
-**probe** (method: reference). A way of questioning the trained model whose read-outs share
-one forward pass: `core`, `core-keep`, `cli-full`, `cli-atomic`, `cli-atomic-cmi`, `saliency`,
+**probe** (method: TRACE). A way of questioning the trained model whose read-outs share one
+forward pass: `core`, `core-keep`, `cli-full`, `cli-atomic`, `cli-atomic-cmi`, `saliency`,
 `shapley`. For a floor or an external method the word only names its score table.
 
-**probe_amp** (method: reference). The numeric precision of a probe's forward passes: `none`
+**probe_amp** (method: TRACE). The numeric precision of a probe's forward passes: `none`
 (32-bit floats) or `bf16`. It changes the scores, so it is a setting.
 
 **program** (this harness). An adapter's one executable file. It is told a stage (`train` or
@@ -960,9 +957,9 @@ token pair occurs at all in the sample a read probed. No cut can recall more.
 **read-back** (this harness). The comparison, after a container is created and before it
 starts, of the configuration the runtime reports with what the harness asked for.
 
-**reading** (method: reference). How a trace's cut sample graph credits services with a
-failure: `hop1`, `hop0` or `source`. Each reading is scored separately and was a row of its
-own in the earlier harness. In this harness a reading is a setting, and `hop0` is the *target
+**reading** (method: TRACE). How a trace's cut sample graph credits services with a failure:
+`hop1`, `hop0` or `source`. Each reading is scored separately and was a row of its own in the
+earlier harness. In this harness a reading is a setting, and `hop0` is the *target
 configuration* of every arm that has readings.
 
 **readout** (method: CausalNET). Which of CausalNET's outputs is taken as the score:
@@ -980,10 +977,12 @@ headline block and holds what calibrates it: the controls that rank, which are r
 with benchmarking conditions of their own, and the reference rows the scorer computes with no
 prediction. A row there is not ranked among the methods.
 
-**reference method** (method: reference). TRACE, the algorithm the earlier harness was built
-around: a sequence model is trained on a corpus's sequences, and probes of that model score
-how much an earlier token changes the prediction of a later one. Its arms are named
-`trace/...`; its root-cause arms `rca/trace...`.
+**reference cell, reference arm** (earlier harness). The cell, or the arm, whose test read a
+per-sequence floor was laid over: `reference_cell`, `reference_read` and `reference_seqscore`
+in the earlier records, and the step `reference-read` of a floor's entry in
+`structure-sequence`. "Reference" names that role, not a method. Under
+*forced-ok-counterfactual* the cell is TRACE's main cell, `trace/core/shipped/frozen`, on
+every corpus.
 
 **reference row** (this harness). A number the benchmark's scorer computes with no prediction,
 from the corpus itself: a chance level, the expectation of naming everything below a failure,
@@ -1049,8 +1048,8 @@ imported.
 `num_sequences` and `sequence_sample`: `head` takes the first n in file order, `uniform` a
 seeded random sample. Every landed run used `head`.
 
-**sample graph** (method: reference). The graph of one trace: its score matrix cut at the
-cell's frozen threshold, with an edge from an earlier position to a later one.
+**sample graph** (method: TRACE). The graph of one trace: its score matrix cut at the cell's
+frozen threshold, with an edge from an earlier position to a later one.
 
 **sample-level truth** (benchmark). Truth published beside the corpora for per-sequence
 scoring: for each sampled test trace, the edges of that one trace's own causal graph, decided
@@ -1098,9 +1097,9 @@ projection of the mechanism over tokens, one per grain (`graphs/scoring-target.j
 this harness it is a coordinate of an entry, never a setting: the harness tells every method
 program the seed of its corpus, and a method that draws random numbers draws them from it.
 
-**select** (method: reference). Which traces of a case are read: `window` (the trace starts
-inside the fault window; used on the ranking axis) or `post-nonok` (rule R; used on the trace
-axis). It changes the result.
+**select** (method: TRACE). Which traces of a case are read: `window` (the trace starts inside
+the fault window; used on the ranking axis) or `post-nonok` (rule R; used on the trace axis).
+It changes the result.
 
 **selection rule** (this harness). A plan's rule for picking the winner on validation: the
 metric, the scored object, and a tie-break for every swept setting and the cut.
@@ -1119,8 +1118,8 @@ trained on: `latency-50` (the median) or `latency-95` (the 95th percentile). Eac
 its own, and in this harness a roster entry of its own.
 
 **series (result)** (earlier harness). A sub-row of a root-cause arm with a folder and a score
-of its own: a reading of the reference method (`hop0`, `hop1`, `source`, each also as
-`-subpre`), or the latency series CausalRCA was trained on.
+of its own: a reading of TRACE (`hop0`, `hop1`, `source`, each also as `-subpre`), or the
+latency series CausalRCA was trained on.
 
 **service** (benchmark). A component of the simulated system that exposes endpoints: the BFF,
 a backend or an external.
@@ -1145,9 +1144,9 @@ it was recorded (the path of its run record and the hash of that file). The dry 
 **SHD** (benchmark). Structural Hamming distance: false positives plus false negatives over
 the universe.
 
-**shipped** (method: reference). As released by the method's authors. Of code: the pinned
-release. Of a path: the released arithmetic. Of a cut: the method's own threshold rule, a
-pooled percentile with a decay over lags, which needs no validation (`shipped_*` settings).
+**shipped** (method: TRACE). As released by the method's authors. Of code: the pinned release.
+Of a path: the released arithmetic. Of a cut: the method's own threshold rule, a pooled
+percentile with a decay over lags, which needs no validation (`shipped_*` settings).
 
 **SID / AID** (benchmark). Structural intervention distance and the adjustment identification
 distances: how wrong a predicted graph's causal conclusions would be. See *causal validity*.
@@ -1159,7 +1158,7 @@ environment.
 **skeleton (axis)** (benchmark). Precision, recall, F1 and SHD over unordered pairs, where an
 edge of any kind in either direction counts as an adjacency.
 
-**source (reading)** (method: reference). The reading in which only a failed position with no
+**source (reading)** (method: TRACE). The reading in which only a failed position with no
 failed parent in the sample graph credits its service.
 
 **span** (benchmark). One element of a sequence: an attempt of an operation, with its outcome,
@@ -1220,9 +1219,9 @@ plan sets no benchmarking conditions and may land fewer than five seeds per grid
 **study family** (earlier harness). A set of results beside the main ones that varies one
 thing: the start view, the context family, the view order, the sensitivity reads.
 
-**subtract** (method: reference). `pre` ranks services by their credit rate in the fault
-window minus their credit rate before it; `none` does not. Ranking axis only. A subtracted row
-is named `<reading>-subpre`.
+**subtract** (method: TRACE). `pre` ranks services by their credit rate in the fault window
+minus their credit rate before it; `none` does not. Ranking axis only. A subtracted row is
+named `<reading>-subpre`.
 
 **supersede** (this harness). A re-run's entry names, by content hash, the entry it replaces
 as current. The replaced entry stays in the record.
@@ -1241,7 +1240,7 @@ with every table that holds its row.
 landed configuration of the earlier harness that is the entry's benchmarking conditions at
 version 0 (owner's ruling, 2026-12-05). An arm's other landed configurations are the same
 roster entry at other conditions: in the record and in no comparison table. For the arms that
-read the reference method's sample graph it is the `hop0` reading with no subtraction.
+read TRACE's sample graph it is the `hop0` reading with no subtraction.
 
 **tau** (earlier harness). The threshold of the frozen cut, applied strictly: an edge is kept
 when its score is above it. This harness says *cut*.
@@ -1273,9 +1272,9 @@ recorded.
 **token** (benchmark). An operation with an outcome, written `<op>:<outcome>`. The unit a
 sequence model reads and the node of the scoring target. Also *event type*.
 
-**tolerance** (earlier harness). A command that compares the reference method's root-cause
-output on a GPU and on a CPU, trace by trace, against a registered threshold (mean Jaccard of
-the edge sets at least 0.8). A diagnostic; no score reads it.
+**tolerance** (earlier harness). A command that compares TRACE's root-cause output on a GPU
+and on a CPU, trace by trace, against a registered threshold (mean Jaccard of the edge sets at
+least 0.8). A diagnostic; no score reads it.
 
 **took** (benchmark). A fault took in a trace when a position of the root-cause service in
 that trace has outcome `5xx`, `err` or `slow`.
@@ -1287,20 +1286,27 @@ that trace has outcome `5xx`, `err` or `slow`.
 **trace** (benchmark). The spans of one request tree, keyed by a trace id in the request-grain
 views.
 
+**TRACE** (method: TRACE). The algorithm the earlier harness was built around: a sequence
+model is trained on a corpus's sequences, and probes of that model score how much an earlier
+token changes the prediction of a later one. Its arms are named `trace/...`; its root-cause
+arms `rca/trace...`. The earlier harness's own *arm class* for it is `reference`, and this
+harness's documents called it "the reference method" until 2026-12-08; it is called by name
+since (owner's ruling).
+
 **trace axis** (earlier harness). See *axis (root cause)*.
 
-**trace/cli** (method: reference). The arm that follows the method's documented command line
-with the full layout. `trace/cli-atomic` is the same at the command line's default, the atomic
+**trace/cli** (method: TRACE). The arm that follows the method's documented command line with
+the full layout. `trace/cli-atomic` is the same at the command line's default, the atomic
 layout.
 
-**trace/core** (method: reference). The arm the method's author recommends: the core probe,
-with a sampled past, the divergence taken per particle and then averaged.
+**trace/core** (method: TRACE). The arm the method's author recommends: the core probe, with a
+sampled past, the divergence taken per particle and then averaged.
 
 **TraceRCA** (method: TraceRCA). A published trace-based root-cause method, run from the
 standard suite's reimplementation on the exported spans: spans slower than a threshold learned
 before the fault are flagged, and services are ranked by how the flags concentrate on them.
 
-**training settings** (method: reference). The twenty settings of the backbone's training, the
+**training settings** (method: TRACE). The twenty settings of the backbone's training, the
 same in every landed run: its size (`n_layers`, `d_model`, `n_heads`, `ff_mult`, `rope_theta`,
 `dropout`), its optimiser (`lr`, `lr_schedule`, `warmup_steps`, `adam_beta1`, `adam_beta2`,
 `weight_decay`, `grad_clip`), its budget (`steps`, `batch_size`, `amp`) and its choice of
@@ -1349,7 +1355,7 @@ vocabulary never gives an id, so that no arm reading the view can emit them.
 harness's own diagnostics, field by field from a fixed list. None of it is a column of a
 table.
 
-**upstream closure** (method: reference). From a failed position of a trace, every position
+**upstream closure** (method: TRACE). From a failed position of a trace, every position
 reachable by following parents in the sample graph. The rule that credits the services found
 there.
 
@@ -1385,8 +1391,8 @@ ordering (`results-vieworder`).
 
 ## W
 
-**window position** (benchmark). The index of a token in a trace as a root-cause arm of the
-reference method counts it, after the context: position p is token p + c - 1.
+**window position** (benchmark). The index of a token in a trace as a root-cause arm of TRACE
+counts it, after the context: position p is token p + c - 1.
 
 **window_ms** (method: CausalNET). CausalNET's searched value: the time window of its
 attention, in milliseconds.
