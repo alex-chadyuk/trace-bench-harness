@@ -7,6 +7,7 @@ read. Each test breaks one thing and reads what the import says.
 """
 
 import copy
+import hashlib
 import json
 
 import pytest
@@ -32,6 +33,22 @@ OBJECT = sequence.OBJECT
 REFERENCE = f"{CORE}/frozen"
 TRUTH = "truth-forced-ok-counterfactual/request"
 TRUTH_FILE = "seqtruth-forced-ok-counterfactual-request.json"
+# What a score run copied from its truth-building run: the replay's counts, and three under
+# the earlier harness's first rule, which is deprecated.
+REPLAY_COUNTS = {
+    "candidates": 7,
+    "sequences": 9,
+    "sequences_with_candidates": 5,
+    "sequences_with_truth": 4,
+    "sequences_without_candidates_fully_healthy": 3,
+    "sequences_without_candidates_other": 1,
+    "truth_directed": 3,
+}
+FIRST_RULE_COUNTS = {
+    "candidates_landed": 20,
+    "sequences_with_candidates_landed": 8,
+    "truth_directed_landed": 11,
+}
 ROWS = (
     """floor_cell = "entry"
 reference_cell = "entry"
@@ -153,12 +170,14 @@ class Sequences:
             | {"run_dir": read, "output_folder": f"{wrote}/{TRUTH}"},
             {"c": 1, "corpus_id": f"xs/latent/seed={seed}", "grain": "request", "max_lag": 63}
             | {"rule": RULE, "split": "test", "truth_file": TRUTH_FILE, "read": "the-read"}
-            | {"counts": {"truth_directed": 3}, "old_against_new": {"landed_kept": 1}},
+            | {"counts": REPLAY_COUNTS | FIRST_RULE_COUNTS}
+            | {"old_against_new": {"landed_kept": 1}},
             _meta("truthbuild", 20),
         )
         cell = f"{REFERENCE}/request"
         scored = f"{wrote}/{cell}/seqscore-{RULE}"
-        _write(self.reference(seed), _output(seed, cell, 0.07, model_sha256=MODEL_SHA))
+        counts = {"truth_counts": REPLAY_COUNTS | FIRST_RULE_COUNTS}
+        _write(self.reference(seed), _output(seed, cell, 0.07, model_sha256=MODEL_SHA, **counts))
         earlier._run(
             self.reference(seed),
             "seqscore",
@@ -240,6 +259,7 @@ def test_the_per_sequence_entries_are_written_and_every_count_is_zero(sequences)
     ]
     listed = json.loads((out / dryrun.NOT_IMPORTED).read_text())["not_imported"]
     assert all(sequence.RULE not in item["reason"] for item in listed)
+    assert report["checks"]["deprecated fields"] == {"count": 0, "of": 25 + 20, "examples": []}
 
 
 def test_a_reference_entry_states_its_cells_test_read_in_the_same_words(sequences):
@@ -255,7 +275,7 @@ def test_a_reference_entry_states_its_cells_test_read_in_the_same_words(sequence
     assert all(step in document["steps"] for step in shared)
     assert [step["command"] for step in document["steps"]][-2:] == ["truthbuild", "seqscore"]
     assert document["unscored"]["cut_chosen_in"] == "structure-population"
-    # no count that compares the first rule's truth with this one is carried
+    # no count under the first rule, or that compares its truth with this one, is carried
     assert document["unscored"]["truth"] == {"c": 1, "max_lag": 63, "read": "the-read"} | {
         "rule": RULE
     }
@@ -263,6 +283,60 @@ def test_a_reference_entry_states_its_cells_test_read_in_the_same_words(sequence
     paths = [record["path"] for record in document["imported_from"]["records"]]
     assert not any(path.endswith(("/score.json", "/score-ranking.json")) for path in paths)
     assert facts["main_results"] is True and facts["shares"]["adds"] == []
+
+
+def test_a_score_file_is_carried_but_for_the_fields_named_as_deprecated(sequences):
+    folder = sequences.reference(1)
+    document, _ = sequences.entry(folder)
+    landed = json.loads((folder / "seqscore.json").read_text())
+    score = document["scores"][OBJECT]
+    # the three counts under the first rule are gone, and nothing else is
+    assert score["output"]["truth_counts"] == REPLAY_COUNTS
+    assert {**score["output"], "truth_counts": REPLAY_COUNTS | FIRST_RULE_COUNTS} == landed
+    # each is listed by name, with the reason, in the unscored block
+    assert document["unscored"]["deprecated"] == {
+        OBJECT: [
+            {"field": f"truth_counts.{name}", "reason": sequence.FIRST_RULE_DEPRECATED}
+            for name in sorted(FIRST_RULE_COUNTS)
+        ]
+    }
+    # and the entry still states the hash of the file as it landed
+    assert (
+        score["source"]["sha256"]
+        == hashlib.sha256((folder / "seqscore.json").read_bytes()).hexdigest()
+    )
+    # a floor's score file holds no such count: carried as it is, with nothing listed
+    floor, _ = sequences.entry(sequences.floor(1, ARMS[0], "broadcast"))
+    assert "deprecated" not in floor["unscored"]
+    assert floor["scores"][OBJECT]["output"] == json.loads(
+        (sequences.floor(1, ARMS[0], "broadcast") / "seqscore.json").read_text()
+    )
+
+
+def test_a_truth_count_the_import_does_not_know_stops_it(sequences):
+    _edit(
+        sequences.reference(0) / "seqscore.json",
+        lambda d: d["truth_counts"].update(truth_adjacent_landed=2),
+    )
+    with pytest.raises(entries.ImportRefused, match="truth_adjacent_landed"):
+        sequences.written()
+
+
+def test_an_entry_that_holds_a_deprecated_field_is_counted(sequences):
+    _, (written, _) = sequences.written()
+    assert sequence.deprecated_faults(written) == []
+    document, facts = next((d, f) for d, f in written if "shares" in f)
+    document["unscored"]["truth"]["old_against_new"] = {"landed_kept": 1}
+    document["scores"][OBJECT]["output"]["nested"] = [{"candidates_landed": 3}]
+    (fault,) = sequence.deprecated_faults(written)
+    assert fault == f"{facts['cell']}: holds candidates_landed, old_against_new"
+
+
+def test_a_deprecated_field_the_file_does_not_hold_is_not_listed():
+    output = {"a": {"b": 1, "c": 2}, "d": 3}
+    carried, listed = entries.without_deprecated(output, {"a.b": "why", "a.x": "why", "e.f": "why"})
+    assert carried == {"a": {"c": 2}, "d": 3} and listed == [{"field": "a.b", "reason": "why"}]
+    assert output == {"a": {"b": 1, "c": 2}, "d": 3}
 
 
 def test_a_floor_states_the_read_it_was_laid_over_and_its_row_is_a_setting(sequences):

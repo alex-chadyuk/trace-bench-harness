@@ -3,7 +3,17 @@
 One truth, by the owner's ruling of 2026-12-07: the counterfactual replay. A per-sequence
 score file states its truth rule in a field of its own, and only a file that states
 `forced-ok-counterfactual` is written here. A file that states no rule was scored under the
-earlier harness's first rule and is not imported.
+earlier harness's first rule (`first-caller-parent`), which is deprecated (owner's ruling,
+2026-12-08): no result of it is imported, and no count made under it reaches an entry.
+
+A score file is carried but for the fields the import names as deprecated, each listed by
+name in the entry's unscored block with the reason; the entry states the hash of the file as
+it landed. Three are named: the counts of candidate pairs, of sequences and of truth pairs
+under the first rule that a score run of TRACE's cell copied from its truth-building run
+(`truth_counts`, the keys that end in `_landed`). The earlier truth builder counted them
+from the first rule's own induction of a sequence's truth, beside the counts of the replay.
+The other keys of `truth_counts` are in a list below, so that a count under a new name
+stops the import.
 
 A per-sequence score has no read of its own. It scores what a test read of its cell stored,
 so its entry states the test read of the cell's type-level entry, in the same words, and the
@@ -84,13 +94,39 @@ TRUTH_UNSCORED = (
 )
 TRUTH_ELSEWHERE = (
     "corpus_id",
-    "counts",  # holds counts under the first rule beside the second: in the tracked record
+    "counts",  # counts under the deprecated first rule beside the replay's: not carried
     "grain",
-    "old_against_new",  # the first rule's truth against this one: no result of it is imported
+    "old_against_new",  # the deprecated first rule's truth against the replay's: not carried
     "split",
     STATUS,
     "truth_file",
 )
+# The counts a score run copied from its truth-building run, by what becomes of each (owner's
+# ruling, 2026-12-08). A count of the replay is carried; a count under the deprecated first
+# rule is taken out of the carried score and listed in the entry's unscored block.
+TRUTH_COUNTS = "truth_counts"
+TRUTH_COUNTS_CARRIED = (
+    "candidates",
+    "sequences",
+    "sequences_with_candidates",
+    "sequences_with_truth",
+    "sequences_without_candidates_fully_healthy",
+    "sequences_without_candidates_other",
+    "truth_directed",
+)
+FIRST_RULE_COUNTS = (
+    "candidates_landed",
+    "sequences_with_candidates_landed",
+    "truth_directed_landed",
+)
+FIRST_RULE_DEPRECATED = (
+    "a count under the earlier harness's first per-sequence truth rule "
+    "(first-caller-parent), which is deprecated: nothing of that rule is imported (owner's "
+    "ruling, 2026-12-08)"
+)
+DEPRECATED = {f"{TRUTH_COUNTS}.{name}": FIRST_RULE_DEPRECATED for name in FIRST_RULE_COUNTS}
+# A field of this name is in no entry, at any depth (the check `deprecated fields`).
+NEVER_CARRIED = (*FIRST_RULE_COUNTS, "old_against_new")
 
 
 def _carried(found, unscored, elsewhere, what):
@@ -175,9 +211,21 @@ def entry(importing, score_file, by_cell):
         None if cut is None else cut["value"],
     )
 
+    # the score file, but for the fields the import names as deprecated
+    if TRUTH_COUNTS in output:
+        _carried(
+            output[TRUTH_COUNTS],
+            TRUTH_COUNTS_CARRIED,
+            FIRST_RULE_COUNTS,
+            f"{what}: its truth counts",
+        )
+    carried_output, taken_out = writing.without_deprecated(output, DEPRECATED)
+
     settings = dict(home["conditions"]["settings"])
     steps = [copy.deepcopy(s) for s in home["steps"] if s["step"] != "score"]
     carried = {"cut_chosen_in": HOME}
+    if taken_out:
+        carried[writing.DEPRECATED] = {OBJECT: taken_out}
     row = None
     if not is_floor:
         writing._agree(f"{what}: the cell of its record", given.get("entry"), {"cell": cell})
@@ -302,7 +350,10 @@ def entry(importing, score_file, by_cell):
         "steps": steps,
         "predictions": {OBJECT: {"held": False, "reason": NOT_HELD}},
         "scores": {
-            OBJECT: {"source": {"path": what, "sha256": reading.files[what]}, "output": output}
+            OBJECT: {
+                "source": {"path": what, "sha256": reading.files[what]},
+                "output": carried_output,
+            }
         },
         "unscored": carried,
         "supersedes": None,
@@ -379,6 +430,28 @@ def shared_read_faults(written):
                 f"{shares['scenario']} does"
             )
     return faults, shared
+
+
+def deprecated_faults(written):
+    """The written entries, each named by its cell, that hold at any depth a field of a name
+    the import never carries (`NEVER_CARRIED`): a count under the deprecated first
+    per-sequence truth rule, or the block that compares that rule's truth with the replay's."""
+
+    def keys(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                yield key
+                yield from keys(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from keys(item)
+
+    faults = []
+    for document, facts in written:
+        found = sorted(set(keys(document)) & set(NEVER_CARRIED))
+        if found:
+            faults.append(f"{facts['cell']}: holds {', '.join(found)}")
+    return faults
 
 
 def _key(document, facts, scenario):

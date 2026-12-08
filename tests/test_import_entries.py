@@ -1061,6 +1061,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "closure",
         "controls beside methods",
         "cut parity",
+        "deprecated fields",
         "digest",
         "inventory",
         "landing",

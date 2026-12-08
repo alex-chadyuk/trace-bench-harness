@@ -396,6 +396,13 @@ the externals. They are the candidates of every root-cause ranking.
 **deployment topology** (benchmark). The sampled calls between operations, a layered graph in
 which a call always goes deeper. Shipped as the call graph and as the prior.
 
+**deprecated field** (this harness). A field of a landed score file that the import does not
+carry. An entry carries its score file except for the fields the import names as deprecated;
+each is listed by name, with the reason, in the entry's unscored block (`deprecated`), and the
+entry still states the hash of the file as it landed (owner's ruling, 2026-12-08, in place of
+"a score file is carried whole"). The check `deprecated fields` of the *dry run* counts an
+entry that holds one.
+
 **description** (this harness). What `tbh describe` writes from a plan: for each numbered
 host, the environments to build, the inputs to fetch and its steps in order, with every method
 command and every setting explicit. It names no host, account or storage location.
@@ -496,8 +503,9 @@ which each registered hypothesis is marked pass or fail after the test read.
 
 **first-caller-parent** (earlier harness). The first per-sequence truth rule: a position pair
 is truth only when the cause's recorded parent is the effect. A score file under it states no
-`rule`. No result scored under it is imported and this harness carries no code of it (owner's
-ruling, 2026-12-07). See also *forced-ok-counterfactual*.
+`rule`. Deprecated (owner's ruling, 2026-12-08): no result scored under it is imported, this
+harness carries no code of it, and a count made under it is a *deprecated field*. See also
+*forced-ok-counterfactual*.
 
 **five-seed summary** (this harness). Mean, sample standard deviation and the 10th, 50th and
 90th percentiles of a metric over the five seeds of a cell. The harness computes it and checks
@@ -1307,6 +1315,12 @@ tier: the graphs, the labels, the oracle.
 
 **truth host** (this harness). A host that holds a corpus's truth and scores. It never runs a
 method for that corpus.
+
+**truth_counts** (earlier harness). In a per-sequence score file under
+*forced-ok-counterfactual*: ten counts the score run copied from its truth-building run. Seven
+are counts of the replay (sequences, candidate pairs, truth pairs) and are carried by an
+entry. Three, whose names end in `_landed`, are counts under *first-caller-parent* and are
+each a *deprecated field*.
 
 **truthbuild** (earlier harness). The command that builds the forced-OK truth of one landed
 read by re-running requests in the benchmark's simulator. `shards` and `null_forcing_ops` are

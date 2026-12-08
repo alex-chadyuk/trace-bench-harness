@@ -6,8 +6,10 @@ scorer a result is for, and asked for the names and for how one test read lands 
 scenarios before anything was built. The proposal was made that day, with what was measured
 for it on the imported tag. On 2026-12-07 the owner ruled on its four choices: the names
 below; the scope of the per-sequence scenario, which is the opposite of what was proposed;
-the floors' per-sequence target; and the form of a shared read, as proposed. This document
-is the proposal as ruled. What is built of it is said at the end.
+the floors' per-sequence target; and the form of a shared read, as proposed. On 2026-12-08
+the owner deprecated the first per-sequence truth rule, confirmed when the second rule's
+code is ported, and accepted the check `shared reads` as it is built. This document is the
+proposal as ruled. What is built of it is said at the end.
 
 The ruling of 2026-12-06 replaced a question that was open: a sample-graph arm of root cause
 has a target per fault case and a target per failed trace at different trace selections, and
@@ -67,8 +69,8 @@ stay one entry, because both hold:
   They are one read's output, scored by one function against one target, and the axes read
   from the ranking are columns of the same table.
 - **`rootcause-trace` keeps the readings of one score file.** One run of an arm ranks every
-  failed trace under every reading and one score file holds them as rows: carried whole, as
-  ruled, with the target reading's row as the entry's number.
+  failed trace under every reading and one score file holds them as rows: carried in one
+  entry, as ruled, with the target reading's row as the entry's number.
 
 A reference record (the rows the scorer computes with no prediction, accepted on 2026-12-06)
 is then kept by scenario: its scored object and its scenario are one thing.
@@ -88,6 +90,18 @@ harness carries no code that implements that rule. `structure-sequence` is the s
 only its results are imported, and only it is ported when this harness gains per-sequence
 truth and scoring of its own. The proposal had it the other way round (the first rule as the
 scenario, the 200 listed as not imported).
+
+**Owner's ruling, 2026-12-08: the first rule is deprecated, and no trace of it is
+imported.** Until then a score file was carried whole, and the score file of the reference
+cell under the second rule holds ten counts its score run copied from the truth-building
+run (`truth_counts`), three of them counted under the first rule: `candidates_landed`,
+`sequences_with_candidates_landed` and `truth_directed_landed`. The ruling replaces "a
+score file is carried whole" with selective named deprecation: an entry carries its score
+file except for the fields the import names as deprecated; each field taken out is listed
+by name, with the reason, in the entry's unscored block; and the entry still states the
+hash of the file as it landed. The three counts are the fields named. The truth-building
+record's own counts, and its block that compares the two truths, stay out of an entry as
+before ([the import](import.md), *Structure per sequence*).
 
 What that leaves, measured on the tag on 2026-12-07:
 
@@ -112,7 +126,7 @@ target row is `broadcast`; the topology floor has that row only. The bigram floo
 `adjacent` row is the same roster entry at other conditions: in the record, in no
 comparison table.
 
-**Not ported yet, and the agent's reading of "port over".** The import needs no scorer for
+**Not ported yet.** The import needs no scorer for
 these entries: the earlier harness saved no per-sequence prediction, so each entry says
 `held: false` and is not scored again, as the PRD already has it. The rule itself is about
 two thousand lines of the earlier harness in five modules (the forced replay, the truth
@@ -121,8 +135,9 @@ rule sits in two of them beside the second. The benchmark publishes sample-level
 decided by a replay, so the truth builder may not have to come at all; whether the published
 files are the truth files these 200 scores name is not checked. What is ported is ported
 with the first adapter that writes per-sequence predictions, as calls of the structure
-scoring program, and then nothing of the first rule comes with it. That timing is the
-agent's reading of the ruling, not the owner's word.
+scoring program, and then nothing of the first rule comes with it. That timing was the
+agent's reading of the ruling; the owner confirmed it on 2026-12-08: only the second rule
+is ported, and the port is not wanted sooner.
 
 ## One read, two entries
 
@@ -230,7 +245,10 @@ re-scoring and name one roster entry per scenario for the fresh run.
   classification, which keeps its bytes: a tree says where a record was found. A landed
   cell is an entry of `structure-population`; a root-cause configuration is one of
   `rootcause-case`, `-trace` or `-servicegraph` by the axis of the targets table.
-- **The first rule's 1,840 score files** are listed as not imported under the ruling.
+- **The first rule's 1,840 score files** are listed as not imported under the ruling, and
+  since 2026-12-08 the three counts under that rule are taken out of the 50 score files of
+  the reference cell that held them. The check `deprecated fields` holds that no entry
+  carries one.
 - **The 200 entries of `structure-sequence`,** each built on the walk of its cell's
   type-level entry, with the checks `shared reads` and `table parity per sequence`
   ([the import](import.md), *Structure per sequence*). `row` is classified a setting.
@@ -242,7 +260,8 @@ one scenario state one read, and a floor has two per-sequence entries on one rea
 row. The check is therefore asked of each entry that shares a read: it must have exactly
 one entry of the other scenario, of its roster entry, benchmark version, corpus and split,
 that states the same read as recorded, at its conditions but for the settings its scenario
-adds, and with every step but the score in the same words. That wording is the agent's.
+adds, and with every step but the score in the same words. That wording was the agent's;
+the owner accepted the check as built on 2026-12-08.
 
 Not built: the entries of `rootcause-trace` and `rootcause-servicegraph`; reference records and
 benchmarking-condition chains under the new names beyond what the dry run declares; the port
