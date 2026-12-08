@@ -37,7 +37,8 @@ a count that must be zero:
                      for bit; and a per-sequence entry whose row no such table holds
     re-scoring       a held prediction file that, scored again by the benchmark's scorer in
                      the scoring environment, does not give the landed score exactly; it is
-                     asked only where the corpus's truth is held
+                     asked only where the corpus's truth is held. A per-trace ranking gives
+                     back the rows of its arm's readings, and those are compared
     benchmarking conditions
                      a roster entry in a block of a table (a rung, variant and grain of the
                      main results) whose imported entries are not at one set of conditions,
@@ -442,7 +443,8 @@ def rescoring_differences(written, rescore):
     """`(differing, compared)` over every held prediction file, each named `<cell>:
     <scored object>`: `rescore(document, scored object, file)` gives the scorer's output
     for it, or None where the corpus's truth is not held, and that output must be the
-    entry's landed score as written."""
+    entry's landed score as written. A per-trace score file holds rows that are no run of
+    its arm; the prediction gives back the arm's own rows, and those are compared."""
     differing, compared = [], []
     for document, facts in written:
         for scored_object, file in sorted(facts["held"].items()):
@@ -452,7 +454,7 @@ def rescoring_differences(written, rescore):
             if output is None:
                 continue
             compared.append(f"{facts['cell']}: {scored_object}")
-            landed = document["scores"][scored_object]["output"]
+            landed = rootcause.landed_score(document, scored_object)
             if canon.canonical(output) != canon.canonical(landed):
                 differing.append(f"{facts['cell']}: {scored_object}")
     return differing, compared

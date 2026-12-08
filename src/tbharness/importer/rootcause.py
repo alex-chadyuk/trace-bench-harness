@@ -14,7 +14,8 @@ record states the SHA-256 of the export record it read. Each record also names t
 the one before it, but as a path on the machine that ran it, absolute in half of the tree,
 so the folder is not the link here: the one record of the corpus with the stated hash is.
 
-Two families are written, both at the case level (the scenario `rootcause-case`).
+Two families are written at the case level (the scenario `rootcause-case`), and the second
+of them per failed trace too (`rootcause-trace`).
 
 **The published methods and the rule control,** each with the one configuration it landed,
 at values the earlier code fixes. Such a result chose nothing on validation and the earlier
@@ -32,6 +33,17 @@ A subtracted ranking names, by hash, the rank record of the ranking before the f
 run is a step of the entry. The earliest-error control reads no model and has no freeze.
 An entry's conditions are the settings the targets table gives its configuration; the cell
 it reads, and that cell's conditions digest, are in its unscored block.
+
+**The same arms, per failed trace.** One run of an arm ranks every failed trace of a case
+under every reading, and one score file holds the readings as rows beside the rows the
+scorer computed with no run of the arm. An entry is one roster entry at its target's
+conditions, with the score file as its score; its number is the row of the target reading,
+which the unscored block names. The links are those of the case level (the score record
+states the hash of the rank record, the rank record that of the export and of the freeze).
+The prediction is the per-trace ranking, which the tag does not track: the score record
+states its hash and nothing states its size, so the file is read among the held files, in
+the folder the rank run recorded writing to, and a configuration whose file is not held is
+not walked.
 
 A configuration of another family is listed as not imported, with that as its reason.
 
@@ -70,9 +82,16 @@ TREE = targets.TREE  # the earlier tree: where a record is found, and its classi
 SCENARIOS = targets.SCENARIOS
 OBJECTS = targets.OBJECTS
 CASE_LEVEL = OBJECTS["case"]
+PER_TRACE = OBJECTS["trace"]
 RANKING = "ranking.json"  # the ranking keyed by case, tracked beside a case-level score file
 TEST = "test"
-SCORE, RANK, EXPORT, PULL = "score-rca", "rank", "export", "pull"
+EXPORT, PULL = "export", "pull"
+# By axis: the score command and the rank command, and how a score record names the hash of
+# its score file and of the prediction it scored.
+SCORE = {"case": "score-rca", "trace": "score-trace"}
+RANK = {"case": "rank", "trace": "rank-trace"}
+SCORE_FILE_HASH = {"case": "score_rca_sha256", "trace": "score_trace_sha256"}
+PREDICTION_HASH = {"case": "ranking_sha256", "trace": "ranking_trace_sha256"}
 PUBLISHED = "published"
 BIN_WIDTH = "bin_width_s"  # the setting; the export record calls it `width_s`
 # A control that ranks: a roster entry like any other, with benchmarking conditions of its
@@ -85,11 +104,13 @@ SHARED_WITH_METHODS = (BIN_WIDTH, "select", "cap")
 AGGREGATION = "aggregation"  # a score record states one where a case has several rankings
 NOT_WRITTEN = "family not imported yet: "
 GRAPH_AXIS = f"{NOT_WRITTEN}the graph axis"
-TRACE_READERS = (
-    f"{NOT_WRITTEN}the arms that read traces, per failed trace (the sample-graph arms and "
-    "the earliest-error control)"
-)
 TRACE_CASE = "arms that read traces"  # the family, at the case level
+TRACE_AXIS = "arms that read traces, per failed trace"  # the same roster entries, per trace
+NOT_HELD = (
+    "its per-trace ranking is not among the held files: the earlier harness recorded the "
+    "file's hash and not its size, so the file itself has to be held"
+)
+ARM_ROW = "arm"  # the mode of a row of a per-trace score file that is a reading of its arm
 PRE = "pre_record"  # how a subtracted ranking names the ranking before the fault
 CHOSEN_IN = "structure-population"  # where a sample-graph arm's values and cut were chosen
 # The steps of a structure cell's entry that an arm reading that cell's model states too.
@@ -119,6 +140,11 @@ RANK_UNSCORED = (
     "pre_starts",
     "runner_reused",  # whether the probe's work files were another configuration's
     "work_files_sha256",
+    # ... and of a per-trace ranking
+    "n_nonok_folded",
+    "n_skipped_short",
+    "n_traces_candidates",
+    "readings",  # the readings the ranking file holds for every trace
 )
 RANK_ELSEWHERE = (
     "axis",  # the scenario
@@ -142,6 +168,7 @@ RANK_ELSEWHERE = (
     "ranking_sha256",  # on the step
     "rung",
     "series",  # names the entry
+    "services",  # the export's service names: in the tracked record
     "stage",
     "staging",  # carried by its plain fields, below
     "status",
@@ -171,6 +198,38 @@ SCORE_ELSEWHERE = (
     "rung",
     "score_rca_sha256",  # the score file's hash
     "series",
+    "stage",
+    "status",
+)
+# ... of a per-trace score record's results. Its `metrics`, `random` and `counts` are the
+# score file's: every row's metrics, and the other two of the record's primary row.
+SCORE_TRACE_UNSCORED = (
+    "c",  # the context positions before the window the scorer read a trace through
+    "max_len",
+    "n_cases",
+    "n_traces",
+    "primary_reading",
+    "readings",
+    "rows_mode",  # whether the scorer wrote every row of the axis or the arm's alone
+    "score_trace_traces_file",  # the per-trace rows, which the tag does not track
+)
+SCORE_TRACE_ELSEWHERE = (
+    "arm",
+    "axis",
+    "cap",  # a setting
+    "corpus_id",
+    "counts",  # the score file's
+    "device",  # where the rank step ran: never in an entry
+    "metrics",  # the score file's
+    "random",  # the score file's
+    "rank_record_sha256",  # the link to the rank record, on the step
+    "ranking_trace_sha256",  # the prediction's hash
+    "rows",  # the score file's row names
+    "rung",
+    "score_trace_sha256",  # the score file's hash
+    "score_trace_traces_sha256",  # on the step
+    "seed",
+    "select",  # a setting
     "stage",
     "status",
 )
@@ -255,8 +314,19 @@ RUNNER_ELSEWHERE = (
 )
 STAGING_ELSEWHERE = ("entry",)
 STEP_HASHES = {
-    "test-read": ("export_record_sha256", "ranking_sha256"),
-    "score": ("rank_record_sha256", "ranking_sha256", "score_rca_sha256", "graph_sha256"),
+    "case": {
+        "test-read": ("export_record_sha256", "ranking_sha256"),
+        "score": ("rank_record_sha256", "ranking_sha256", "score_rca_sha256", "graph_sha256"),
+    },
+    "trace": {
+        "test-read": ("export_record_sha256", "ranking_sha256"),
+        "score": ("rank_record_sha256", "ranking_trace_sha256", "score_trace_sha256")
+        + ("score_trace_traces_sha256",),
+    },
+}
+SCORE_FIELDS = {
+    "case": (SCORE_UNSCORED, SCORE_ELSEWHERE),
+    "trace": (SCORE_TRACE_UNSCORED, SCORE_TRACE_ELSEWHERE),
 }
 
 
@@ -284,7 +354,63 @@ def family_of(row, axis, item):
     """The family a landed configuration belongs to, or why none is written for it yet."""
     if axis == "case":
         return PUBLISHED if not item["settings"] and "trace" not in row else TRACE_CASE
-    raise writing.NotImported(GRAPH_AXIS if axis == "graph" else TRACE_READERS)
+    if axis == "trace":
+        return TRACE_AXIS
+    raise writing.NotImported(GRAPH_AXIS)
+
+
+def _target_row(what, scored, output, item):
+    """The row of a per-trace score file that is its entry's number: the reading the targets
+    table gives the configuration, or, for an arm with no reading (the earliest-error
+    control), the one its score record calls primary. The score record's own numbers must
+    be the file's: every row's metrics, the row names where it lists them, and its `random`
+    and `counts`, which are those of one of the arm's rows."""
+    rows = output.get("rows")
+    if set(output) != {"rows"} or not isinstance(rows, dict):
+        raise writing.NotImported(f"{what}: not a per-trace score file of rows")
+    writing._agree(
+        f"{what}: metrics in its score record",
+        scored["metrics"],
+        {name: found["metrics"] for name, found in rows.items()},
+    )
+    if "rows" in scored:
+        writing._agree(f"{what}: the rows its score record lists", scored["rows"], sorted(rows))
+    own = {
+        name: found
+        for name, found in rows.items()
+        if found.get("mode") == ARM_ROW and name.startswith(f"{scored['arm']}/")
+    }
+    if not any(
+        canon.canonical([scored["random"], scored["counts"]])
+        == canon.canonical([found["random"], found["counts"]])
+        for found in own.values()
+    ):
+        raise writing.NotImported(
+            f"{what}: the random level and the counts of its score record are those of no "
+            "row of its arm"
+        )
+    reading = item["settings"].get("reading", scored.get("primary_reading"))
+    name = f"{scored['arm']}/{reading}"
+    if name not in own:
+        raise writing.NotImported(f"{what}: holds no row {name} of its arm")
+    for setting in ("select", "cap"):
+        for stated in (scored[setting], own[name][setting]):
+            writing._agree(f"{what}: {setting} of {name}", stated, item["settings"].get(setting))
+    return name
+
+
+def _held_ranking(importing, rank, what):
+    """The per-trace ranking a rank run wrote, among the held files: `(the file, the path
+    the run recorded writing it to)`. The run names the folder it wrote to and the file's
+    name; a folder given as a path of the machine it ran on is no held folder."""
+    wrote = str(rank.arguments.get("output_folder", "")).rstrip("/")
+    name = str(rank.results["ranking_file"])
+    if not wrote or wrote.startswith(("/", "~")) or ".." in Path(wrote).parts or "/" in name:
+        raise writing.NotImported(f"{what}: {NOT_HELD}")
+    file = importing.held / wrote / name
+    if not file.is_file() or file.is_symlink():
+        raise writing.NotImported(f"{what}: {NOT_HELD}")
+    return file, f"{wrote}/{name}"
 
 
 def _cell_read(importing, ranked, by_cell, where, what):
@@ -371,33 +497,52 @@ def entry(importing, row, axis, item, score_file, by_cell):
 
     # the score step, and what it states of its files
     score_step = reading.run(folder / writing.RUN)
-    if score_step.command != SCORE:
+    if score_step.command != SCORE[axis]:
         raise writing.NotImported(f"{what}: its score record is of {score_step.command!r}")
     scored = score_step.results
     output = reading.json(score_file)
     writing._agree(f"{what}: the corpus of its score record", scored["corpus_id"], corpus)
     writing._agree(
-        f"{what}: the hash its score record states", scored["score_rca_sha256"], _sha(score_file)
+        f"{what}: the hash its score record states",
+        scored[SCORE_FILE_HASH[axis]],
+        _sha(score_file),
     )
-    for field in ("metrics", "bootstrap", "random"):
-        writing._agree(f"{what}: {field} in its score record", scored[field], output[field])
-    ranking = folder / RANKING
-    if not ranking.is_file():
-        raise writing.NotImported(f"{what}: no {RANKING} beside it among the tag's tracked files")
-    writing._agree(
-        f"{what}: the hash of the ranking beside it", _sha(ranking), scored["ranking_sha256"]
-    )
+    target_row = None
+    if axis == "trace":
+        target_row = _target_row(what, scored, output, item)
+    else:
+        for field in ("metrics", "bootstrap", "random"):
+            writing._agree(f"{what}: {field} in its score record", scored[field], output[field])
 
     # the rank record the score step states the hash of: the entry's test read
     rank = _record(
         importing,
         reading,
         corpus_folder,
-        RANK,
+        RANK[axis],
         scored["rank_record_sha256"],
         f"{what}: the rank record",
     )
     ranked = rank.results
+    # the prediction: at the case level the ranking keyed by case, tracked beside the score;
+    # per trace the ranking the rank run wrote, which the tag does not track
+    if axis == "trace":
+        writing._agree(
+            f"{what}: the ranking its rank record hashed",
+            ranked["ranking_sha256"],
+            scored[PREDICTION_HASH[axis]],
+        )
+        ranking, wrote = _held_ranking(importing, rank, what)
+    else:
+        ranking = folder / RANKING
+        if not ranking.is_file():
+            raise writing.NotImported(
+                f"{what}: no {RANKING} beside it among the tag's tracked files"
+            )
+        writing._agree(
+            f"{what}: the hash of the ranking beside it", _sha(ranking), scored["ranking_sha256"]
+        )
+        wrote = reading.path(ranking)
     given = importing.by_class(TREE, rank)
     writing._agree(f"{what}: the corpus of its rank record", ranked["corpus_id"], corpus)
     writing._agree(f"{what}: the arm of its rank record", ranked["arm"], scored["arm"])
@@ -429,7 +574,7 @@ def entry(importing, row, axis, item, score_file, by_cell):
 
     # the structure cell a sample-graph arm reads: its freeze, its training and validation
     freeze, cell_steps, cell_spent, planned, reads = None, [], [], "no budget stated", None
-    read_hashes = {name: ranked[name] for name in STEP_HASHES["test-read"]}
+    read_hashes = {name: ranked[name] for name in STEP_HASHES[axis]["test-read"]}
     if reads_model:
         runner = ranked["runner"]
         where = {"rung": rung, "variant": variant, "seed": seed}
@@ -462,6 +607,8 @@ def entry(importing, row, axis, item, score_file, by_cell):
             writing._number(stated_cut),
             None if cut is None else cut["value"],
         )
+        if axis == "trace":
+            writing._agree(f"{what}: the context its scorer read", scored["c"], runner["c"])
         freeze = copy.deepcopy(home["freeze"])
         cell_steps = [copy.deepcopy(s) for s in home["steps"] if s["step"] in CELL_STEPS]
         cell_spent = walk["spent"][:-1]  # every run of the cell's walk but its own test read
@@ -482,7 +629,7 @@ def entry(importing, row, axis, item, score_file, by_cell):
             importing,
             reading,
             corpus_folder,
-            RANK,
+            RANK[axis],
             ranked[PRE]["sha256"],
             f"{what}: the ranking before the fault",
         )
@@ -535,7 +682,7 @@ def entry(importing, row, axis, item, score_file, by_cell):
             TREE,
             "score",
             score_step,
-            {name: scored[name] for name in STEP_HASHES["score"] if name in scored},
+            {name: scored[name] for name in STEP_HASHES[axis]["score"] if name in scored},
         ),
     ]
     if before is not None:
@@ -594,7 +741,7 @@ def entry(importing, row, axis, item, score_file, by_cell):
         "steps": steps,
         "predictions": {
             scored_object: {
-                "hash": canon.PREFIX + scored["ranking_sha256"],
+                "hash": canon.PREFIX + scored[PREDICTION_HASH[axis]],
                 "bytes": ranking.stat().st_size,
                 "hashed": inventory.BY_THE_PREDECESSOR,
             }
@@ -615,13 +762,16 @@ def entry(importing, row, axis, item, score_file, by_cell):
                     f"{what}: the staging of its rank record",
                 )
             },
-            "score": _carried(scored, SCORE_UNSCORED, SCORE_ELSEWHERE, f"{what}: its score record"),
+            "score": _carried(scored, *SCORE_FIELDS[axis], f"{what}: its score record"),
             "export": exported,
         },
         "supersedes": None,
     }
     if reads is not None:
         document["unscored"]["reads"] = reads
+    if target_row is not None:
+        # the row of the carried score file that is the entry's number in a table
+        document["unscored"]["row"] = target_row
     document["imported_from"]["records"] = reading.records()
     is_target = item["is"] == targets.TARGET
     facts = {
@@ -632,17 +782,51 @@ def entry(importing, row, axis, item, score_file, by_cell):
         # row out of the methods' block is the kind of entry it is, not a missing declaration
         "main_results": is_target,
         "held": {scored_object: ranking},
-        "wrote": {scored_object: reading.path(ranking)},
+        "wrote": {scored_object: wrote},
         "from_rerun": [],
         "not_ruled_to_differ": [],
     }
     return document, facts
 
 
+# What a corpus folder must hold for a prediction to be scored again there: the labelled
+# cases, and per trace also the labels of each trace and the request view the scorer reads.
+TRUTH_READ = {
+    CASE_LEVEL: ("labels/cases.json",),
+    PER_TRACE: ("labels/cases.json", "labels/sequence-labels.parquet", "views"),
+}
+
+
+def truth_held(corpus, scored_object):
+    """Whether a corpus folder holds what the scorer of a scored object reads."""
+    return all((Path(corpus) / name).exists() for name in TRUTH_READ.get(scored_object, ()))
+
+
+def landed_score(document, scored_object):
+    """The part of an entry's landed score that its prediction, scored again, gives back.
+    At the case level, all of it. Per trace, the rows that are readings of the arm: the
+    file's other rows are no run of the arm (the scorer computed them with no prediction,
+    or from another entry's ranking)."""
+    output = document["scores"][scored_object]["output"]
+    if scored_object != PER_TRACE:
+        return output
+    return {
+        "rows": {name: row for name, row in output["rows"].items() if row.get("mode") == ARM_ROW}
+    }
+
+
 def call(document, scored_object, file):
     """`(the scoring program's call, its arguments)` that scores one landed prediction again:
     the benchmark's own ranking scorer, or the run-averaged one where the score record
-    states an aggregation over a case's runs."""
+    states an aggregation over a case's runs; per trace, the benchmark's per-trace scorer on
+    every reading of the ranking, with the bootstrap the entry's own row states."""
+    if scored_object == PER_TRACE:
+        row = document["scores"][scored_object]["output"]["rows"][document["unscored"]["row"]]
+        return "score_rca_trace", {
+            "prediction": Path(file).name,
+            "bootstrap_b": row["bootstrap"]["b"],
+            "bootstrap_seed": row["bootstrap"]["seed"],
+        }
     if scored_object != CASE_LEVEL:
         raise ImportRefused(f"no call scores a {scored_object} prediction of root cause again yet")
     output = document["scores"][scored_object]["output"]
