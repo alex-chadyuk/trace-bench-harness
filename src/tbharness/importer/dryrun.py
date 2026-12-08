@@ -391,7 +391,7 @@ def _build(importing):
             reasons[file.parent.relative_to(importing.exported).as_posix()] = str(reason)
     for row, axis, item, file in rootcause.configurations(importing):
         try:
-            written.append(rootcause.entry(importing, row, axis, item, file))
+            written.append(rootcause.entry(importing, row, axis, item, file, by_cell))
         except writing.NotImported as reason:
             reasons[file.parent.relative_to(importing.exported).as_posix()] = str(reason)
     return written, reasons

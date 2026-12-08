@@ -99,7 +99,7 @@ TARGETS = """
 name = "rca/x"
 arm = "rca-x"
 grain = "request"
-case = [{ folder = ".", is = "target", settings = { reading = "hop0" } }]
+trace = [{ folder = ".", is = "target", settings = { reading = "hop0" } }]
 """
 ARMS = ("floor/bigram", "floor/topology")
 CUTS = {"floor/bigram": 0.0, "floor/topology": 0.07}
@@ -274,7 +274,7 @@ class Earlier:
         other = self.corpus(0) / "trace/core/shipped/frozen/request"
         _write(other / "annotate.json", {"arm_class": "unwritten"})
         _write(other / "score.json", {})
-        _write(self.folder / ROOTCAUSE / "results/xs/latent/seed=0/rca-x/score-rca.json", {})
+        _write(self.folder / ROOTCAUSE / "results/xs/latent/seed=0/rca-x/score-trace.json", {})
 
     def corpus(self, seed):
         return self.folder / STRUCTURE / "results" / "xs" / "latent" / f"seed={seed}"

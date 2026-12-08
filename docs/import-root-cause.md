@@ -549,12 +549,82 @@ by `run_averaged`, and every one gives the landed score exactly. Under the versi
 environment on Python 3.11, the day before, five had differed by one unit in the last place
 of one number: [the import](import.md), *The dry run with the root-cause family*.
 
+## The entries: the arms that read traces, at the case level
+
+The second family, written on 2026-12-07: the seven sample-graph arms and
+`control/trace-earliest`, with every case-level configuration the targets table names for
+them. 555 landed configurations on rungs xs, s and m (185 a rung): 120 are targets (eight
+roster entries, three rungs, five seeds) and 435 are the same roster entries at other
+conditions (another reading, or the subtraction). All are entries of `rootcause-case`.
+Measured with the writer over all 555: none is refused.
+
+**The links are hashes, and for the export a hash and a folder.** The score record states
+the hash of the rank record, as before. The rank record states the hash of the export
+record, but the export is deterministic, and on these corpora the tag holds several export
+runs whose records are the same bytes: for 350 of the 555 the hash is that of more than one
+export record of the corpus. The rank record also names the folder its export wrote to, so
+the export meant is the one record with the stated hash that recorded writing to that
+folder. With the two links together every one of the 555 has exactly one. A hash that two
+records share and nothing tells apart is no link, and stops the configuration.
+
+**A sample-graph arm reads a cell of the structure tree.** Its rank record names the cell
+(`code.cell`), states the SHA-256 of the freeze file that fixed the cell's values and cut,
+and holds what its probe said of itself: the hash of the model, the chosen context,
+particles and guidance, and the cut. The freeze's path is a local one in a part of the
+records and is no link. The writer takes the one type-level entry of that cell, on the
+arm's corpus, whose freeze file has the stated hash, and requires the probe's model, chosen
+values and cut to be that entry's. `rca/trace` and `rca/trace-core` read cells of the main
+results (`trace/cli-atomic/shipped/frozen`, `trace/core/shipped/frozen`); the five others
+read cells of the context family, under the context freeze. Where one probe served several
+arms it states a cut for each cell it read, and the arm's own cell is the one compared.
+
+**What such an entry holds, beside what a published one does.**
+
+- *The freeze* of the cell it reads, whole: the path, the commit, the time, the cut, the
+  chosen values and the settings the validation read was given another value of. Its values
+  and its cut were chosen on the structure validation split, and the unscored block says so
+  (`reads.scenario`), with the cell and the conditions digest of the cell's entry.
+- *Steps:* the cell's `prepare`, `training`, validation and `freeze` steps, in the words of
+  the cell's own entry, then `export`, `test-read` and `score`. The `test-read` step carries
+  the hashes of the model and of the freeze file beside those of the export and the
+  ranking. The cell's own test read is no step: the arm reads the model, not that read.
+- *A subtracted ranking* (225 configurations) names by hash the rank record of the ranking
+  before the fault. That run is a step, `pre-read`, and its hash is on the `test-read` step.
+  A configuration whose record names such a ranking where the targets table states no
+  subtraction, or the reverse, is not walked.
+- *Conditions:* the four settings the targets table gives the configuration (`reading`,
+  `subtract`, `select`, `cap`) and the grain `request`. 30 rank records of the first two
+  arms state none of the four (they landed before the arguments existed) and the table
+  states them, as `tbh import targets` reports; a record that states one must state the
+  table's value. The settings of the cell the arm reads are not in its conditions: they are
+  the cell's, named by the digest.
+- *The planned budget* is the cell's (the training steps), and the time spent is that of
+  the cell's training and validation with the arm's own export, rank and score.
+- *The unscored block* gains, from fixed lists, the rank record's counts of traces and
+  cases, the starts of the periods before each fault, the hashes of the probe's work files,
+  and the probe's own plain facts. Where the probe ran, its package versions and the local
+  paths of its code and model are not carried.
+
+`control/trace-earliest` reads no model: no freeze, no cell, two settings (`select`,
+`cap`). An entry is 8 to 23 kB.
+
+**On the tag, 2026-12-07,** on the laptop with root-cause truth held: all 735 case-level
+configurations are entries of `rootcause-case` and all 735 land. `re-scoring` is 0 of 735:
+every ranking, scored again in the root-cause scoring environment, gives its landed score
+exactly, the 555 new ones included. 24 more first benchmarking conditions are declared (the
+eight roster entries on three rungs), 60 in the scenario; `benchmarking conditions` is 0 of
+198 over the whole import and `one conditions` 0 of 369. `controls beside methods` is 0 of
+8: the rule control on five rungs, and `control/trace-earliest` on three, where its `select`
+and `cap` are those of the seven sample-graph arms beside it. Beside `rca/tracerca`, whose
+program takes no trace selection, it states two settings the other does not: 6 pairs,
+reported and not counted. That is still the agent's reading of "the methods a control is
+shown beside", which the owner has not confirmed.
+
 **Not written yet,** and listed by the dry run with that reason:
 
-- the 555 case-level and 150 per-trace configurations of the seven sample-graph arms and of
-  `control/trace-earliest`. They read a model and a freeze of the structure tree; a
-  case-level and a per-trace result of one arm are entries of two scenarios
-  (`rootcause-case`, `rootcause-trace`);
+- the 150 per-trace configurations of the same eight roster entries (`rootcause-trace`).
+  Their rank step is another command at another trace selection, their prediction file is
+  not tracked, and no call of the scoring program scores one again yet;
 - the 30 graph-axis configurations of CausalRCA (ruled: an entry for each of the four test
   seeds), entries of `rootcause-servicegraph`;
 - reference rows and broadcast rows: their representation is accepted, and their record is
