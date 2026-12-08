@@ -530,3 +530,5 @@ def test_what_a_corpus_must_hold_to_score_a_per_trace_ranking_again(tmp_path):
     (tmp_path / "labels" / "sequence-labels.parquet").write_text("")
     (tmp_path / "views").mkdir()
     assert rootcause.truth_held(tmp_path, "per-trace") is True
+    # an object that no call scores again yet is not asked for anywhere
+    assert rootcause.truth_held(tmp_path, "graph") is False

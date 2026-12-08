@@ -622,15 +622,96 @@ program takes no trace selection, it states two settings the other does not: 6 p
 reported and not counted. That is still the agent's reading of "the methods a control is
 shown beside", which the owner has not confirmed.
 
+## The entries: the arms that read traces, per failed trace
+
+The same eight roster entries in the scenario `rootcause-trace`, written on 2026-12-08: one
+entry for each of the 150 landed per-trace score files. The seven sample-graph arms and
+`control/trace-earliest` landed on rungs xs, s and m; `rca/trace-ig-keep`,
+`rca/trace-cmi-keep` and the control also on l and xl. Every one is its roster entry's
+target (ruled on 2026-12-05: one per-trace entry per roster entry, at the target's
+conditions). Measured with the writer over all 150: none is refused.
+
+**The links are those of the case level.** The score record (`score-trace`) states the hash
+of the rank record (`rank-trace`), of the per-trace ranking it scored and of the score file;
+the rank record states the hash of the export record, names the cell it reads and states
+the hash of that cell's freeze file. All 150 have exactly one rank record with the stated
+hash, and one export with the stated hash that recorded writing to the folder the rank
+record names. A probe that served two arms states a cut for each cell it read, and the
+arm's own is the one compared, as at the case level.
+
+**What such an entry holds.**
+
+- *Conditions:* the settings the targets table gives the configuration. For a sample-graph
+  arm `reading = hop0`, `subtract = none`, `select = post-nonok`, `cap = 0`; for the control
+  the last two. The grain is `request`. The 30 rank records of `rca/trace` and
+  `rca/trace-core` state the selection and no reading (they landed before the argument
+  existed), and the table states it.
+- *The freeze* of the cell the arm reads, with that cell's training, validation and freeze
+  steps, then `export`, `test-read` (the rank run) and `score`. The control has no freeze.
+  A per-trace ranking is never subtracted, so no entry has a `pre-read` step.
+- *The score* is the per-trace score file, carried as every imported score is (no field of
+  it is named as deprecated). It holds the arm's readings as rows (`<arm>/hop0`, `/hop1`,
+  and `/source` for the five context arms), and, in the files of the seven arms, the rows
+  that are no run of the arm: the five reference rows and the broadcast rows of the
+  published arms. The control's file holds its one row.
+- *The entry's number* is one row of that file: the row of the target reading
+  (`<arm>/hop0`), or the control's one row (`control/trace-earliest/earliest`). The unscored
+  block names it (`row`). The writer requires the row to be a reading of the arm (the
+  scorer's mode `arm`) at the configuration's `select` and `cap`, the score record's
+  metrics to be the file's for every row, and the record's random level and counts to be
+  those of one of the arm's rows. The score records of the first two arms name no primary
+  reading; the entry's row is `hop0`, as ruled.
+- *The unscored block* gains, from fixed lists: the readings the ranking holds, its counts
+  of candidate, skipped and folded traces, and from the score record the window's context,
+  the trace length, the counts of cases and traces, the primary reading, whether the scorer
+  wrote every row or the arm's alone, and the name of its file of rows per trace, which
+  the tag does not track (its hash is on the `score` step). Where the rank step ran (the
+  score record repeats the device) is not carried.
+
+**The prediction is the per-trace ranking, and it has to be held.** The rank run wrote
+`ranking-trace.json` beside its record; the tag tracks the record and not the file. The
+rank record and the score record both state the file's SHA-256, so the entry carries a hash
+the earlier harness recorded (`hashed: by the predecessor`). Nothing tracked states the
+file's size, which an entry's prediction states too. So the writer reads the file among the
+held files, in the folder the rank run recorded writing to (`<held>/<its output
+folder>/ranking-trace.json`), and takes the size from it; the dry run's staging then checks
+the held file against the recorded hash, and an entry whose file is another content does
+not land. A configuration whose ranking is not held is not walked, with that as the reason:
+the import cannot pass around a missing file. A folder that a record states as a path of
+the machine it ran on is no held folder.
+
+All 150 files were found, each by the hash its records state: 120 in work folders on the
+laptop and 30 (the first two arms, on xs, s and m) in the output folder of the replica
+their rank record's folder names. They are 1.81 GB. All 150 are in the private staging
+store since 2026-12-08: each was copied inside the object store from its replica's output
+folder to its content address, and the store's own SHA-256 of the copy is the recorded hash
+in 150 of 150.
+
+**Scoring again.** The root-cause scoring program has a call for a per-trace ranking since
+2026-12-08, `score_rca_trace`: the benchmark's per-trace scorer on every reading the ranking
+holds, given the selection the ranking states, with the bootstrap the entry's row states.
+It gives one row a reading. The rows of a landed score file that are no run of the arm
+cannot come from the arm's ranking (the scorer computed them with no prediction, or from
+another entry's ranking), so `re-scoring` compares the rows the call gives with the rows of
+the landed file that are readings of the arm, and requires them to be the same rows. To
+score a per-trace ranking again a host must hold the corpus's trace labels and its request
+view beside the labelled cases.
+
+`control/trace-earliest` declares benchmarking conditions in this scenario too, and
+`controls beside methods` holds them against the arms of its block.
+
 **Not written yet,** and listed by the dry run with that reason:
 
-- the 150 per-trace configurations of the same eight roster entries (`rootcause-trace`).
-  Their rank step is another command at another trace selection, their prediction file is
-  not tracked, and no call of the scoring program scores one again yet;
 - the 30 graph-axis configurations of CausalRCA (ruled: an entry for each of the four test
-  seeds), entries of `rootcause-servicegraph`;
+  seeds), entries of `rootcause-servicegraph`. Measured for it on 2026-12-08, over all 30:
+  a graph-axis score record states the hash of the case-level score record of its series,
+  and that record states the hash of the tracked learned graph (`graph.json`) it wrote
+  beside the case ranking, so the service-graph scoring shares its rank run with the
+  case-level entry of the same series; the 24 test scorings name a tracked freeze file by
+  path and hash, and the 6 on seed 0 are the validation scorings;
 - reference rows and broadcast rows: their representation is accepted, and their record is
   not built.
 
-One check is not built for this family: the earlier root-cause tables are not read, so
-`table parity` covers the structure entries only, and the dry run says so and does not pass.
+One check is not built for the root-cause families: the earlier root-cause tables are not
+read, so `table parity` covers the structure entries only, and the dry run says so and does
+not pass.

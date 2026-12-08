@@ -840,6 +840,18 @@ type-level number. The earlier harness saved no prediction file for it.
 **per-trace axis** (benchmark). The root-cause question asked for each failed request instead
 of each fault case: which service of this trace is the root. Also *trace axis*.
 
+**per-trace ranking** (earlier harness). `ranking-trace.json`: what one rank run of an arm on
+the trace axis (`rank-trace`) writes. For every failed trace it read, the services and the
+window positions reached under each reading, with the selection it was made on. The tag does
+not track it; the rank record and the score record state its hash and nothing states its size,
+so the import reads it among the held files. The prediction of an entry of `rootcause-trace`.
+
+**per-trace score file** (earlier harness). `score-trace.json`: what `score-trace` writes for
+one arm on one corpus, as rows. The arm's readings (`<arm>/hop0`, ...), and beside them rows
+that are no run of the arm: the *reference rows* and the `broadcast/<arm>` rows. An entry of
+`rootcause-trace` carries the file, and names the row of its target reading as its number
+(`row`, in its unscored block).
+
 **phase** (method: TRACE). Which stretch of a case is probed: `post`, the fault window, or
 `pre`, the stretch before the injection. A `pre` ranking is not a result; it is what a
 `subtract = pre` ranking reads. (The benchmark uses the word for a trace's position relative
@@ -1066,6 +1078,11 @@ types), `structure-sequence` (the edges among one sequence's own positions), `ro
 a case) and `rootcause-servicegraph` (the service graph a root-cause method learns). A
 coordinate of an entry. Until 2026-12-06 there were two, `structure` and `rootcause`, which
 are still the names of the import's two trees.
+
+**score_rca_trace** (this harness). The call of the root-cause scoring program that scores a
+*per-trace ranking* again: the benchmark's per-trace scorer on every reading the ranking
+holds, one row a reading. The dry run's `re-scoring` compares those rows with the same rows of
+the landed *per-trace score file*.
 
 **scored object** (this harness). A thing a result is scored as. An entry of
 `structure-population` has two: `type-level`, the cut prediction, and `type-level-ranking`,

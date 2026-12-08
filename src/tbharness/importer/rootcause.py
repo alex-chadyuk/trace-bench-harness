@@ -798,8 +798,11 @@ TRUTH_READ = {
 
 
 def truth_held(corpus, scored_object):
-    """Whether a corpus folder holds what the scorer of a scored object reads."""
-    return all((Path(corpus) / name).exists() for name in TRUTH_READ.get(scored_object, ()))
+    """Whether a corpus folder holds what the scorer of a scored object reads. An object no
+    call scores again yet is held nowhere."""
+    if scored_object not in TRUTH_READ:
+        return False
+    return all((Path(corpus) / name).exists() for name in TRUTH_READ[scored_object])
 
 
 def landed_score(document, scored_object):
