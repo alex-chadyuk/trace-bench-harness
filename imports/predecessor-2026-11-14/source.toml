@@ -17,6 +17,6 @@ exported = [
     "results-sensitivity",
 ]
 
-[trees]                               # scenario -> its result tree in that repository
+[trees]                               # a result tree of that repository -> its folder
 structure = "benchmarks/trace-bench"
 rootcause = "benchmarks/trace-bench-rca"

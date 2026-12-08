@@ -9,7 +9,7 @@ import pytest
 from tbharness import canon, freeze
 
 COORDINATES = {
-    "scenario": "structure",
+    "scenario": "structure-population",
     "entry": "floor/bigram/none/frozen",
     "benchmark": "0.3.0",
     "rung": "xs",

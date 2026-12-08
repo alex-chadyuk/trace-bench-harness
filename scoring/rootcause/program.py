@@ -43,7 +43,7 @@ import sys
 from importlib import metadata
 from pathlib import Path
 
-SCENARIO = "rootcause"
+FAMILY = "rootcause"
 DISTRIBUTION = "trace-bench"
 KEYS = ("case_id", "position")
 
@@ -95,7 +95,7 @@ def program():
     """This program, by the content hash of every Python file in its folder."""
     files = sorted(Path(__file__).resolve().parent.glob("*.py"))
     return {
-        "scenario": SCENARIO,
+        "family": FAMILY,
         "files": {f.name: "sha256:" + hashlib.sha256(f.read_bytes()).hexdigest() for f in files},
     }
 

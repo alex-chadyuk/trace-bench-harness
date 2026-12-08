@@ -4,7 +4,8 @@ chooses the threshold, the same way for every algorithm"; plan D5c and D6)."""
 import pytest
 
 from tbharness import scenarios, select
-from tbharness.scenarios import base, structure
+from tbharness.scenarios import base
+from tbharness.scenarios import structure_population as structure
 
 SCORES = {
     "directed": [
@@ -17,10 +18,12 @@ SCORES = {
 
 
 def test_scenarios_are_found_by_scanning_and_an_unknown_one_is_refused():
-    assert scenarios.every()["structure"] is structure and "base" not in scenarios.every()
-    assert scenarios.of("structure") is structure
-    with pytest.raises(scenarios.ScenarioRefused, match="'rootcause' is not a scenario"):
-        scenarios.of("rootcause")
+    assert (
+        scenarios.every()["structure-population"] is structure and "base" not in scenarios.every()
+    )
+    assert scenarios.of("structure-population") is structure
+    with pytest.raises(scenarios.ScenarioRefused, match="'rootcause-case' is not a scenario"):
+        scenarios.of("rootcause-case")
     for name in (
         "NAME BENCHMARKS GRAINS METRICS outputs objects derived check cut file_of call metric"
     ).split():

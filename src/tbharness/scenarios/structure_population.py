@@ -1,6 +1,7 @@
-"""Scenario: structure discovery.
+"""Scenario: structure discovery at the type level (`structure-population`).
 
-A prediction is a set of edges over event types, in the shape the benchmark's scorer reads:
+One truth and one scorer: the corpus's scoring target for a grain, a graph over event types,
+and the benchmark's corpus scorer. A prediction is a set of edges over event types, in the shape the benchmark's scorer reads:
 
     {"directed": [{"src", "dst", "score"}], "bidirected": [{"a", "b", "score"}]}
 
@@ -11,15 +12,16 @@ edges that score strictly above the frozen cut, each still carrying its score
 (`prediction.json`). An entry that emits a graph writes `prediction.json` itself, its edges
 without a cut, and has no ranking.
 
-Per-sequence predictions are a third scored object. No adapter writes them yet, and their file
-is fixed with the first one that does.
+Structure discovery per sequence is another scenario, `structure-sequence`, with a truth and
+a scorer of its own (owner's ruling, 2026-12-06). No adapter writes its predictions yet, and
+its module is written with the first one that does.
 """
 
 from __future__ import annotations
 
 from . import ScenarioRefused, base
 
-NAME = "structure"
+NAME = "structure-population"
 BENCHMARKS = ("0.3.0",)
 GRAINS = ("request", "session")
 TYPE_LEVEL = "type-level"

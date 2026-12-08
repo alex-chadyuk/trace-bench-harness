@@ -1,8 +1,15 @@
 """Scenarios: what is predicted, in which files, and how each file is scored.
 
-A scenario is a module of this package (`base` describes what one supplies). Scenarios are
-found by scanning the package, so a new one adds a module here and a scoring program under
-`scoring/`, and edits no existing file (PRD Goal 5; acceptance scenario 5).
+A scenario is one truth and one scorer, and its name alone says which (owner's ruling,
+2026-12-06). It is a module of this package (`base` describes what one supplies), named as
+the scenario with `_` for `-`. Scenarios are found by scanning the package, so a new one adds
+a module here and, where its scorer is not a call of a program already there, a scoring
+program under `scoring/`, and edits no existing file (PRD Goal 5; acceptance scenario 5).
+
+The benchmark's pin table names a scoring program for five scenarios (`benchmarks/pins.toml`):
+`structure-population`, `structure-sequence`, `rootcause-case`, `rootcause-trace` and
+`rootcause-servicegraph`. A module is here for each one a method program can be run for
+today; the others have landed results of the earlier harness and no adapter yet.
 """
 
 from __future__ import annotations

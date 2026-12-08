@@ -11,7 +11,7 @@ will be run and, before any run, the rule by which every choice is made on valid
 Every field is required; nothing has a value written in code.
 
 ```toml
-scenario = "structure"
+scenario = "structure-population"
 benchmark = "0.3.0"
 rungs = ["xs"]
 variants = ["latent"]

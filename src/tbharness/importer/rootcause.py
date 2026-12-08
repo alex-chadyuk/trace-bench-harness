@@ -1,7 +1,9 @@
 """From the earlier harness's landed root-cause configurations to format-0 entries (plan D7).
 
 A landed configuration is a folder that holds a score file: one roster entry on one axis at
-one set of settings, on one corpus. The targets table (`targets`) names every one of them
+one set of settings, on one corpus. An axis of the earlier tree is a scenario here
+(`rootcause-case`, `rootcause-trace`, `rootcause-servicegraph`): an entry's scenario comes
+from its score command, and the tree only says where its records were found. The targets table (`targets`) names every one of them
 and says which roster entry it is, on which axis, with which settings, and whether it is the
 entry's target. `entry` walks from a configuration's score file to the records it came from
 and writes one format-0 entry.
@@ -46,8 +48,10 @@ from . import index as indexing
 from . import inventory, targets
 from .source import ImportRefused
 
-SCENARIO = targets.SCENARIO
-# The scored objects of the scenario (plan D6), by the axis of the targets table.
+TREE = targets.TREE  # the earlier tree: where a record is found, and its classification's key
+# The scenario of an entry, and its one scored object (plan D6), by the axis of the targets
+# table: the axis is the score command, which says what a result is scored against.
+SCENARIOS = targets.SCENARIOS
 OBJECTS = targets.OBJECTS
 CASE_LEVEL = OBJECTS["case"]
 RANKING = "ranking.json"  # the ranking keyed by case, tracked beside a case-level score file
@@ -199,7 +203,7 @@ def configurations(importing):
     `[(the roster entry's row, its axis, the configuration, its score file)]`, sorted. The
     table is held against the tree first (`targets.check`), so a landed score file it does
     not name, or a folder it names that is landed nowhere, stops the import."""
-    tree = importing.tree(SCENARIO)
+    tree = importing.tree(TREE)
     targets.check(importing.targets_table, importing.table, tree)
     listed, landed = targets.configurations(importing.targets_table), targets.landed(tree)
     return [
@@ -228,7 +232,7 @@ def entry(importing, row, axis, item, score_file):
     """The format-0 entry of one landed configuration, with what the checks need beside it:
     `(document, facts)`. Raises `NotImported`, with the reason, for a configuration that is
     not imported."""
-    tree = importing.tree(SCENARIO)
+    tree = importing.tree(TREE)
     reading = writing.Reading(importing.exported)
     folder = score_file.parent
     what = reading.path(score_file)
@@ -268,7 +272,7 @@ def entry(importing, row, axis, item, score_file):
         f"{what}: the rank record",
     )
     ranked = rank.results
-    given = importing.by_class(SCENARIO, rank)
+    given = importing.by_class(TREE, rank)
     writing._agree(f"{what}: the corpus of its rank record", ranked["corpus_id"], corpus)
     writing._agree(f"{what}: the arm of its rank record", ranked["arm"], scored["arm"])
     writing._agree(f"{what}: the arm's folder", ranked["arm"].replace("/", "-"), row["arm"])
@@ -314,17 +318,17 @@ def entry(importing, row, axis, item, score_file):
             revisions.add((fetched["repo"], fetched["revision"]))
     revisions = sorted(revisions)
     steps = [
-        writing.step_of(importing, SCENARIO, "export", export, {}),
+        writing.step_of(importing, TREE, "export", export, {}),
         writing.step_of(
             importing,
-            SCENARIO,
+            TREE,
             "test-read",
             rank,
             {name: ranked[name] for name in STEP_HASHES["test-read"]},
         ),
         writing.step_of(
             importing,
-            SCENARIO,
+            TREE,
             "score",
             score_step,
             {name: scored[name] for name in STEP_HASHES["score"] if name in scored},
@@ -335,7 +339,7 @@ def entry(importing, row, axis, item, score_file):
     document = {
         "format": 0,
         "coordinates": {
-            "scenario": SCENARIO,
+            "scenario": SCENARIOS[axis],
             "entry": row["name"],
             "benchmark": exporter["corpus_tool_version"],
             "rung": rung,
@@ -422,7 +426,7 @@ def call(document, scored_object, file):
     the benchmark's own ranking scorer, or the run-averaged one where the score record
     states an aggregation over a case's runs."""
     if scored_object != CASE_LEVEL:
-        raise ImportRefused(f"no call scores a {scored_object} prediction of {SCENARIO} again yet")
+        raise ImportRefused(f"no call scores a {scored_object} prediction of root cause again yet")
     output = document["scores"][scored_object]["output"]
     averaged = AGGREGATION in document["unscored"]["score"]
     return "run_averaged" if averaged else "score_rca", {

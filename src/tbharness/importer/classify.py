@@ -24,7 +24,7 @@ earlier harness recorded, what it is to this harness:
                  profiles, ledgers. Dropped
 
 The table lists arguments by name, `[arguments]`, for every command that takes one of that
-name, and by command where a command differs, `[commands."<scenario>.<command>"]`.
+name, and by command where a command differs, `[commands."<tree>.<command>"]`.
 
 `[validation]` holds one list, `differs`: the settings that a cell's validation read was
 given another value of than its test read. The test read's value is the setting, and the
@@ -83,8 +83,8 @@ _PATH = re.compile(r"[/\\]|^~|\.(json|npz|pt|safetensors|toml|ya?ml|parquet|py)$
 
 def load(root, name):
     """The classification of the import called `name`, as
-    `{"arguments": {name: class}, "commands": {"<scenario>.<command>": {name: class}},
-    "validation": {"differs": [name]}, "fixed": {"<scenario>.<command>": {name: value}},
+    `{"arguments": {name: class}, "commands": {"<tree>.<command>": {name: class}},
+    "validation": {"differs": [name]}, "fixed": {"<tree>.<command>": {name: value}},
     "review": [...]}`. Refused if it names a class that is not one, classifies an argument
     `fixed` without stating its value (or states a value for one that is not), or holds a
     review item that is neither ruled nor open."""
@@ -167,17 +167,17 @@ def open_questions(table):
     return [item for item in table["review"] if "question" in item]
 
 
-def class_of(table, scenario, command, argument):
+def class_of(table, tree, command, argument):
     """The class of one argument of one command, or None if the table does not say."""
-    by_command = table["commands"].get(f"{scenario}.{command}", {})
+    by_command = table["commands"].get(f"{tree}.{command}", {})
     if argument in by_command:
         return by_command[argument]
     return table["arguments"].get(argument)
 
 
-def fixed_value(table, scenario, command, argument):
+def fixed_value(table, tree, command, argument):
     """The one value the table states for a `fixed` argument of a command."""
-    return table[FIXED][f"{scenario}.{command}"][argument]
+    return table[FIXED][f"{tree}.{command}"][argument]
 
 
 def _strings(value):
@@ -210,42 +210,42 @@ def check(table, index, trees):
     in it}`."""
     found = indexing.arguments(index)
     counts = dict.fromkeys(CLASSES, 0)
-    for scenario, command, argument in found:
-        kind = class_of(table, scenario, command, argument)
+    for tree, command, argument in found:
+        kind = class_of(table, tree, command, argument)
         if kind is None:
             raise ImportRefused(
-                f"argument {argument!r} of the {scenario} command {command!r} is not "
+                f"argument {argument!r} of the {tree} command {command!r} is not "
                 "classified; the import stops at an argument its table does not name"
             )
         counts[kind] += 1
         if kind == FIXED:
-            stated = fixed_value(table, scenario, command, argument)
+            stated = fixed_value(table, tree, command, argument)
             fault = value_fault(stated)
             if fault:
                 raise ImportRefused(
-                    f"the value stated for the fixed argument {argument!r} of the {scenario} "
+                    f"the value stated for the fixed argument {argument!r} of the {tree} "
                     f"command {command!r} {fault}"
                 )
-            of_command = index[scenario][command]
+            of_command = index[tree][command]
             without = of_command["records"] - of_command["arguments"][argument]["records"]
             if without:
                 raise ImportRefused(
-                    f"argument {argument!r} of the {scenario} command {command!r} is "
+                    f"argument {argument!r} of the {tree} command {command!r} is "
                     f"classified {FIXED!r} and {without} of its records do not carry it"
                 )
-            for value in indexing.values(trees, scenario, command, argument):
+            for value in indexing.values(trees, tree, command, argument):
                 if canon.canonical(value) != canon.canonical(stated):
                     raise ImportRefused(
-                        f"argument {argument!r} of the {scenario} command {command!r} is "
+                        f"argument {argument!r} of the {tree} command {command!r} is "
                         f"classified {FIXED!r} at {stated!r} and a record holds {value!r}; a "
                         "fixed argument has one value in every record of its command"
                     )
         if kind in KEPT:
-            for value in indexing.values(trees, scenario, command, argument):
+            for value in indexing.values(trees, tree, command, argument):
                 fault = value_fault(value)
                 if fault:
                     raise ImportRefused(
-                        f"argument {argument!r} of the {scenario} command {command!r} is "
+                        f"argument {argument!r} of the {tree} command {command!r} is "
                         f"classified {kind!r} and a value of it {fault}; a kept value is "
                         "never a place on a disk"
                     )
@@ -257,9 +257,9 @@ def check(table, index, trees):
             )
     present = set(found)
     for key in sorted(table["commands"]):
-        scenario, _, command = key.partition(".")
+        tree, _, command = key.partition(".")
         for argument in sorted(table["commands"][key]):
-            if (scenario, command, argument) not in present:
+            if (tree, command, argument) not in present:
                 raise ImportRefused(
                     f"the table classifies {argument!r} of {key}, which no record of the "
                     "tag carries"

@@ -7,17 +7,17 @@ import pytest
 from tbharness import canon, conditions, coords
 
 POINT = coords.Coordinates(
-    "structure", "floor/bigram/none/frozen", "0.3.0", "xs", "latent", 0, "test"
+    "structure-population", "floor/bigram/none/frozen", "0.3.0", "xs", "latent", 0, "test"
 )
 DIGEST = "0123456789abcdef"
 
 
 def test_the_path_template():
     assert coords.point_folder(POINT, DIGEST) == Path(
-        "record/structure/0.3.0/xs/latent/floor__bigram__none__frozen/0123456789abcdef"
+        "record/structure-population/0.3.0/xs/latent/floor__bigram__none__frozen/0123456789abcdef"
     )
     assert coords.split_folder(POINT, DIGEST) == Path(
-        "record/structure/0.3.0/xs/latent/floor__bigram__none__frozen/0123456789abcdef/seed=0/test"
+        "record/structure-population/0.3.0/xs/latent/floor__bigram__none__frozen/0123456789abcdef/seed=0/test"
     )
 
 
@@ -81,10 +81,10 @@ def test_coordinates_missing_a_field_are_refused_naming_it():
 @pytest.mark.parametrize(
     "path",
     [
-        "record/structure/0.3.0/xs/latent/a/0123456789abcdef/seed=0/test/notes.json",
-        "record/structure/0.3.0/xs/a/0123456789abcdef/seed=0/test/v0-0123abcd.json",
-        "elsewhere/structure/0.3.0/xs/latent/a/0123456789abcdef/seed=0/test/v0-0123abcd.json",
-        "record/structure/0.3.0/xs/latent/a/0123/seed=0/test/v0-0123abcd.json",
+        "record/structure-population/0.3.0/xs/latent/a/0123456789abcdef/seed=0/test/notes.json",
+        "record/structure-population/0.3.0/xs/a/0123456789abcdef/seed=0/test/v0-0123abcd.json",
+        "elsewhere/structure-population/0.3.0/xs/latent/a/0123456789abcdef/seed=0/test/v0-0123abcd.json",
+        "record/structure-population/0.3.0/xs/latent/a/0123/seed=0/test/v0-0123abcd.json",
     ],
 )
 def test_a_path_that_is_not_an_entrys_place_is_refused(path):

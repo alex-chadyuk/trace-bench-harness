@@ -12,7 +12,10 @@ section). Of the three things the writer needs, the owner approved two on 2026-1
 the ruling left open*) and asked for the third to be looked into first: the rows that are no
 run of their arm (*The root-cause baselines*). On 2026-12-06 the owner accepted the proposal
 of that section, ruled that a control declares benchmarking conditions like any roster
-entry, and ruled that the two scenarios become five ([the proposal](five-scenarios.md)).
+entry, and ruled that the two scenarios become five; the names and the form of a shared
+read were ruled on 2026-12-07 ([five scenarios](five-scenarios.md)). Root cause is three of
+them: `rootcause-case`, `rootcause-trace` and `rootcause-servicegraph`, one for each axis of
+the targets table. "The case level", "per trace" and "the graph axis" below are those.
 
 What was read, on 2026-12-04: the earlier harness's root-cause source, both of its plans with
 every dated addendum, its tables and findings, and its 2,361 root-cause run records, all at
@@ -374,7 +377,7 @@ same day.
 
 6. **At version 1, a reference record is written by a truth-side step of the harness,**
    one scoring call per corpus and scorer version, and no score file repeats it. The calls
-   are added to the root-cause scoring program with the root-cause scenario (M7).
+   are added to the root-cause scoring program with the root-cause scenarios (M7).
 
 7. **Broadcast rows, as first proposed, with one addition.** They are no entries at version
    0. Since each names by hash the ranking it was computed from, the import can say whose
@@ -395,9 +398,9 @@ same day.
   before anything lands.
 - The PRD's comparison tables (Output 2) have no reference block beside the headline block.
 
-Accepted, and not built yet. A reference record's path names its scenario and its scored
-object, which the five scenarios rename, so the record is built once their names are ruled
-([five scenarios](five-scenarios.md)). The per-trace score files are carried whole in the
+Accepted, and not built yet. A reference record's path names its scenario, and the five
+names are ruled since 2026-12-07 ([five scenarios](five-scenarios.md)): the record is kept
+by scenario. The per-trace score files are carried whole in the
 per-trace entries of the seven arms either way.
 
 ## The owner's word for the entry writer (2026-12-05)
@@ -480,8 +483,8 @@ and not as a count.
 methods, take the same two arguments, and have a target per case and a target per trace.
 The owner ruled on 2026-12-06 that the two scenarios and their scored-object axes become
 five scenarios, so each of those arms has one set of conditions per block in each
-scenario. Nothing of them is written before the names of the five and the form of a read
-that two scenarios share are ruled: [the proposal](five-scenarios.md).
+scenario. The names of the five and the form of a read that two scenarios share were ruled
+on 2026-12-07 ([five scenarios](five-scenarios.md)); the arms' entries are not written yet.
 
 ## The entries: the published methods and the rule control
 
@@ -549,13 +552,13 @@ of one number: [the import](import.md), *The dry run with the root-cause family*
 **Not written yet,** and listed by the dry run with that reason:
 
 - the 555 case-level and 150 per-trace configurations of the seven sample-graph arms and of
-  `control/trace-earliest`. They read a model and a freeze of the structure scenario, and
-  they wait for the five scenarios: a case-level and a per-trace result of one arm are
-  entries of two scenarios (above);
+  `control/trace-earliest`. They read a model and a freeze of the structure tree; a
+  case-level and a per-trace result of one arm are entries of two scenarios
+  (`rootcause-case`, `rootcause-trace`);
 - the 30 graph-axis configurations of CausalRCA (ruled: an entry for each of the four test
-  seeds), a scenario of their own under the same ruling;
+  seeds), entries of `rootcause-servicegraph`;
 - reference rows and broadcast rows: their representation is accepted, and their record is
-  built once the scenarios are named.
+  not built.
 
 One check is not built for this family: the earlier root-cause tables are not read, so
 `table parity` covers the structure entries only, and the dry run says so and does not pass.

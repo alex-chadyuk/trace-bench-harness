@@ -67,12 +67,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import canon, conditions, manifest, select
-from ..scenarios import structure
+from ..scenarios import structure_population as structure
 from . import classify, inventory, reruns, targets
 from . import index as indexing
 from .source import ImportRefused
 
+# The earlier harness kept two result trees, which the import's source and the keys of its
+# classification name `structure` and `rootcause`. A tree says where a record was found. The
+# scenario of an entry says what its result is scored against, and comes from its score
+# command: a landed cell (`annotate`) is an entry of the type-level scenario.
+TREE = "structure"
 SCENARIO = structure.NAME
+SEQUENCE = "structure-sequence"  # the scenario of a per-sequence score (`seqscore`, `floorseq`)
+PER_SEQUENCE_FILE = "seqscore.json"
 MAIN = "results"  # the folder of a tree that holds the main results
 ANNOTATE = "annotate.json"
 RUN = "run"
@@ -80,12 +87,12 @@ TEST, VAL = "test", "val"
 # A landed score file's name, and the scored object it is the score of. A name with no
 # object is a landed score that no entry carries yet.
 SCORE_FILES = {
-    "structure": {
+    TREE: {
         "score.json": structure.TYPE_LEVEL,
         "score-ranking.json": structure.RANKING,
-        "seqscore.json": None,
+        PER_SEQUENCE_FILE: None,
     },
-    targets.SCENARIO: {targets.AXES[axis]: targets.OBJECTS[axis] for axis in targets.AXES},
+    targets.TREE: {targets.AXES[axis]: targets.OBJECTS[axis] for axis in targets.AXES},
 }
 # The earlier harness's file names for a cell's two prediction files, in the folder of its
 # test read (`constants.PREDICTION_JSON_FMT`, `RANKING_JSON_FMT` there).
@@ -254,25 +261,25 @@ class Import:
         self._named = {}
         self._hashes = {}
 
-    def tree(self, scenario):
-        return self.exported / self.source.trees[scenario]
+    def tree(self, tree):
+        return self.exported / self.source.trees[tree]
 
-    def by_class(self, scenario, run):
+    def by_class(self, tree, run):
         """A record's arguments by class. An argument the table does not name stops the
         import; so does a kept value that reads as a path or holds a private identifier."""
         found = {}
         for name, value in run.arguments.items():
-            kind = classify.class_of(self.table, scenario, run.command, name)
+            kind = classify.class_of(self.table, tree, run.command, name)
             if kind is None:
                 raise ImportRefused(
-                    f"argument {name!r} of the {scenario} command {run.command!r} is not "
+                    f"argument {name!r} of the {tree} command {run.command!r} is not "
                     "classified; the import stops at an argument its table does not name"
                 )
             if kind in classify.KEPT:
                 fault = classify.value_fault(value)
                 if fault:
                     raise ImportRefused(
-                        f"argument {name!r} of the {scenario} command {run.command!r} is "
+                        f"argument {name!r} of the {tree} command {run.command!r} is "
                         f"classified {kind!r} and its value {fault}"
                     )
             found.setdefault(kind, {})[name] = value
@@ -333,7 +340,7 @@ class Import:
     def rerun(self, corpus_folder, wrote):
         """The run that was made again of the read of one corpus that wrote to `wrote`:
         `(re-run, its read)`, or None (`reruns.repeating`)."""
-        results, *corpus = Path(corpus_folder).relative_to(self.tree(SCENARIO)).parts
+        results, *corpus = Path(corpus_folder).relative_to(self.tree(TREE)).parts
         return reruns.repeating(self.rerun_table, results, "/".join(corpus), str(wrote).rstrip("/"))
 
     def results_hash(self, record):
@@ -401,7 +408,7 @@ class Import:
         the table does not classify."""
         found = {}
         for name, value in arguments.items():
-            kind = classify.class_of(self.table, SCENARIO, command, name)
+            kind = classify.class_of(self.table, TREE, command, name)
             found.setdefault(kind, {})[name] = value
         return found
 
@@ -493,7 +500,7 @@ class Import:
                 f"{what}: {len(found)} training records of the corpus state the hash of its model"
             )
         training = reading.run(found[0])
-        (prepared,) = self.by_class(SCENARIO, training)["provenance"].values()
+        (prepared,) = self.by_class(TREE, training)["provenance"].values()
         return self.run_writing(reading, folder, prepared, f"{what}: the preparation"), training
 
     def run_writing(self, reading, corpus_folder, wrote, what):
@@ -522,24 +529,24 @@ def cells(tree, folders):
 
 def score_files(importing):
     """Every landed score file of the exported tag: `{its path in the earlier repository:
-    (scenario, the scored object it is the score of, or None)}`."""
+    (the tree it is in, the scored object it is the score of, or None)}`."""
     found = {}
-    for scenario in sorted(importing.source.trees):
-        names = SCORE_FILES.get(scenario, {})
-        for path in sorted(importing.tree(scenario).rglob("*.json")):
+    for tree in sorted(importing.source.trees):
+        names = SCORE_FILES.get(tree, {})
+        for path in sorted(importing.tree(tree).rglob("*.json")):
             if path.name in names:
                 found[path.relative_to(importing.exported).as_posix()] = (
-                    scenario,
+                    tree,
                     names[path.name],
                 )
     return found
 
 
-def place_of(importing, scenario, run):
+def place_of(importing, tree, run):
     """Where a step ran, as format 0 says it: the replica its record names, off the cloud
     where the name is not a replica's file (the earlier harness's word for a local run), or
     that no replica was named."""
-    named = importing.by_class(scenario, run).get("place", {})
+    named = importing.by_class(tree, run).get("place", {})
     if not named:
         return manifest.NO_REPLICA_NAMED
     (name,) = named.values()
@@ -551,11 +558,11 @@ def place_of(importing, scenario, run):
     return place
 
 
-def step_of(importing, scenario, name, run, hashes):
+def step_of(importing, tree, name, run, hashes):
     return {
         "step": name,
         "command": run.command,
-        "place": place_of(importing, scenario, run),
+        "place": place_of(importing, tree, run),
         "started": run.meta["started"],
         "finished": run.meta["finished"],
         "harness_commit": run.meta["git_commit"]["sha"],
@@ -566,7 +573,7 @@ def step_of(importing, scenario, name, run, hashes):
 def _grains(importing, run):
     """The grains a record names, as a list: one command of the earlier harness takes one
     grain, another a list of them."""
-    named = importing.by_class(SCENARIO, run).get("grain", {}).values()
+    named = importing.by_class(TREE, run).get("grain", {}).values()
     return [grain for value in named for grain in (value if isinstance(value, list) else [value])]
 
 
@@ -778,7 +785,7 @@ def entry(importing, cell_folder):
     """The format-0 entry of one landed cell, with what the checks need beside it:
     `(document, facts)`. Raises `NotImported`, with the reason, for a cell that is not
     imported."""
-    tree = importing.tree(SCENARIO)
+    tree = importing.tree(TREE)
     reading = Reading(importing.exported)
     annotate = reading.json(cell_folder / ANNOTATE)
     what = reading.path(cell_folder / ANNOTATE)
@@ -810,7 +817,7 @@ def entry(importing, cell_folder):
     score_step = reading.run(cell_folder / RUN)
     test = importing.test_read(reading, corpus_folder, score_step, cell, f"{what}: the test read")
     wrote = str(test.arguments["output_folder"]).rstrip("/")
-    given = importing.by_class(SCENARIO, test)
+    given = importing.by_class(TREE, test)
     coordinates = given.get("coordinate", {})
     _agree(f"{what}: the test read's split", coordinates.get("split"), TEST)
     _agree(f"{what}: the test read's seed", coordinates.get("seed"), annotate["seed"])
@@ -871,14 +878,14 @@ def entry(importing, cell_folder):
         prepared, training = importing.training(
             reading, tree, corpus_folder, corpus, model[MODEL_HASH], what
         )
-        trained = importing.by_class(SCENARIO, training)
+        trained = importing.by_class(TREE, training)
         _agree(f"{what}: the training's seed", trained["coordinate"].get("seed"), annotate["seed"])
         for setting, given_value in sorted(trained.get("setting", {}).items()):
             if setting in settings:
                 _agree(f"{what}: {setting} at the training", given_value, settings[setting])
             settings[setting] = given_value
         settings = dict(sorted(settings.items()))
-        prepared_with = importing.by_class(SCENARIO, prepared).get("setting", {})
+        prepared_with = importing.by_class(TREE, prepared).get("setting", {})
         for setting, given_value in sorted(prepared_with.items()):
             _agree(f"{what}: {setting} at the preparation", given_value, settings.get(setting))
         planned = _planned(annotate, training, what)
@@ -899,7 +906,7 @@ def entry(importing, cell_folder):
     if len(wrote_it) != 1:
         raise NotImported(f"{what}: {len(wrote_it)} freeze runs of the corpus wrote {freeze_path}")
     freeze_run = reading.run(wrote_it[0])
-    tables = importing.by_class(SCENARIO, freeze_run)["provenance"]["val_tables"]
+    tables = importing.by_class(TREE, freeze_run)["provenance"]["val_tables"]
     if len(tables) != len(freeze["val_tables"]):
         raise NotImported(f"{what}: the freeze names {len(tables)} validation tables")
     table_hashes = {
@@ -936,7 +943,7 @@ def entry(importing, cell_folder):
             )
     scoring, scoring_hashes, folder, _ = scored[-1]
     validation = reading.run(folder)
-    read_on_validation = importing.by_class(SCENARIO, validation)
+    read_on_validation = importing.by_class(TREE, validation)
     _agree(f"{what}: the validation read's split", read_on_validation["coordinate"]["split"], VAL)
     # An entry's grain is the grain of its test read (owner's ruling, 2026-12-04), and its
     # cut was chosen at that grain: the validation read was made at it, as its scoring was.
@@ -989,16 +996,14 @@ def entry(importing, cell_folder):
     pulls = _pulls(importing, reading, corpus_folder, scoring, validation)
     revisions = sorted({(pull.arguments["repo"], pull.arguments["revision"]) for pull in pulls})
 
-    steps = [
-        step_of(importing, SCENARIO, name, run, hashes) for name, run, hashes in training_steps
-    ]
-    steps += [step_of(importing, SCENARIO, "validation-read", validation, read_hashes.get(VAL, {}))]
-    steps += [step_of(importing, SCENARIO, "validation-pull", pull, {}) for pull in pulls]
+    steps = [step_of(importing, TREE, name, run, hashes) for name, run, hashes in training_steps]
+    steps += [step_of(importing, TREE, "validation-read", validation, read_hashes.get(VAL, {}))]
+    steps += [step_of(importing, TREE, "validation-pull", pull, {}) for pull in pulls]
     steps += [
-        step_of(importing, SCENARIO, "validation-scoring", scoring, scoring_hashes),
-        step_of(importing, SCENARIO, "freeze", freeze_run, table_hashes),
-        step_of(importing, SCENARIO, "test-read", test, read_hashes.get(TEST, {})),
-        step_of(importing, SCENARIO, "score", score_step, {}),
+        step_of(importing, TREE, "validation-scoring", scoring, scoring_hashes),
+        step_of(importing, TREE, "freeze", freeze_run, table_hashes),
+        step_of(importing, TREE, "test-read", test, read_hashes.get(TEST, {})),
+        step_of(importing, TREE, "score", score_step, {}),
     ]
     names = {"grain": grain, "arm": arm.replace("/", "-"), "path": path, "cut": cut}
     held = {
@@ -1016,7 +1021,7 @@ def entry(importing, cell_folder):
         steps.append(reruns.step(*again))
     steps.sort(key=lambda step: step["started"])  # stable: equal starts keep the order above
     scores = {}
-    for file_name, scored_object in SCORE_FILES[SCENARIO].items():
+    for file_name, scored_object in SCORE_FILES[TREE].items():
         if scored_object is None:
             continue
         output = reading.json(cell_folder / file_name)

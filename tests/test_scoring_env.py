@@ -68,7 +68,7 @@ def _score(pin, tmp_path, corpus, name, cases, call_name, **changed):
     arguments = tmp_path / f"args-{name}.json"
     arguments.write_text(json.dumps({**ARGUMENTS, **changed}), encoding="utf-8")
     out = tmp_path / f"out-{name}.json"
-    return call.score(ROOT, pin, "rootcause", call_name, predictions, corpus, arguments, out)
+    return call.score(ROOT, pin, "rootcause-case", call_name, predictions, corpus, arguments, out)
 
 
 def test_every_environment_holds_exactly_the_pinned_benchmark(scoring_pin):
@@ -180,7 +180,7 @@ def test_a_call_argument_left_out_is_refused_naming_it(scoring_pin, tmp_path, co
         call.score(
             ROOT,
             scoring_pin,
-            "rootcause",
+            "rootcause-case",
             "score_rca",
             predictions,
             corpus,
@@ -210,9 +210,9 @@ def test_a_benchmark_on_the_callers_path_does_not_stand_in(
     assert result["benchmark"]["commit"] == scoring_pin.commit
     assert result["output"]["metrics"]["n_cases"] == 4
     command = [
-        str(envs.interpreter(scoring_pin.scored_in("rootcause"))),
+        str(envs.interpreter(scoring_pin.scored_in("rootcause-case"))),
         "-B",  # but not -E: PYTHONPATH is honoured
-        str(ROOT / scoring_pin.program("rootcause")),
+        str(ROOT / scoring_pin.program("rootcause-case")),
         *("--call", "score_rca"),
         *("--predictions", str(tmp_path / "predictions-a")),
         *("--truth", str(corpus)),
@@ -225,7 +225,16 @@ def test_a_benchmark_on_the_callers_path_does_not_stand_in(
     assert not (tmp_path / "refused.json").exists()
 
 
-@pytest.mark.parametrize("scenario", ["structure", "rootcause"])
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "structure-population",
+        "structure-sequence",
+        "rootcause-case",
+        "rootcause-trace",
+        "rootcause-servicegraph",
+    ],
+)
 def test_the_benchmark_lists_what_a_method_may_read(scoring_pin, tmp_path, corpus, scenario):
     """The list the harness builds a method's inputs from is the benchmark's own
     (`allowlist.method_readable_files`): the files under its readable prefixes, and none of

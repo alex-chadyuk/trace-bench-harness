@@ -227,7 +227,7 @@ def test_what_a_test_read_is_given_holds_no_cut_and_only_values_the_plan_listed(
 
 def test_chosen_settings_with_a_value_the_plan_did_not_list_are_refused():
     expected = freeze.chosen_settings(
-        {"scenario": "structure"},
+        {"scenario": "structure-population"},
         "0" * 16,
         "sha256:" + "1" * 64,
         {"name": "floor", "version": 1},
@@ -520,7 +520,9 @@ def test_tbh_job_collect_writes_the_entries_and_prints_how_to_land_them(lab, cap
     land = ["land", "--root", str(one.root), "--entry", str(written)]
     land += ["--staging", str(out / "staging"), "--rerun", "not-declared"]
     assert cli.main(land) == 0 and store.problems(one.root) == []
-    assert capsys.readouterr().out.startswith("landed: record/structure/0.3.0/xs/latent/")
+    assert capsys.readouterr().out.startswith(
+        "landed: record/structure-population/0.3.0/xs/latent/"
+    )
 
 
 def test_a_clock_that_a_test_moves():

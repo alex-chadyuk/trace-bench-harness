@@ -7,18 +7,18 @@ from .. import coords
 from ..bench import call, pins
 from ..cli import add_group
 from ..importer import classify, dryrun, entries, index, reruns, rootcause, source, targets
-from ..scenarios import structure
+from ..scenarios import structure_population as structure
 from ..transfer import local, objectstore
 
 
 def _exported(args):
     """The exported trees of the import's source, under `--tree`."""
     found = source.load(args.root, args.name)
-    trees = {scenario: args.tree / folder for scenario, folder in found.trees.items()}
-    for scenario, folder in trees.items():
+    trees = {tree: args.tree / folder for tree, folder in found.trees.items()}
+    for tree, folder in trees.items():
         if not folder.is_dir():
             raise source.ImportRefused(
-                f"{args.tree} holds no {scenario} tree ({folder.relative_to(args.tree)}); "
+                f"{args.tree} holds no {tree} tree ({folder.relative_to(args.tree)}); "
                 "export the tag first: tbh import export"
             )
     return trees
@@ -37,9 +37,9 @@ def _run_index(args):
         raise source.ImportRefused(f"{args.out} already exists")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(built, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    for scenario, commands in built.items():
+    for tree, commands in built.items():
         records = sum(entry["records"] for entry in commands.values())
-        print(f"{scenario}: {records} run records of {len(commands)} commands")
+        print(f"{tree}: {records} run records of {len(commands)} commands")
     print(f"{len(index.arguments(built))} pairs of command and argument; written to {args.out}")
     return 0
 
@@ -60,7 +60,7 @@ def _run_classify(args):
 def _run_targets(args):
     trees = _exported(args)
     table = targets.load(args.root, args.name)
-    counts = targets.check(table, classify.load(args.root, args.name), trees[targets.SCENARIO])
+    counts = targets.check(table, classify.load(args.root, args.name), trees[targets.TREE])
     print(json.dumps(counts, sort_keys=True))
     return 0
 
@@ -76,7 +76,7 @@ def _rescorer(args):
     def rescore(document, scored_object, file):
         where = document["coordinates"]
         truth = args.truth / where["rung"] / where["variant"] / f"seed={where['seed']}"
-        if where["scenario"] == rootcause.SCENARIO:
+        if where["scenario"] in rootcause.SCENARIOS.values():
             if not (truth / "labels" / "cases.json").is_file():
                 return None
             name, arguments = rootcause.call(document, scored_object, file)

@@ -495,8 +495,9 @@ two times, the only label fields a root-cause method is given.
 which each registered hypothesis is marked pass or fail after the test read.
 
 **first-caller-parent** (earlier harness). The first per-sequence truth rule: a position pair
-is truth only when the cause's recorded parent is the effect. See also
-*forced-ok-counterfactual*.
+is truth only when the cause's recorded parent is the effect. A score file under it states no
+`rule`. No result scored under it is imported and this harness carries no code of it (owner's
+ruling, 2026-12-07). See also *forced-ok-counterfactual*.
 
 **five-seed summary** (this harness). Mean, sample standard deviation and the 10th, 50th and
 90th percentiles of a metric over the five seeds of a cell. The harness computes it and checks
@@ -540,7 +541,7 @@ their hashes and sizes.
 **forced-ok-counterfactual** (earlier harness). The second per-sequence truth rule: a position
 pair is truth when re-running the request with the cause's outcome forced to OK changes the
 effect's outcome. The `rule` argument of per-sequence scoring; `truthbuild` builds its truth
-files.
+files. The one truth of the scenario `structure-sequence` (owner's ruling, 2026-12-07).
 
 **freeze** (both harnesses). The record, written before test is read, of what was chosen on
 validation: the chosen settings, the cut, what they were chosen on and the code version. In
@@ -1051,13 +1052,18 @@ by replaying the simulation.
 list of steps, each a client operation that calls one BFF endpoint. Not the harness's sense of
 the word.
 
-**scenario (harness)** (this harness). A kind of task with its own prediction format and
-scorer: `structure` (structure discovery) and `rootcause` (root-cause ranking). A coordinate
-of an entry.
+**scenario (harness)** (this harness). One truth and one scorer, so that the name alone says
+what a result is scored against. There are five: `structure-population` (a graph over event
+types), `structure-sequence` (the edges among one sequence's own positions), `rootcause-case`
+(the root cause of a fault case), `rootcause-trace` (the root cause, for every failed trace of
+a case) and `rootcause-servicegraph` (the service graph a root-cause method learns). A
+coordinate of an entry. Until 2026-12-06 there were two, `structure` and `rootcause`, which
+are still the names of the import's two trees.
 
-**scored object** (this harness). A thing a result is scored as. In structure discovery an
-entry has two: `type-level`, the cut prediction, and `type-level-ranking`, the uncut scores.
-Each is scored and tabled separately.
+**scored object** (this harness). A thing a result is scored as. An entry of
+`structure-population` has two: `type-level`, the cut prediction, and `type-level-ranking`,
+the uncut scores, one read's output scored by one function against one target. An entry of
+each other scenario has one.
 
 **scored set** (benchmark). Per case, the selected traces in which the fault took. Per-trace
 metrics are means over this set.
@@ -1068,8 +1074,9 @@ every candidate threshold and writes the validation table the freeze reads.
 **scoring environment** (this harness). A conda environment that holds exactly one benchmark
 version at a pinned commit. Scoring runs there as a separate process; the harness itself never
 imports the benchmark. A benchmark version has one, and a scenario may be given one of its own
-for a version: the same benchmark and packages under another minor version of Python (root
-cause for 0.3.0, on Python 3.12, since the landed root-cause scores were computed under it).
+for a version: the same benchmark and packages under another minor version of Python (the
+three root-cause scenarios share one for 0.3.0, on Python 3.12, since the landed root-cause
+scores were computed under it).
 
 **scoring program** (this harness). A self-contained file under `scoring/` that calls the
 benchmark's scorer and writes its output unchanged, with what ran. Once it has scored a landed

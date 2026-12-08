@@ -140,7 +140,13 @@ def rootcause(args, pin):
                 },
             )
             scored = score(
-                args, "rootcause", call_name, folder, truth, arguments, folder / "rescored.json"
+                args,
+                "rootcause-case",
+                call_name,
+                folder,
+                truth,
+                arguments,
+                folder / "rescored.json",
             )
             difference = call.first_difference(
                 scored["output"], read_json(folder / "score-rca.json")
@@ -169,7 +175,7 @@ def structure(args, pin):
         )
         scored = score(
             args,
-            "structure",
+            "structure-population",
             "score_corpus",
             predictions,
             truth,

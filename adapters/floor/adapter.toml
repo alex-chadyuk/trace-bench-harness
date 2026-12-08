@@ -33,7 +33,7 @@ max_len = "int"           # the cap on tokens read per sequence
 
 [[entries]]
 name = "floor/bigram/none/frozen"
-scenario = "structure"
+scenario = "structure-population"
 information_class = "data only"
 emits = "scores"
 reads = ["views/{ordering}-{grain}"]
@@ -42,7 +42,7 @@ bound = {}
 
 [[entries]]
 name = "floor/topology/none/frozen"
-scenario = "structure"
+scenario = "structure-population"
 information_class = "reference"
 emits = "scores"
 reads = ["views/{ordering}-{grain}/model-vocab.json"]
