@@ -1069,7 +1069,9 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "places",
         "re-runs",
         "re-scoring",
+        "shared reads",
         "table parity",
+        "table parity per sequence",
         "timing",
         "two reads",
     ]
@@ -1515,7 +1517,10 @@ def test_the_command_prints_one_count_per_check(earlier, capsys):
     # every count is zero, so the exit status is 0
     assert cli.main(["import", "dry-run", *common, "--out", out, "--now", NOW]) == 0
     printed = capsys.readouterr().out
-    assert "11 landed cells and 1 landed root-cause configurations; 10 entries written" in printed
+    assert (
+        "11 landed cells, 0 per-sequence scores under the scenario's truth rule and 1 landed "
+        "root-cause configurations; 10 entries written"
+    ) in printed
     assert "     0  closure (of 27)" in printed and "not run yet: " not in printed
     assert "     0  inventory (of 20)" in printed
     assert "     0  re-scoring (of 0)" in printed  # no corpus's truth is held there
@@ -2325,23 +2330,20 @@ def test_the_imports_reruns_table_loads_and_names_forty_files():
     assert manifest.is_place(f"replica:{again['replica']}", imported=True)
 
 
-def test_a_per_sequence_score_is_accounted_for_by_the_truth_rule_its_file_states(earlier):
+def test_a_per_sequence_score_that_states_no_rule_is_not_imported(earlier):
     """Owner's ruling, 2026-12-07: no result scored under the first per-sequence truth rule
-    is imported, and the scenario `structure-sequence` is the second rule alone. A score
-    file states `rule` for the second and nothing for the first; a rule the import does not
-    know accounts for nothing, so its file is counted by `closure`."""
+    is imported. A score file states `rule` for the second and nothing for the first. A
+    score that states a rule is the per-sequence writer's: one it does not take is counted
+    by `closure`."""
     assert dryrun.per_sequence_reason({"f1": 0.1}) == dryrun.FIRST_RULE_NOT_IMPORTED
-    assert dryrun.per_sequence_reason({"rule": dryrun.SECOND_RULE}) == dryrun.PER_SEQUENCE
-    assert dryrun.PER_SEQUENCE.startswith(rootcause.NOT_WRITTEN)
-    assert entries.SEQUENCE in dryrun.PER_SEQUENCE
+    assert dryrun.per_sequence_reason({"rule": dryrun.SECOND_RULE}) is None
     assert dryrun.per_sequence_reason({"rule": "another-rule"}) is None
     assert dryrun.per_sequence_reason([]) is None
     cell = earlier.cell(0, ARMS[0])
-    _write(cell / "seqscore-second" / "seqscore.json", {"rule": dryrun.SECOND_RULE})
     _write(cell / "seqscore-unknown" / "seqscore.json", {"rule": "another-rule"})
     report = earlier.dry_run("rules")
     assert report["checks"]["closure"]["count"] == 1
     assert report["checks"]["closure"]["examples"][0].endswith("seqscore-unknown/seqscore.json")
     listed = json.loads((earlier.tmp / "out-rules" / dryrun.NOT_IMPORTED).read_text())
     counts = {item["reason"]: item["count"] for item in listed["not_imported"]}
-    assert counts[dryrun.FIRST_RULE_NOT_IMPORTED] == 5 and counts[dryrun.PER_SEQUENCE] == 1
+    assert counts[dryrun.FIRST_RULE_NOT_IMPORTED] == 5

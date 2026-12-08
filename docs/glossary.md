@@ -1128,6 +1128,12 @@ that is searched on validation: a grid on a validation read, one frozen value on
 Its meaning differs by method and is recorded as `setting_name`: `prior_weight_milli` (LMT),
 `decay_ms` (THP), `window_ms` (CausalNET). Not this harness's sense of *settings*.
 
+**shared read** (this harness). A test read that feeds two scenarios: a per-sequence result
+scores what the test read of its cell's type-level result stored. An entry is in exactly one
+scenario, so each of the two entries states the read in full, and they are tied by the read as
+it was recorded (the path of its run record and the hash of that file). The dry run's check
+`shared reads` holds it.
+
 **SHD** (benchmark). Structural Hamming distance: false positives plus false negatives over
 the universe.
 

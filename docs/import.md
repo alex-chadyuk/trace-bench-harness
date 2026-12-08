@@ -243,8 +243,8 @@ entry of the scenario `structure-population`: **the floors**, **the external met
 `not-imported.json` with that as its reason. A per-sequence score is listed there by the
 truth rule its own file states (owner's ruling, 2026-12-07; [five
 scenarios](five-scenarios.md)): the 1,840 scored under the first rule are not imported, and
-the 200 scored under the counterfactual replay are the scenario `structure-sequence`, whose
-entries are not written yet.
+the 200 scored under the counterfactual replay are entries of the scenario
+`structure-sequence` (below, *Structure per sequence*).
 
 ## The external methods
 
@@ -451,6 +451,69 @@ written. The view-order and sensitivity folders hold no landed cell and no score
 first is a statistic of the data with no method behind it, the second is validation reads
 from which nothing was frozen. Nothing of those two becomes an entry.
 
+## Structure per sequence
+
+The scenario `structure-sequence` is one truth, the counterfactual replay (owner's ruling,
+2026-12-07; [five scenarios](five-scenarios.md)). A per-sequence score file states its
+truth rule in a field of its own, `rule`, and the import writes an entry for a file only if
+it states `forced-ok-counterfactual`: 200 of the tag's 2,040. The 1,840 that state no rule
+were scored under the earlier harness's first rule and are listed as not imported.
+
+**A per-sequence score has no read of its own.** It scores what a test read of its cell
+stored. Its entry therefore states the test read of the cell's type-level entry, in the
+same words: the same training, validation and freeze steps and the same test read, and in
+place of the type-level score step the run that built the truth and the per-sequence score
+run. An entry is in exactly one scenario, and the two entries of a read are tied by the
+read as it was recorded: the path of its run record and the hash of that file, among each
+entry's sources. The check `shared reads` holds it.
+
+| | Entries | How the score run names its read |
+|---|---|---|
+| The reference method's main cell (`trace/core/shipped/frozen`) | 50 | by a folder, which in all 50 is a copy that no run of the corpus recorded writing to. The read is then the one test read of the corpus whose cut arguments name the cell, as for a type-level score that read a copy, and it must be the test read of the cell's own entry. The score file states the hash of the model, which must be the one that read states |
+| The floors, on every candidate pair (`broadcast`) | 100 | the floor's own test read by the tracked path of its record; the reference arm by its per-sequence score file, in the folder the reference's score run recorded writing to |
+| The bigram floor, on neighbouring positions (`adjacent`) | 50 | as above |
+
+**A floor has no per-sequence prediction.** Its type-level prediction is laid over the
+position pairs of the reference cell's read, so its entry states that read as a step of its
+own, `reference-read`, with the hash of the model the read states. `row` says which pairs
+the floor was laid over and changes the number: it is a setting of the entry in this
+scenario, and the one setting such an entry adds to its type-level entry's conditions.
+`broadcast` is the floors' target and sets their benchmarking conditions; the bigram
+floor's `adjacent` is the same roster entry at other conditions, in the record and in no
+comparison table (owner's ruling, 2026-12-07). With one reference cell left under this
+rule, the cell a floor was laid over is named in the entry's unscored block and is no
+setting.
+
+**The truth is a step.** The truth file a score run names was written by a truth-building
+run, found by the folder it recorded writing to (50 records: one a corpus and grain). Its
+counts of pairs and of replays are carried unscored. Two blocks of its record compare the
+first rule's truth with this one, and are not carried.
+
+**Nothing is held, and nothing is scored again.** The earlier harness saved no per-sequence
+prediction, so each entry says `held: false` with that reason. The cut is the one the
+cell's freeze chose on the type-level validation scoring; the entry states that freeze and
+says, in its unscored block, which scenario the value was chosen in. The score file is
+carried whole. It holds, beside its scores, counts of candidate pairs under the first rule
+(`truth_counts`): counts of a truth, not results scored under it.
+
+The earlier harness wrote one per-sequence table a rung under this rule, each row a floor,
+a grain and a row, with the floor's numbers and the reference cell's. `table parity per
+sequence` compares every number of those tables with the entries, as `table parity` does
+for the type-level tables. A row's paired test is a number of no entry and is not read.
+
+**On the tag, 2026-12-07,** on the laptop with root-cause truth held: all 200 are written
+and all 200 land, on every corpus, since none carries a prediction file. `not walked` is 0
+of 2,100 (1,720 cells, 200 per-sequence scores, 180 root-cause configurations of the
+written family); `shared reads` 0 of 200; `table parity per sequence` 0 of 690 (five
+tables of six rows: eleven numbers of the floor, eleven of the reference cell and the
+floor's cut); 30 more first benchmarking conditions are declared, 174 in all (the
+reference cell and the two floors, at two grains on five rungs); `one conditions` is 0 of
+258, now by scenario. 2,200 of the 6,395 landed score files are in an entry and 2,575 are
+listed as not imported. The counts that are not zero are the ones of before, for the same
+reasons: the reference family's files of rungs m, l and xl are not staged on the laptop
+(`inventory` 1,620, `landing` 810, `closure` 1,620) and no structure truth is held
+(`re-runs` 40 of 40).
+
 ## A read that was made again
 
 A landed result whose prediction files are held nowhere cannot be re-scored or published.
@@ -508,6 +571,8 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `digest` | an entry not under the digest of its own conditions, or not reproduced byte for byte by a second writing |
 | `one conditions` | a roster entry under more than one conditions digest at one rung and grain |
 | `benchmarking conditions` | a roster entry in a block of a table whose imported entries are not at one set of conditions, or whose first declaration the record refused. A control declares conditions like any roster entry |
+| `shared reads` | an entry that shares its test read with an entry of another scenario (a per-sequence result and its cell's type-level result) and does not have exactly one such entry: of that scenario, of its roster entry, benchmark version, corpus and split, stating the same read as it was recorded, at the same conditions but for the settings its own scenario adds, and with every step but the score in the same words |
+| `table parity per sequence` | a number of the earlier per-sequence tables of the counterfactual truth rule that the per-sequence entries do not give back (a seed's value, its cut, the five-seed summary), or a per-sequence entry whose row no such table holds |
 | `controls beside methods` | a control whose declared benchmarking conditions are not those of the methods it is shown beside: no method of its table and variant is declared at its grain, or it and a method of its block state different values of `bin_width_s`, `select` or `cap` |
 | `two reads` | an entry whose validation and test reads were given different values of a setting the table does not list as one that may differ |
 | `places` | an entry that holds a local path, a device or a host name |
@@ -663,10 +728,8 @@ under either interpreter.
 
 The five scenarios the owner ruled on 2026-12-06 in place of two are named since
 2026-12-07 ([five scenarios](five-scenarios.md)), and every entry the import writes sits
-under one of the five names. Of `structure-sequence`, the 200 entries of the counterfactual
-truth rule and the check `shared reads` are not built. Then root cause: the entries of the arms that read traces (the seven sample-graph
-arms and the earliest-error control, per case and per trace), the graph axis of CausalRCA,
-the reference rows, and the comparison with the earlier root-cause tables, which the dry
-run names as not run yet. And structure per sequence, whose 2,040 landed scores are listed
-as not imported today. No entry is proposed, and nothing is written under `record/`, before
+under one of the five names. Root cause: the entries of the arms that read traces (the
+seven sample-graph arms and the earliest-error control, per case and per trace), the
+service graph of CausalRCA, the reference rows, and the comparison with the earlier
+root-cause tables, which the dry run names as not run yet. No entry is proposed, and nothing is written under `record/`, before
 every family is written and every check passes on a host that holds every file.
