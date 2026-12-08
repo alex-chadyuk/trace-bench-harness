@@ -220,10 +220,9 @@ def test_a_score_the_last_step_did_not_write_is_refused(one):
 
 
 def test_a_scored_object_may_be_recorded_as_not_run_with_its_reason(one):
+    one["scores"]["type-level-ranking"] = {"not_run": "the ranking was not scored"}
     entry = formats.read(one, "the entry")
-    assert entry.scores["per-sequence"] == {
-        "not_run": "the reference adapter's test read does not exist yet"
-    }
+    assert entry.scores["type-level-ranking"] == {"not_run": "the ranking was not scored"}
     one["scores"] = {name: {"not_run": "nothing ran"} for name in one["scores"]}
     with pytest.raises(EntryRefused, match="predictions.type-level is held, and every score says"):
         formats.read(one, "the entry")
@@ -249,7 +248,6 @@ def test_format_1_reads_back_with_every_field_recorded(one):
         "off cloud",
     ]
     assert entry.predictions["type-level"]["held"] is True
-    assert entry.predictions["per-sequence"] == {"held": False, "reason": "not run"}
 
     def leaves(value):
         if isinstance(value, dict):

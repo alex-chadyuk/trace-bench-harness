@@ -6,7 +6,7 @@ repository as an append-only record.
 
 **Status: under construction.** So far the repository holds the package skeleton, the tests
 that guard the repository itself, scoring (a scoring environment for benchmark version 0.3.0,
-scoring programs for the two scenarios, the five-seed summary), the written forms of the
+scoring programs for the five scenarios, the five-seed summary), the written forms of the
 record, and the barrier between methods and truth, with the two floors as the first
 adapters. No result is recorded yet.
 
@@ -45,16 +45,23 @@ fields added.
 
 A scenario is scored in its version's environment unless `benchmarks/pins.toml` gives it one
 of its own for that version: the same benchmark at the same commit, and the same packages,
-under another minor version of Python. For 0.3.0 root cause has one, on Python 3.12, and
-structure is scored in the version's, on 3.11: every landed score of the earlier harness is
-scored again under the interpreter it was computed with, because the benchmark's ranking
-scorer adds with the language's built-in sum, which is not the same sum in both.
+under another minor version of Python. For 0.3.0 the three root-cause scenarios share one,
+on Python 3.12, and the two structure scenarios are scored in the version's, on 3.11: every
+landed score of the earlier harness is scored again under the interpreter it was computed
+with, because the benchmark's ranking scorer adds with the language's built-in sum, which is
+not the same sum in both.
+
+A scenario is one truth and one scorer, and there are five: `structure-population` (a graph
+over event types), `structure-sequence` (the edges among one sequence's own positions),
+`rootcause-case` (the root cause of a fault case), `rootcause-trace` (the root cause, for
+every failed trace of a case) and `rootcause-servicegraph` (the service graph a root-cause
+method learns). `docs/five-scenarios.md` says what each is scored against.
 
 ```
-tbh bench env build --root . --benchmark 0.3.0 --scenario structure   # build, then check
-tbh bench env build --root . --benchmark 0.3.0 --scenario rootcause
-tbh bench env check --root . --benchmark 0.3.0 --scenario rootcause   # is it what its pin says?
-tbh score --root . --benchmark 0.3.0 --scenario rootcause --call score_rca \
+tbh bench env build --root . --benchmark 0.3.0 --scenario structure-population   # build, then check
+tbh bench env build --root . --benchmark 0.3.0 --scenario rootcause-case
+tbh bench env check --root . --benchmark 0.3.0 --scenario rootcause-case   # is it what its pin says?
+tbh score --root . --benchmark 0.3.0 --scenario rootcause-case --call score_rca \
     --predictions <folder> --truth <corpus folder> --args <arguments.json> --out <result.json>
 tbh score-compare --scored <result.json> --landed <a landed score file>
 ```

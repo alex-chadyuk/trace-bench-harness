@@ -82,7 +82,7 @@ def test_an_environment_that_matches_its_pin_has_no_problem():
 def test_a_scenarios_environment_is_held_to_its_own_interpreter():
     """What passes as the version's environment is refused as the root-cause scenario's,
     and the other way round: the two differ in the interpreter."""
-    scenario = PIN.scored_in("rootcause")
+    scenario = PIN.scored_in("rootcause-case")
     assert scenario.name != OWN.name
     found = envs.problems(GOOD, scenario)
     assert len(found) == 1 and "the pin is Python 3.12" in found[0]

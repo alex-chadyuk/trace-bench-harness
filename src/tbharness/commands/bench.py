@@ -58,7 +58,7 @@ def _of_a_scenario(parser):
         "--scenario",
         required=True,
         help=(
-            "the scenario whose scoring environment is meant, e.g. structure: the version's "
+            "the scenario whose scoring environment is meant, e.g. structure-population: the version's "
             "own, unless benchmarks/pins.toml gives the scenario another"
         ),
     )

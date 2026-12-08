@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NOW = "2026-12-02T00:00:00Z"
 POINT = coords.Coordinates.of(COORDINATES)
 DIGEST = conditions.digest(CONDITIONS)
-WHERE = "structure · floor/bigram/none/frozen · 0.3.0 · xs · latent"
+WHERE = "structure-population · floor/bigram/none/frozen · 0.3.0 · xs · latent"
 
 
 @pytest.fixture

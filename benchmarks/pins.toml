@@ -23,16 +23,30 @@ dataset = "chadyuk/trace-bench"               # the dataset this version's corpo
 dataset_revision = "v0.3.0"
 headline = "scoring/headline.py"              # runs the benchmark's own five-seed summary
 
-# One scoring program per scenario. A version whose interface differs gets files of its own.
+# The scoring program of each scenario. A program holds the calls of every scenario of its
+# family, so two files serve five scenarios. A version whose interface differs gets files of
+# its own.
 [versions."0.3.0".programs]
-structure = "scoring/structure/program.py"
-rootcause = "scoring/rootcause/program.py"
+structure-population = "scoring/structure/program.py"
+structure-sequence = "scoring/structure/program.py"
+rootcause-case = "scoring/rootcause/program.py"
+rootcause-trace = "scoring/rootcause/program.py"
+rootcause-servicegraph = "scoring/rootcause/program.py"
 
 # Root cause is scored under Python 3.12 (owner's ruling, 2026-12-06). Every landed
 # root-cause score of the earlier harness was computed under 3.12, and every landed structure
 # score under 3.11. The benchmark's ranking scorer adds ratios with the language's built-in
 # sum, which is a compensated sum from 3.12 on, so one interpreter does not give both
-# scenarios' landed scores back exactly: each is scored again under its own.
-[versions."0.3.0".scenario_environments.rootcause]
+# families' landed scores back exactly: each is scored again under its own. The three
+# root-cause scenarios name one environment.
+[versions."0.3.0".scenario_environments.rootcause-case]
+environment = "tbh-bench-0.3.0-rootcause"
+python = "3.12"
+
+[versions."0.3.0".scenario_environments.rootcause-trace]
+environment = "tbh-bench-0.3.0-rootcause"
+python = "3.12"
+
+[versions."0.3.0".scenario_environments.rootcause-servicegraph]
 environment = "tbh-bench-0.3.0-rootcause"
 python = "3.12"

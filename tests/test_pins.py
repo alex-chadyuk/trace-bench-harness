@@ -209,11 +209,29 @@ def test_no_two_environments_share_a_name():
 
 def test_root_cause_is_scored_under_the_interpreter_its_landed_scores_were_computed_with():
     pin = pins.pin(ROOT, "0.3.0")
-    assert (pin.scored_in("structure").name, pin.scored_in("structure").python) == (
+    assert (
+        pin.scored_in("structure-population").name,
+        pin.scored_in("structure-population").python,
+    ) == (
         "tbh-bench-0.3.0",
         "3.11",
     )
-    assert (pin.scored_in("rootcause").name, pin.scored_in("rootcause").python) == (
+    assert (pin.scored_in("rootcause-case").name, pin.scored_in("rootcause-case").python) == (
         "tbh-bench-0.3.0-rootcause",
         "3.12",
     )
+
+
+def test_five_scenarios_are_scored_by_two_programs_in_two_environments():
+    """Owner's rulings, 2026-12-06 and 2026-12-07: a scenario is one truth and one scorer.
+    A scoring program holds the calls of every scenario of its family, and the three
+    root-cause scenarios name one environment."""
+    pin = pins.pin(ROOT, "0.3.0")
+    structure = ("structure-population", "structure-sequence")
+    rootcause = ("rootcause-case", "rootcause-trace", "rootcause-servicegraph")
+    assert sorted(pin.programs) == sorted(structure + rootcause)
+    assert {str(pin.program(name)) for name in structure} == {"scoring/structure/program.py"}
+    assert {str(pin.program(name)) for name in rootcause} == {"scoring/rootcause/program.py"}
+    assert {pin.scored_in(name).name for name in structure} == {"tbh-bench-0.3.0"}
+    assert {pin.scored_in(name).name for name in rootcause} == {"tbh-bench-0.3.0-rootcause"}
+    assert len(pin.environments()) == 2

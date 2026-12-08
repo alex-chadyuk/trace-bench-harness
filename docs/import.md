@@ -237,11 +237,14 @@ manifest names is hashed at the import, if it is held, and the entry says so. A 
 neither, of a read that was made again, is the re-run's and the entry says that (below, *A
 read that was made again*). Any other file is `held: false` with the reason.
 
-Three families are written, and they are every landed cell of the structure scenario: **the
-floors**, **the external methods**, and **the reference method with its baselines**. A cell
-of any other family would be listed in `not-imported.json` with that as its reason. A
-per-sequence score is listed there, until it is settled how version 1 produces
-per-sequence predictions.
+Three families are written, and they are every landed cell of the structure tree, each an
+entry of the scenario `structure-population`: **the floors**, **the external methods**, and
+**the reference method with its baselines**. A cell of any other family would be listed in
+`not-imported.json` with that as its reason. A per-sequence score is listed there by the
+truth rule its own file states (owner's ruling, 2026-12-07; [five
+scenarios](five-scenarios.md)): the 1,840 scored under the first rule are not imported, and
+the 200 scored under the counterfactual replay are the scenario `structure-sequence`, whose
+entries are not written yet.
 
 ## The external methods
 
@@ -615,7 +618,8 @@ structure truth:
   above and the 180 of the root-cause family. `not walked` is 0 of 1,900: every cell and
   every configuration of a written family is followed.
 - 6,395 landed score files in the tag, the 30 of the graph axis now among them: 2,000 are in
-  an entry, 2,775 are listed as not imported (2,040 per-sequence scores; 705 of the arms
+  an entry, 2,775 are listed as not imported (2,040 per-sequence scores, since 2026-12-07
+  as 1,840 under the first truth rule and 200 under the second; 705 of the arms
   that read traces and 30 of the graph axis, each with its family as the reason), and 1,620
   are the unstaged files' above.
 - `landing` 810, `inventory` 1,620 of 3,620 and `closure` 1,620 are the reference family's
@@ -657,9 +661,10 @@ under either interpreter.
 
 ## Not built yet
 
-The five scenarios the owner ruled on 2026-12-06 in place of two, of which the names and
-the form of a read that two scenarios share are [proposed](five-scenarios.md) and not ruled.
-After them, root cause: the entries of the arms that read traces (the seven sample-graph
+The five scenarios the owner ruled on 2026-12-06 in place of two are named since
+2026-12-07 ([five scenarios](five-scenarios.md)), and every entry the import writes sits
+under one of the five names. Of `structure-sequence`, the 200 entries of the counterfactual
+truth rule and the check `shared reads` are not built. Then root cause: the entries of the arms that read traces (the seven sample-graph
 arms and the earliest-error control, per case and per trace), the graph axis of CausalRCA,
 the reference rows, and the comparison with the earlier root-cause tables, which the dry
 run names as not run yet. And structure per sequence, whose 2,040 landed scores are listed

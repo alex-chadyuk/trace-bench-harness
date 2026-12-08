@@ -40,16 +40,16 @@ def read(folder):
 
 
 def build(trees):
-    """The index of exported trees (`{scenario: folder}`, as `source.export` returns):
+    """The index of exported trees (`{tree: folder}`, as `source.export` returns):
 
-    {scenario: {command: {"records": n,
+    {tree: {command: {"records": n,
                           "arguments": {name: {"records": n, "distinct": n,
                                                "values": [a few, as JSON text]}}}}}
     """
     index = {}
-    for scenario in sorted(trees):
-        commands = index.setdefault(scenario, {})
-        for folder in records(trees[scenario]):
+    for tree in sorted(trees):
+        commands = index.setdefault(tree, {})
+        for folder in records(trees[tree]):
             command, arguments = read(folder)
             entry = commands.setdefault(command, {"records": 0, "arguments": {}})
             entry["records"] += 1
@@ -64,23 +64,23 @@ def build(trees):
                 seen["distinct"] = len(values)
                 seen["values"] = values[:KEPT_VALUES]
             entry["arguments"] = dict(sorted(entry["arguments"].items()))
-    return {scenario: dict(sorted(commands.items())) for scenario, commands in index.items()}
+    return {tree: dict(sorted(commands.items())) for tree, commands in index.items()}
 
 
 def arguments(index):
-    """Every `(scenario, command, argument)` of an index, sorted."""
+    """Every `(tree, command, argument)` of an index, sorted."""
     return sorted(
-        (scenario, command, name)
-        for scenario, commands in index.items()
+        (tree, command, name)
+        for tree, commands in index.items()
         for command, entry in commands.items()
         for name in entry["arguments"]
     )
 
 
-def values(trees, scenario, command, name):
+def values(trees, tree, command, name):
     """Every distinct value an argument took in one command's records, as Python values."""
     found = {}
-    for folder in records(trees[scenario]):
+    for folder in records(trees[tree]):
         recorded, given = read(folder)
         if recorded == command and name in given:
             found.setdefault(json.dumps(given[name], sort_keys=True), given[name])

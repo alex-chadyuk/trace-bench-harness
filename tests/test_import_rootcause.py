@@ -63,10 +63,10 @@ def test_a_published_arms_entries_are_written_and_every_count_is_zero(earlier):
     saved = report["reported"][dryrun.SAVED_PREDICTIONS]
     assert (saved["files"], saved[inventory.BY_THE_PREDECESSOR]) == (25, 5)
     out = earlier.tmp / "out-a"
-    landed = sorted((out / "record" / "rootcause").rglob("v0-*.json"))
+    landed = sorted((out / "record" / "rootcause-case").rglob("v0-*.json"))
     assert len(landed) == 5
     assert landed[0].relative_to(out / "record").parts[:5] == (
-        "rootcause",
+        "rootcause-case",
         "0.3.0",
         "xs",
         "latent",
@@ -74,7 +74,7 @@ def test_a_published_arms_entries_are_written_and_every_count_is_zero(earlier):
     )
     # the first benchmarking conditions of the arm, in the block of its grain
     assert report["benchmarking_conditions_declared"] == 3
-    block = declared.Block("rootcause", "0.3.0", "xs", "latent", "time-series", "rca/y")
+    block = declared.Block("rootcause-case", "0.3.0", "xs", "latent", "time-series", "rca/y")
     _, declaration = declared.current(out, block)
     assert declaration["conditions"] == {
         "settings": {"bin_width_s": 30},
@@ -88,7 +88,7 @@ def test_an_entry_states_no_freeze_and_holds_what_the_records_state(earlier):
     document, facts = _entry(earlier)
     folder = earlier.rc_corpus(1) / "rca-y"
     assert document["coordinates"] == {
-        "scenario": "rootcause",
+        "scenario": "rootcause-case",
         "entry": "rca/y",
         "benchmark": "0.3.0",
         "rung": "xs",
@@ -160,7 +160,9 @@ def test_an_entry_states_no_freeze_and_holds_what_the_records_state(earlier):
     assert facts["main_results"] is True and facts["family"] == rootcause.PUBLISHED
     # it lands through the record's door, and reads back with no freeze
     earlier.dry_run("a")
-    landed = sorted((earlier.tmp / "out-a" / "record" / "rootcause").rglob("seed=1/test/v0-*.json"))
+    landed = sorted(
+        (earlier.tmp / "out-a" / "record" / "rootcause-case").rglob("seed=1/test/v0-*.json")
+    )
     read_back = formats.read(json.loads(landed[0].read_text()), "the entry")
     assert read_back.freeze is None and read_back.predictions[CASE]["held"] is True
 
@@ -184,7 +186,7 @@ def test_a_control_declares_benchmarking_conditions_like_any_roster_entry(earlie
     assert _counts(report) == dict.fromkeys(report["checks"], 0) and report["entries"] == 20
     # the two floors, the method and the control
     assert report["benchmarking_conditions_declared"] == 4
-    block = declared.Block("rootcause", "0.3.0", "xs", "latent", "time-series", "control/rule")
+    block = declared.Block("rootcause-case", "0.3.0", "xs", "latent", "time-series", "control/rule")
     _, declaration = declared.current(earlier.tmp / "out-a", block)
     assert declaration["conditions"] == {
         "settings": {"bin_width_s": 30},
@@ -206,7 +208,7 @@ def test_a_control_beside_no_method_at_its_grain_is_counted(earlier):
 
 
 def _declared(entry, grain="request", rung="xs", **settings):
-    block = declared.Block("rootcause", "0.3.0", rung, "latent", grain, entry)
+    block = declared.Block("rootcause-case", "0.3.0", rung, "latent", grain, entry)
     return block, {"settings": settings, "grain": grain, "data": "whole"}
 
 
@@ -253,7 +255,7 @@ def test_a_setting_only_one_of_the_two_states_is_reported_and_not_counted():
     differing, controls, by_one = dryrun.control_differences(stated)
     assert (differing, controls) == ([], 1)
     assert by_one == [
-        "control/trace-earliest in the latent · request block of rootcause · 0.3.0 · xs: "
+        "control/trace-earliest in the latent · request block of rootcause-case · 0.3.0 · xs: "
         f"{name}, beside rca/spans (stated by control/trace-earliest alone)"
         for name in ("select", "cap")
     ]

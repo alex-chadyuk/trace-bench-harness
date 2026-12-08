@@ -87,7 +87,7 @@ from pathlib import Path
 from .. import canon, conditions, coords, summary
 from ..errors import Refusal
 from ..record import declared, store
-from ..scenarios import structure
+from ..scenarios import structure_population as structure
 from . import entries as writing
 from . import index as indexing
 from . import inventory, reruns, rootcause
@@ -116,9 +116,18 @@ TABLE_AXES = {
     "average_precision": structure.RANKING,
 }
 SUMMARY = ("n_seeds", "mean", "std", "p10", "p50", "p90")
+# A per-sequence score is scored against one of two truths the earlier harness had, and its
+# score file says which: it states `rule` for the second (the counterfactual replay) and
+# nothing for the first (the recorded parent). Owner's ruling, 2026-12-07: no result under
+# the first rule is imported; the scenario `structure-sequence` is the second rule alone.
+SECOND_RULE = "forced-ok-counterfactual"
+FIRST_RULE_NOT_IMPORTED = (
+    "a per-sequence score under the first truth rule (the score file states no rule): no "
+    "result scored under that rule is imported (owner's ruling, 2026-12-07)"
+)
 PER_SEQUENCE = (
-    "a per-sequence score: not a scored object of an entry until it is settled how version "
-    "1 produces per-sequence predictions"
+    f"{rootcause.NOT_WRITTEN}the per-sequence scores under the truth rule {SECOND_RULE} "
+    f"(scenario {writing.SEQUENCE})"
 )
 STUDY = "under no landed cell of the study family {folder}"
 # A string that reads as a place on a machine, a device or a host. A path of the earlier
@@ -190,7 +199,7 @@ def tables_of(importing):
     and the variant; its rows are None where the tag does not hold the file the record
     names."""
     found = {}
-    folder = importing.tree(writing.SCENARIO) / TABLES
+    folder = importing.tree(writing.TREE) / TABLES
     for record in sorted(folder.glob(f"*/{writing.RUN}")):
         if not (record / indexing.ARGUMENTS).is_file():
             continue
@@ -218,7 +227,7 @@ def _result_folder(importing, recorded):
     absolute path on the machine that wrote the record, which ends with the tree's path and
     that name. Anything else is kept as recorded and is no result folder of the import."""
     recorded = str(recorded).rstrip("/")
-    tree = importing.source.trees[writing.SCENARIO]
+    tree = importing.source.trees[writing.TREE]
     for name in writing.result_folders(importing.source):
         if recorded.startswith("/") and recorded.endswith(f"/{tree}/{name}"):
             return name
@@ -284,7 +293,7 @@ def _build(importing):
     root-cause tree: `(written, reasons)`, where `written` is `[(document, facts)]` and
     `reasons` is `{a cell's path: why it is not imported}`."""
     written, reasons = [], {}
-    tree = importing.tree(writing.SCENARIO)
+    tree = importing.tree(writing.TREE)
     for folder in writing.cells(tree, writing.result_folders(importing.source)):
         try:
             written.append(writing.entry(importing, folder))
@@ -298,19 +307,33 @@ def _build(importing):
     return written, reasons
 
 
-def _reason(path, scenario, importing, cell_reasons, imported_cells):
+def per_sequence_reason(score):
+    """Why a per-sequence score, given as the score file's own document, is in no entry: by
+    the truth rule it states. A rule this import does not know accounts for nothing."""
+    if not isinstance(score, dict):
+        return None
+    if "rule" not in score:
+        return FIRST_RULE_NOT_IMPORTED
+    return PER_SEQUENCE if score["rule"] == SECOND_RULE else None
+
+
+def _reason(path, tree, importing, cell_reasons, imported_cells):
     """Why a landed score file that is in no entry is not imported, or None if nothing
     accounts for it. A root-cause score file is its own configuration's, and of no folder
-    above it."""
-    if scenario != writing.SCENARIO:
+    above it. A per-sequence score is a result of another scenario than its cell's, and is
+    accounted for by the truth rule its own file states."""
+    if tree != writing.TREE:
         return cell_reasons.get(Path(path).parent.as_posix())
+    if Path(path).name == writing.PER_SEQUENCE_FILE:
+        with open(importing.exported / path, encoding="utf-8") as handle:
+            return per_sequence_reason(json.load(handle))
     for parent in Path(path).parents:
         cell = parent.as_posix()
         if cell in cell_reasons:
             return cell_reasons[cell]
         if cell in imported_cells:
-            return PER_SEQUENCE if Path(path).name == "seqscore.json" else None
-    top = Path(path).relative_to(importing.source.trees[scenario]).parts[0]
+            return None
+    top = Path(path).relative_to(importing.source.trees[tree]).parts[0]
     return STUDY.format(folder=top) if top != writing.MAIN else None
 
 
@@ -477,7 +500,7 @@ def run(importing, out, staging, now, rescore):
         checks[name] = {"count": len(faults), "of": of, "examples": sorted(faults)[:EXAMPLES]}
 
     # a cell of a family that is written, and could not be followed
-    family_missing = "family not imported yet: "
+    family_missing = rootcause.NOT_WRITTEN
     check(
         "not walked",
         [f"{c}: {r}" for c, r in cell_reasons.items() if not r.startswith(family_missing)],
@@ -503,10 +526,10 @@ def run(importing, out, staging, now, rescore):
     # closure over every landed score file of the tag
     listed, unaccounted = {}, []
     scores = writing.score_files(importing)
-    for path, (scenario, _) in scores.items():
+    for path, (tree, _) in scores.items():
         if path in sources:
             continue
-        reason = _reason(path, scenario, importing, cell_reasons, imported_cells)
+        reason = _reason(path, tree, importing, cell_reasons, imported_cells)
         if reason is None:
             unaccounted.append(path)
         else:
@@ -618,7 +641,7 @@ def run(importing, out, staging, now, rescore):
         if (differs := cut_differs(document, facts["held"])) is not None
     ]
     check("cut parity", [cell for cell, differs in compared if differs], len(compared))
-    # the earlier tables of the structure scenario; the root-cause tables are not read yet
+    # the earlier tables of the structure tree; the root-cause tables are not read yet
     of_structure = [
         (document, facts)
         for document, facts in written
@@ -628,7 +651,7 @@ def run(importing, out, staging, now, rescore):
     check("table parity", differing, numbers)
     not_run_yet = [ROOT_CAUSE_TABLES] if len(of_structure) < len(written) else []
     # a landed cell is the structure tree's; a landed configuration the root-cause tree's
-    of_root_cause = f"{importing.source.trees[rootcause.SCENARIO]}/"
+    of_root_cause = f"{importing.source.trees[rootcause.TREE]}/"
     configurations = len(written) - len(of_structure)
     configurations += sum(cell.startswith(of_root_cause) for cell in cell_reasons)
     differing, rescored = rescoring_differences(written, rescore)

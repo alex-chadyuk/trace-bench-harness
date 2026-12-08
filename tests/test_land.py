@@ -47,7 +47,7 @@ def test_a_complete_result_lands_at_its_coordinates(root, staging):
     path, landed = _land(root, document, staging_store)
     assert landed
     digest = conditions.digest(CONDITIONS)
-    folder = f"record/structure/0.3.0/xs/latent/floor__bigram__none__frozen/{digest}"
+    folder = f"record/structure-population/0.3.0/xs/latent/floor__bigram__none__frozen/{digest}"
     assert str(path.parent) == f"{folder}/seed=0/test"
     written = (root / path).read_bytes()
     assert path.name == f"20261201T102100Z-{canon.content_hash(written)[7:15]}.json"
@@ -64,7 +64,6 @@ def test_landing_writes_a_receipt_for_every_file_it_checked(root, staging):
     predictions = _landed(root, path)["predictions"]
     assert predictions["type-level"]["receipt"] == {"checked": NOW}
     assert predictions["type-level-ranking"]["receipt"] == {"checked": NOW}
-    assert predictions["per-sequence"] == {"held": False, "reason": "not run"}
 
 
 def test_a_prediction_file_that_is_not_staged_is_refused_naming_it(root, staging):
@@ -176,7 +175,9 @@ def test_a_rerun_the_plan_does_not_declare_is_refused(root, staging):
     second, _ = format_1(staging, f1=0.5, supersedes=earlier)
     with pytest.raises(store.LandingRefused, match="the plan declares no re-run") as refusal:
         _land(root, second, staging_store, rerun=NOT_DECLARED)
-    assert "structure · floor/bigram/none/frozen · 0.3.0 · xs · latent" in str(refusal.value)
+    assert "structure-population · floor/bigram/none/frozen · 0.3.0 · xs · latent" in str(
+        refusal.value
+    )
 
 
 def test_a_declared_rerun_supersedes_and_the_earlier_entry_is_unchanged(root, staging):
@@ -284,7 +285,9 @@ def test_the_command_lands_and_refuses(root, staging, tmp_path, capsys):
         *("--rerun", NOT_DECLARED),
     ]
     assert cli.main(arguments) == 0
-    assert capsys.readouterr().out.startswith("landed: record/structure/0.3.0/xs/latent/")
+    assert capsys.readouterr().out.startswith(
+        "landed: record/structure-population/0.3.0/xs/latent/"
+    )
     assert cli.main(arguments) == 0
     assert capsys.readouterr().out.startswith("already landed, nothing changed: record/")
     assert cli.main(["record", "check", "--root", str(root)]) == 0

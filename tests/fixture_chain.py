@@ -55,13 +55,13 @@ dataset_revision = "{REVISION}"
 headline = "scoring/headline.py"
 
 [versions."{VERSION}".programs]
-structure = "scoring/structure/program.py"
+structure-population = "scoring/structure/program.py"
 
 [versions."{VERSION}".scenario_environments]
 """
 
 PLAN_HEAD = """
-scenario = "structure"
+scenario = "structure-population"
 benchmark = "{version}"
 rungs = ["xs"]
 variants = ["latent"]
@@ -205,7 +205,7 @@ first = "int"
 
 [[entries]]
 name = "{GRAPH_ENTRY}"
-scenario = "structure"
+scenario = "structure-population"
 information_class = "data only"
 emits = "graph"
 reads = ["views/{{ordering}}-{{grain}}/model-vocab.json"]

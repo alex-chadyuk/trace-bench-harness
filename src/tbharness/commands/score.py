@@ -47,7 +47,7 @@ def register(commands):
     )
     score.add_argument("--root", required=True, type=Path, help="the harness checkout")
     score.add_argument("--benchmark", required=True, help="the benchmark version, e.g. 0.3.0")
-    score.add_argument("--scenario", required=True, help="the scenario, e.g. structure")
+    score.add_argument("--scenario", required=True, help="the scenario, e.g. structure-population")
     score.add_argument("--call", required=True, help="the scoring program's call to run")
     score.add_argument("--predictions", required=True, type=Path, help="the prediction folder")
     score.add_argument("--truth", required=True, type=Path, help="the corpus folder with truth")

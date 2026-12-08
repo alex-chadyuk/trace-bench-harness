@@ -31,7 +31,7 @@ ISOLATION = {
     "checks": ["network", "credentials", "read-only inputs", "one writable folder", "nothing else"],
 }
 COORDINATES = {
-    "scenario": "structure",
+    "scenario": "structure-population",
     "entry": "floor/bigram/none/frozen",
     "benchmark": "0.3.0",
     "rung": "xs",
@@ -74,7 +74,10 @@ def _step(name, side, read, wrote, started, finished):
 
 def _score(call, value):
     return {
-        "program": {"scenario": "structure", "files": {"program.py": canon.content_hash(b"p")}},
+        "program": {
+            "scenario": "structure-population",
+            "files": {"program.py": canon.content_hash(b"p")},
+        },
         "benchmark": {"version": "0.3.0", "commit": "0" * 40},
         "environment": {"python": "3.11.0", "numpy": "2.4.6"},
         "call": {"name": call, "args": {"grain": "request"}},
@@ -109,7 +112,6 @@ def format_1(staging_root, coordinates=None, entry_conditions=None, f1=0.25, sup
     scores = {
         "type-level": _score("score_corpus", f1),
         "type-level-ranking": _score("score_corpus", f1 / 2),
-        "per-sequence": {"not_run": "the reference adapter's test read does not exist yet"},
     }
 
     views = _file("views", b"the method-readable views")
@@ -215,7 +217,6 @@ def format_1(staging_root, coordinates=None, entry_conditions=None, f1=0.25, sup
         "predictions": {
             "type-level": {"hash": cut_file["hash"], "bytes": cut_file["bytes"]},
             "type-level-ranking": {"hash": ranking_file["hash"], "bytes": ranking_file["bytes"]},
-            "per-sequence": {"held": False, "reason": "not run"},
         },
         "scores": scores,
         "supersedes": supersedes,

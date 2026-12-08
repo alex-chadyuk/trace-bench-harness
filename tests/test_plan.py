@@ -40,7 +40,7 @@ def _resolve(tmp_path, *entries, **plan):
 
 def _coordinates(seed):
     return {
-        "scenario": "structure",
+        "scenario": "structure-population",
         "entry": BIGRAM,
         "benchmark": "0.3.0",
         "rung": "xs",
@@ -299,7 +299,7 @@ def test_benchmarking_conditions_are_replaced_only_by_a_plan_that_says_so(tmp_pa
     and block without declaring the replacement is refused; a study plan is not, and neither
     is a benchmarking plan for another block."""
     root, _ = checkout(tmp_path / "checkout")
-    block = declared.Block("structure", "0.3.0", "xs", "latent", "request", BIGRAM)
+    block = declared.Block("structure-population", "0.3.0", "xs", "latent", "request", BIGRAM)
     other = conditions.build({**FIXED, "max_len": 32}, KINDS, "request", "whole")
     source = {"plan": {"path": "plans/2026-11-01-earlier.toml", "hash": "sha256:" + "0" * 64}}
     first = declared.declare(root, block, other, source, None)

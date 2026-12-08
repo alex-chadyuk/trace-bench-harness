@@ -33,7 +33,7 @@ class Source:
     repository: str
     commit: str
     tag: str
-    trees: dict  # scenario -> the folder of its result tree in the repository
+    trees: dict  # a result tree's name -> its folder in the repository
     exported: tuple  # the folders of each tree that hold what is imported
 
 
@@ -55,9 +55,9 @@ def load(root, name):
     trees = table["trees"]
     if not isinstance(trees, dict) or not trees:
         raise ImportRefused(f"{where}: trees names no result tree")
-    for scenario, folder in trees.items():
-        if not _NAME.fullmatch(scenario) or not isinstance(folder, str) or ".." in folder:
-            raise ImportRefused(f"{where}: trees.{scenario} is not a scenario and its folder")
+    for tree, folder in trees.items():
+        if not _NAME.fullmatch(tree) or not isinstance(folder, str) or ".." in folder:
+            raise ImportRefused(f"{where}: trees.{tree} is not a tree's name and its folder")
     exported = table["exported"]
     if not isinstance(exported, list) or not all(isinstance(f, str) and f for f in exported):
         raise ImportRefused(f"{where}: exported is not a list of folder names")
@@ -74,7 +74,7 @@ def load(root, name):
 def export(source, clone, to):
     """Write the tracked files of the source commit's result trees under `to`, which must
     not exist yet. `clone` is a local clone of the repository that holds the commit. Returns
-    `{scenario: its tree's folder under to}`."""
+    `{tree: its folder under to}`."""
     clone, to = Path(clone), Path(to)
     if to.exists():
         raise ImportRefused(f"{to} already exists; the tag is exported to a new folder")
@@ -106,4 +106,4 @@ def export(source, clone, to):
     archive.stdout.close()
     if archive.wait() != 0 or unpacked.returncode != 0:
         raise ImportRefused(f"the commit's result trees could not be exported from {clone}")
-    return {scenario: to / folder for scenario, folder in source.trees.items()}
+    return {tree: to / folder for tree, folder in source.trees.items()}

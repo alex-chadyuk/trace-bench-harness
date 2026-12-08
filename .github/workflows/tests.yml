@@ -134,8 +134,8 @@ jobs:
         run: |
           source "$CONDA/etc/profile.d/conda.sh"
           conda activate trace-bench-harness
-          tbh bench env build --root . --benchmark 0.3.0 --scenario structure
-          tbh bench env build --root . --benchmark 0.3.0 --scenario rootcause
+          tbh bench env build --root . --benchmark 0.3.0 --scenario structure-population
+          tbh bench env build --root . --benchmark 0.3.0 --scenario rootcause-case
 
       - name: Tests that need the scoring environment
         run: |
@@ -193,7 +193,7 @@ jobs:
           source "$CONDA/etc/profile.d/conda.sh"
           conda activate trace-bench-harness
           tbh env build --root . --adapter floor --memory-gib 6 --processes 4096 --minutes 30
-          tbh bench env build --root . --benchmark 0.3.0 --scenario structure
+          tbh bench env build --root . --benchmark 0.3.0 --scenario structure-population
 
       - name: The chain on the public smallest rung, against the landed numbers
         run: |

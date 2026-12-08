@@ -55,7 +55,7 @@ COPIED = ("adapters", "benchmarks", "isolation", "scoring")
 PLAN_NAME = "2026-12-03-chain-check.toml"
 
 PLAN_HEAD = """# Written by checks/chain_public.py. Not a plan of the lab's.
-scenario = "structure"
+scenario = "structure-population"
 benchmark = "{benchmark}"
 rungs = ["xs"]
 variants = ["latent"]

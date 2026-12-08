@@ -23,7 +23,7 @@ from tbharness.importer import classify, dryrun, entries, inventory, reruns, roo
 from tbharness.importer import targets as targeting
 from tbharness.importer.source import ImportRefused
 from tbharness.record import declared, formats
-from tbharness.scenarios import structure
+from tbharness.scenarios import structure_population as structure
 from tbharness.transfer import objectstore
 from tbharness.transfer.local import FolderStore
 
@@ -1103,7 +1103,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     out = earlier.tmp / "out-a"
     listed = json.loads((out / dryrun.NOT_IMPORTED).read_text())["not_imported"]
     assert [(item["reason"], item["count"]) for item in listed] == [
-        (dryrun.PER_SEQUENCE, 5),
+        (dryrun.FIRST_RULE_NOT_IMPORTED, 5),
         (rootcause.TRACE_READERS, 1),
         ("family not imported yet: unwritten", 1),
     ]
@@ -1115,7 +1115,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     assert report["benchmarking_conditions_declared"] == 2
     for arm in ARMS:
         block = declared.Block(
-            "structure", "0.3.0", "xs", "latent", "request", f"{arm}/none/frozen"
+            "structure-population", "0.3.0", "xs", "latent", "request", f"{arm}/none/frozen"
         )
         _, declaration = declared.current(out, block)
         assert declaration["conditions"] == {
@@ -1136,7 +1136,7 @@ def test_an_entry_holds_what_the_classification_names_and_reads_back(earlier):
     assert document["conditions"] == {"settings": SETTINGS, "grain": "request", "data": "whole"}
     assert document["conditions_digest"] == conditions.digest(document["conditions"])
     assert document["coordinates"] == {
-        "scenario": "structure",
+        "scenario": "structure-population",
         "entry": "floor/topology/none/frozen",
         "benchmark": "0.3.0",
         "rung": "xs",
@@ -1577,7 +1577,7 @@ def test_a_study_familys_floors_are_entries_at_their_own_conditions(earlier):
     }
     assert folders == {main["conditions_digest"], study["conditions_digest"]}
     block = declared.Block(
-        "structure", "0.3.0", "xs", "latent", "request", "floor/bigram/none/frozen"
+        "structure-population", "0.3.0", "xs", "latent", "request", "floor/bigram/none/frozen"
     )
     _, declaration = declared.current(earlier.tmp / "out-a", block)
     assert declaration["conditions_digest"] == main["conditions_digest"]
@@ -2323,3 +2323,25 @@ def test_the_imports_reruns_table_loads_and_names_forty_files():
     assert sum(len(read["files"]) for read in again["reads"]) == 40
     assert len({item["sha256"] for read in again["reads"] for item in read["files"]}) == 40
     assert manifest.is_place(f"replica:{again['replica']}", imported=True)
+
+
+def test_a_per_sequence_score_is_accounted_for_by_the_truth_rule_its_file_states(earlier):
+    """Owner's ruling, 2026-12-07: no result scored under the first per-sequence truth rule
+    is imported, and the scenario `structure-sequence` is the second rule alone. A score
+    file states `rule` for the second and nothing for the first; a rule the import does not
+    know accounts for nothing, so its file is counted by `closure`."""
+    assert dryrun.per_sequence_reason({"f1": 0.1}) == dryrun.FIRST_RULE_NOT_IMPORTED
+    assert dryrun.per_sequence_reason({"rule": dryrun.SECOND_RULE}) == dryrun.PER_SEQUENCE
+    assert dryrun.PER_SEQUENCE.startswith(rootcause.NOT_WRITTEN)
+    assert entries.SEQUENCE in dryrun.PER_SEQUENCE
+    assert dryrun.per_sequence_reason({"rule": "another-rule"}) is None
+    assert dryrun.per_sequence_reason([]) is None
+    cell = earlier.cell(0, ARMS[0])
+    _write(cell / "seqscore-second" / "seqscore.json", {"rule": dryrun.SECOND_RULE})
+    _write(cell / "seqscore-unknown" / "seqscore.json", {"rule": "another-rule"})
+    report = earlier.dry_run("rules")
+    assert report["checks"]["closure"]["count"] == 1
+    assert report["checks"]["closure"]["examples"][0].endswith("seqscore-unknown/seqscore.json")
+    listed = json.loads((earlier.tmp / "out-rules" / dryrun.NOT_IMPORTED).read_text())
+    counts = {item["reason"]: item["count"] for item in listed["not_imported"]}
+    assert counts[dryrun.FIRST_RULE_NOT_IMPORTED] == 5 and counts[dryrun.PER_SEQUENCE] == 1

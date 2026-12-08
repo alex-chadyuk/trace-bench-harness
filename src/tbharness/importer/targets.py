@@ -43,16 +43,23 @@ from . import index as indexing
 from .source import IMPORTS, ImportRefused
 
 FILE = "rootcause-targets.toml"
-SCENARIO = "rootcause"
+TREE = "rootcause"  # the earlier harness's root-cause result tree, as the import's source names it
 RESULTS = "results"
 RUN, RANK = "run", "rank"
 # An axis, and the landed score file that is a configuration's on it.
 AXES = {"case": "score-rca.json", "trace": "score-trace.json", "graph": "score-service.json"}
-# The scored object of the scenario that an axis is (plan D6).
+# An axis of the earlier tree is a scenario of this harness (owner's rulings, 2026-12-06 and
+# 2026-12-07): the score command says which truth and which scorer a result is for.
+SCENARIOS = {
+    "case": "rootcause-case",
+    "trace": "rootcause-trace",
+    "graph": "rootcause-servicegraph",
+}
+# The one scored object of each of those scenarios (plan D6).
 OBJECTS = {"case": "case-level", "trace": "per-trace", "graph": "graph"}
 TARGET, OTHER, VALIDATION = "target", "other", "validation"
 ROLES = (TARGET, OTHER, VALIDATION)
-# The grains of the root-cause scenario at version 0 (owner's ruling, 2026-12-05): an entry
+# The grains of the root-cause scenarios at version 0 (owner's ruling, 2026-12-05): an entry
 # reads the series the export bins requests into, or it reads the requests' traces.
 TIME_SERIES, REQUEST = "time-series", "request"
 GRAINS = (TIME_SERIES, REQUEST)
@@ -159,10 +166,10 @@ def _stated(classification, record):
         document = json.load(handle)
     by_class = {"setting": {}, "entry": {}}
     for name, value in document["arguments"].items():
-        kind = classify.class_of(classification, SCENARIO, document["command"], name)
+        kind = classify.class_of(classification, TREE, document["command"], name)
         if kind is None:
             raise ImportRefused(
-                f"argument {name!r} of the {SCENARIO} command {document['command']!r} is not "
+                f"argument {name!r} of the {TREE} command {document['command']!r} is not "
                 "classified; the import stops at an argument its table does not name"
             )
         if kind in by_class:
