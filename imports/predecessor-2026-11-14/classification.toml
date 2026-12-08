@@ -123,7 +123,7 @@ phase = "entry"                     # names a step, not a setting (ruled 2026-12
 probe = "entry"
 probe_arms = "entry"
 reference_cell = "entry"
-row = "entry"
+row = "setting"                     # which pairs a floor is laid over (ruled 2026-12-07; was entry)
 rows = "entry"
 series = "entry"                    # two series, two roster entries (ruled 2026-12-05; was setting)
 
@@ -488,3 +488,20 @@ differs`, beside `num_sequences`: a setting the validation read was not given. E
 entries says so in its freeze (`cells_sequences: not given to the validation read`), and its \
 conditions keep the test read's value, 0. No address moves. A version 1 adapter of the reference \
 method declares the setting and applies it to every read it makes."""
+
+# --- ruled on 2026-12-07: the five scenarios, and what a per-sequence score is ---------------
+[[review]]
+arguments = ["row", "rule", "reference_cell"]
+found = """Only `floorseq` takes `row` (450 records: `broadcast` 300, `adjacent` 150). A floor has no \
+per-sequence prediction: its type-level prediction is laid over the position pairs of a \
+reference arm's read, on every candidate pair (`broadcast`) or on neighbouring positions only \
+(`adjacent`, the bigram floor). The value changes the number, so it does not name a roster \
+entry. All 200 score files scored under the counterfactual truth rule state `rule` themselves, \
+and the 1,840 others state none. Under that rule every floor score names one reference cell, \
+`trace/core/shipped/frozen` at its grain."""
+ruled = """2026-12-07: `row` is a setting of a floor's entry in the scenario `structure-sequence`. \
+The floors' target row is `broadcast`; the bigram floor's `adjacent` row is the same roster \
+entry at other conditions, in the record and in no comparison table. No result scored under the \
+first truth rule is imported, so `rule` stays not carried: the import writes a score only if its \
+file states `forced-ok-counterfactual`. With one reference cell left, `reference_cell` names \
+what a floor was laid over and is no setting; the entry states that cell's read as a step."""

@@ -125,7 +125,8 @@ def _run_dry_run(args):
         staging = local.FolderStore(Path(args.staging))
     report = dryrun.run(importing, args.out, staging, args.now, _rescorer(args))
     print(
-        f"{report['cells']} landed cells and {report['configurations']} landed root-cause "
+        f"{report['cells']} landed cells, {report['per_sequence_scores']} per-sequence scores "
+        f"under the scenario's truth rule and {report['configurations']} landed root-cause "
         f"configurations; {report['entries']} entries written to {args.out}; "
         f"{report['score_files']['listed as not imported']} of "
         f"{report['score_files']['in the tag']} score files listed as not imported"

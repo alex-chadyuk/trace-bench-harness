@@ -30,6 +30,11 @@ a count that must be zero:
                      compared with every table that holds its row and was written from its
                      result folder, as the table's own run record says; an entry in no
                      table is counted. Every written entry is compared, landed or not
+    table parity per sequence
+                     a number of the earlier harness's per-sequence tables of the
+                     counterfactual truth rule that the per-sequence entries do not give
+                     back: a seed's value, its cut, or the five-seed summary, compared bit
+                     for bit; and a per-sequence entry whose row no such table holds
     re-scoring       a held prediction file that, scored again by the benchmark's scorer in
                      the scoring environment, does not give the landed score exactly; it is
                      asked only where the corpus's truth is held
@@ -38,6 +43,12 @@ a count that must be zero:
                      main results) whose imported entries are not at one set of conditions,
                      or whose first declaration the record refused. A control declares
                      conditions like any roster entry
+    shared reads     an entry that shares its test read with an entry of another scenario
+                     (a per-sequence result and its cell's type-level result) and does not
+                     have exactly one such entry: of that scenario, of its roster entry,
+                     benchmark version, corpus and split, stating the same read as it was
+                     recorded, at the same conditions but for the settings its own scenario
+                     adds, and with every step but the score in the same words
     controls beside methods
                      a control (a baseline that ranks, shown in a reference block beside
                      the methods' block) whose declared benchmarking conditions are not
@@ -87,10 +98,11 @@ from pathlib import Path
 from .. import canon, conditions, coords, summary
 from ..errors import Refusal
 from ..record import declared, store
+from ..scenarios import base
 from ..scenarios import structure_population as structure
 from . import entries as writing
 from . import index as indexing
-from . import inventory, reruns, rootcause
+from . import inventory, reruns, rootcause, sequence
 from .source import ImportRefused
 
 NOT_IMPORTED = "not-imported.json"
@@ -101,6 +113,7 @@ SAVED_PREDICTIONS = "saved predictions"
 STATED_BY_ONE = "a setting that a control or a method of its block states and the other does not"
 # A check that is not built for a family that is written: the dry run does not pass with one.
 ROOT_CAUSE_TABLES = "table parity of the root-cause entries"
+SEQUENCE_TABLE_COMMAND = "floorseqtable"  # wrote the earlier per-sequence tables
 TABLES = "tables"
 TABLE_COMMAND = "report"  # the earlier harness's command that wrote a comparison table
 # The axes of an earlier table that the benchmark's scorer computed, and the scored object
@@ -120,15 +133,12 @@ SUMMARY = ("n_seeds", "mean", "std", "p10", "p50", "p90")
 # score file says which: it states `rule` for the second (the counterfactual replay) and
 # nothing for the first (the recorded parent). Owner's ruling, 2026-12-07: no result under
 # the first rule is imported; the scenario `structure-sequence` is the second rule alone.
-SECOND_RULE = "forced-ok-counterfactual"
+SECOND_RULE = sequence.RULE
 FIRST_RULE_NOT_IMPORTED = (
     "a per-sequence score under the first truth rule (the score file states no rule): no "
     "result scored under that rule is imported (owner's ruling, 2026-12-07)"
 )
-PER_SEQUENCE = (
-    f"{rootcause.NOT_WRITTEN}the per-sequence scores under the truth rule {SECOND_RULE} "
-    f"(scenario {writing.SEQUENCE})"
-)
+UNKNOWN_KIND = "a per-sequence score that states the rule and that no writer of the import took"
 STUDY = "under no landed cell of the study family {folder}"
 # A string that reads as a place on a machine, a device or a host. A path of the earlier
 # repository is relative and is none of these.
@@ -288,6 +298,80 @@ def table_differences(importing, written):
     return differing, compared
 
 
+def sequence_table_differences(importing, written):
+    """`(differing, compared)` over the earlier harness's per-sequence tables of the
+    scenario's truth rule: one table a rung and variant, a row for each floor, grain and
+    row it was laid over, holding the floor's numbers and those of the reference cell it
+    was laid over, by seed and summarised. Every number of a row is compared bit for bit
+    with what the entries give: a seed's value at the metric's path in its score, and the
+    five-seed summary this harness computes. The cut of each seed is compared too. An
+    entry in no row is counted. A row's paired test is a number of no entry and is not
+    read."""
+    by_row = {}
+    for document, facts in written:
+        where = document["coordinates"]
+        if where["scenario"] != sequence.SCENARIO:
+            continue
+        key = (
+            facts["results"].partition(":")[0],
+            f"{where['rung']}/{where['variant']}",
+            f"{where['entry']}/{document['conditions']['grain']}",
+            document["conditions"]["settings"].get(sequence.ROW),
+        )
+        by_row.setdefault(key, {})[where["seed"]] = document["scores"][sequence.OBJECT]["output"]
+    differing, compared, held = [], 0, set()
+    for record in sorted((importing.tree(writing.TREE) / TABLES).glob(f"*/{writing.RUN}")):
+        if not (record / indexing.ARGUMENTS).is_file():
+            continue
+        with open(record / indexing.ARGUMENTS, encoding="utf-8") as handle:
+            document = json.load(handle)
+        given = document["arguments"]
+        if document.get("command") != SEQUENCE_TABLE_COMMAND or given.get("rule") != SECOND_RULE:
+            continue
+        with open(record / indexing.RESULTS, encoding="utf-8") as handle:
+            table_file = record.parent / json.load(handle)["tables"]
+        if not table_file.is_file():
+            differing.append(f"{record.parent.name}: the tag holds no such table")
+            continue
+        with open(table_file, encoding="utf-8") as handle:
+            rows = json.load(handle)["tables"]
+        results = _result_folder(importing, given["results_dir"])
+        family = f"{given['rung']}/{given['variant']}"
+        for row in rows:
+            sides = (
+                ("floor", (results, family, row["floor_cell"], row[sequence.ROW])),
+                ("reference", (results, family, row["reference_cell"], None)),
+            )
+            for side, key in sides:
+                what = f"{record.parent.name}: {key[2]}" + (f" ({key[3]})" if key[3] else "")
+                entries = by_row.get(key, {})
+                if sorted(entries) != sorted(row["seeds"]):
+                    differing.append(f"{what}: the table's seeds are not the entries' seeds")
+                    continue
+                held.add(key)
+                outputs = [entries[seed] for seed in row["seeds"]]
+                if side == "floor":
+                    compared += 1
+                    if not _same([output["tau"] for output in outputs], row["tau"]):
+                        differing.append(f"{what}: the cut")
+                for metric, stated in sorted(row[side].items()):
+                    compared += 1
+                    try:
+                        values = [base.number_at(output, metric, what) for output in outputs]
+                    except KeyError:
+                        differing.append(f"{what}: {metric}: a seed has no value")
+                        continue
+                    found = summary.five_seed_summary(values)
+                    if not _same(values, stated.get("values")) or not _same(
+                        [found[field] for field in SUMMARY],
+                        [stated.get(field) for field in SUMMARY],
+                    ):
+                        differing.append(f"{what}: {metric}")
+    for key in sorted(set(by_row) - held, key=str):
+        differing.append(f"{key[2]}: no per-sequence table of {key[0]} for {key[1]} holds its row")
+    return differing, compared
+
+
 def _build(importing):
     """Every landed cell of the structure tree and every landed configuration of the
     root-cause tree: `(written, reasons)`, where `written` is `[(document, facts)]` and
@@ -299,6 +383,12 @@ def _build(importing):
             written.append(writing.entry(importing, folder))
         except writing.NotImported as reason:
             reasons[folder.relative_to(importing.exported).as_posix()] = str(reason)
+    by_cell = {facts["cell"]: (document, facts) for document, facts in written}
+    for file in sequence.score_files(importing):
+        try:
+            written.append(sequence.entry(importing, file, by_cell))
+        except writing.NotImported as reason:
+            reasons[file.parent.relative_to(importing.exported).as_posix()] = str(reason)
     for row, axis, item, file in rootcause.configurations(importing):
         try:
             written.append(rootcause.entry(importing, row, axis, item, file))
@@ -308,13 +398,13 @@ def _build(importing):
 
 
 def per_sequence_reason(score):
-    """Why a per-sequence score, given as the score file's own document, is in no entry: by
-    the truth rule it states. A rule this import does not know accounts for nothing."""
+    """Why a per-sequence score, given as the score file's own document, is in no entry: it
+    states no truth rule, so it was scored under the first one. A score that states a rule
+    is the per-sequence writer's to take or to refuse with a reason; nothing else accounts
+    for it."""
     if not isinstance(score, dict):
         return None
-    if "rule" not in score:
-        return FIRST_RULE_NOT_IMPORTED
-    return PER_SEQUENCE if score["rule"] == SECOND_RULE else None
+    return FIRST_RULE_NOT_IMPORTED if "rule" not in score else None
 
 
 def _reason(path, tree, importing, cell_reasons, imported_cells):
@@ -325,6 +415,8 @@ def _reason(path, tree, importing, cell_reasons, imported_cells):
     if tree != writing.TREE:
         return cell_reasons.get(Path(path).parent.as_posix())
     if Path(path).name == writing.PER_SEQUENCE_FILE:
+        if Path(path).parent.as_posix() in cell_reasons:
+            return cell_reasons[Path(path).parent.as_posix()]
         with open(importing.exported / path, encoding="utf-8") as handle:
             return per_sequence_reason(json.load(handle))
     for parent in Path(path).parents:
@@ -562,7 +654,14 @@ def run(importing, out, staging, now, rescore):
             unstable.append(facts["cell"])
         where = document["coordinates"]
         grain = document["conditions"]["grain"]
-        key = (facts["results"], where["rung"], where["variant"], where["entry"], grain)
+        key = (
+            where["scenario"],
+            facts["results"],
+            where["rung"],
+            where["variant"],
+            where["entry"],
+            grain,
+        )
         groups.setdefault(key, set()).add(folder_digest)
     check("digest", unstable, len(landed))
     check(
@@ -649,11 +748,20 @@ def run(importing, out, staging, now, rescore):
     ]
     differing, numbers = table_differences(importing, of_structure)
     check("table parity", differing, numbers)
-    not_run_yet = [ROOT_CAUSE_TABLES] if len(of_structure) < len(written) else []
-    # a landed cell is the structure tree's; a landed configuration the root-cause tree's
+    scenarios = {document["coordinates"]["scenario"] for document, _ in written}
+    not_run_yet = [ROOT_CAUSE_TABLES] if scenarios & set(rootcause.SCENARIOS.values()) else []
+    differing, numbers = sequence_table_differences(importing, written)
+    check("table parity per sequence", differing, numbers)
+    # a landed cell is the structure tree's; a landed configuration the root-cause tree's;
+    # a per-sequence score is a file of its own under a cell
     of_root_cause = f"{importing.source.trees[rootcause.TREE]}/"
-    configurations = len(written) - len(of_structure)
+    per_sequence = len(sequence.score_files(importing))
+    configurations = sum(
+        d["coordinates"]["scenario"] in rootcause.SCENARIOS.values() for d, _ in written
+    )
     configurations += sum(cell.startswith(of_root_cause) for cell in cell_reasons)
+    faults, shared = sequence.shared_read_faults(written)
+    check("shared reads", faults, shared)
     differing, rescored = rescoring_differences(written, rescore)
     check("re-scoring", differing, len(rescored))
     not_shown, files = rerun_files_not_shown(written, dict(compared), rescored, differing)
@@ -681,8 +789,9 @@ def run(importing, out, staging, now, rescore):
     report = {
         "import": importing.source.name,
         "commit": importing.source.commit,
-        "cells": len(written) + len(cell_reasons) - configurations,
+        "cells": len(written) + len(cell_reasons) - configurations - per_sequence,
         "configurations": configurations,
+        "per_sequence_scores": per_sequence,
         "entries": len(landed),
         "benchmarking_conditions_declared": len(declarations),
         "score_files": {

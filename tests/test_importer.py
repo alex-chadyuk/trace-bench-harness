@@ -304,7 +304,9 @@ def test_this_repositorys_import_names_a_full_commit_and_classifies_with_known_c
     # version 0; of the root-cause arguments, the series and the phase name the entry and a
     # step, and what the export adds is mechanics. No item is open
     assert classify.open_questions(table) == []
-    assert table["review"][-1]["arguments"] == ["cells_sequences"]
+    # the ruling of 2026-12-07: `row` is a setting of a floor's per-sequence entry
+    assert table["review"][-1]["arguments"] == ["row", "rule", "reference_cell"]
+    assert classify.class_of(table, "structure", "floorseq", "row") == "setting"
     assert table["fixed"] == {
         "structure.prepare": {"grain": "session"},
         "structure.pretrain": {"grain": "session"},

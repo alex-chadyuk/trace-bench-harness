@@ -137,9 +137,15 @@ Measured over every per-sequence score record of the tag on 2026-12-06.
 | Reference method and its baselines (`seqscore`) | 1,590 | In 1,560 the folder of the test read is the one their cell's type-level score names. In 30 only the last folder name is the same: those read a copy of the read |
 | Floors (`floorseq`) | 450 | No read of their own: the record names the floor's own test read, and the read and the cell of the reference arm it was laid over |
 
-Of the 50 second-rule records of the reference method, 30 are the ones that match by folder
-name only. Under the ruled form a folder's name is no link, so those need a link the earlier
-harness recorded (a hash) before they are written.
+Measured again with the writer on 2026-12-07: none of the 50 second-rule score runs of the
+reference method names a folder that a run of the corpus recorded writing to. All 50 read a
+copy (the 30 above under one folder name, the other 20 under the name their cell's
+type-level score also names). A folder's name is no link, so all 50 are tied by what a read
+itself names: the one test read of the corpus whose cut arguments name the cell, the form
+already ruled for a type-level score that read a copy; and the score file states the hash
+of the model, which must be the one that read states. The floors' 150 are tied by a tracked
+path (their own test read's record) and by folders that runs recorded writing to (the
+reference's score, the truth).
 
 In root cause the two rankings of a sample-graph arm are two reads already: the case-level
 rank step and the per-trace rank step are different commands at different trace selections.
@@ -225,8 +231,19 @@ re-scoring and name one roster entry per scenario for the fresh run.
   cell is an entry of `structure-population`; a root-cause configuration is one of
   `rootcause-case`, `-trace` or `-servicegraph` by the axis of the targets table.
 - **The first rule's 1,840 score files** are listed as not imported under the ruling.
+- **The 200 entries of `structure-sequence`,** each built on the walk of its cell's
+  type-level entry, with the checks `shared reads` and `table parity per sequence`
+  ([the import](import.md), *Structure per sequence*). `row` is classified a setting.
 
-Not built: the entries of `structure-sequence` (200 score files) and the check `shared
-reads`; the entries of `rootcause-trace` and `rootcause-servicegraph`; reference records and
+**How `shared reads` reads the accepted form.** The proposal said that entries which state
+the same test read must be in different scenarios and name one roster entry. At the tag one
+read writes several cells (two cuts of an arm; both floors), so several roster entries of
+one scenario state one read, and a floor has two per-sequence entries on one read, one a
+row. The check is therefore asked of each entry that shares a read: it must have exactly
+one entry of the other scenario, of its roster entry, benchmark version, corpus and split,
+that states the same read as recorded, at its conditions but for the settings its scenario
+adds, and with every step but the score in the same words. That wording is the agent's.
+
+Not built: the entries of `rootcause-trace` and `rootcause-servicegraph`; reference records and
 benchmarking-condition chains under the new names beyond what the dry run declares; the port
 of the second rule.

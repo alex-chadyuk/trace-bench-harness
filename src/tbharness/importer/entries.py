@@ -1132,5 +1132,21 @@ def entry(importing, cell_folder):
         },
         "from_rerun": from_rerun,
         "not_ruled_to_differ": sorted(set(differs) - set(importing.table["validation"]["differs"])),
+        # the walk itself, for an entry of another scenario that states the same test read
+        # (`sequence`): the files read, the read, and the runs whose time the entry spent
+        "walk": {
+            "reading": reading,
+            "corpus_folder": corpus_folder,
+            "test": test,
+            "score": score_step,
+            "spent": [
+                *(run for _, run, _ in training_steps),
+                validation,
+                *pulls,
+                scoring,
+                freeze_run,
+                test,
+            ],
+        },
     }
     return document, facts
