@@ -171,14 +171,92 @@ def test_an_entry_that_reads_traces_carries_no_bin_width(earlier):
     assert document["conditions"] == {"settings": {}, "grain": "request", "data": "whole"}
 
 
-def test_a_control_is_an_entry_and_sets_no_benchmarking_conditions(earlier):
-    """Owner's word, 2026-12-05: the control entries are baselines and are reported apart."""
+def test_a_control_declares_benchmarking_conditions_like_any_roster_entry(earlier):
+    """Owner's ruling, 2026-12-06: a control that ranks declares benchmarking conditions, at
+    most one set per entry and block. What keeps its row out of the methods' block is the
+    kind of entry it is."""
+    earlier.rootcause()
     earlier.rootcause("control/rule")
     _, facts = _entry(earlier, "control/rule")
-    assert facts["main_results"] is False
+    assert facts["main_results"] is True
+    assert rootcause.is_control("control/rule") and not rootcause.is_control("rca/y")
     report = earlier.dry_run("a")
-    assert _counts(report) == dict.fromkeys(report["checks"], 0) and report["entries"] == 15
-    assert report["benchmarking_conditions_declared"] == 2  # the two floors, and no control
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) and report["entries"] == 20
+    # the two floors, the method and the control
+    assert report["benchmarking_conditions_declared"] == 4
+    block = declared.Block("rootcause", "0.3.0", "xs", "latent", "time-series", "control/rule")
+    _, declaration = declared.current(earlier.tmp / "out-a", block)
+    assert declaration["conditions"] == {
+        "settings": {"bin_width_s": 30},
+        "grain": "time-series",
+        "data": "whole",
+    }
+    # the control is held against the method of its block, and states what it states
+    assert report["checks"]["controls beside methods"] == {"count": 0, "of": 1, "examples": []}
+    assert report["reported"][dryrun.STATED_BY_ONE] == {"pairs": 0, "examples": []}
+
+
+def test_a_control_beside_no_method_at_its_grain_is_counted(earlier):
+    earlier.rootcause("rca/spans", grain="request")
+    earlier.rootcause("control/rule")
+    found = earlier.dry_run("a")["checks"]["controls beside methods"]
+    assert (found["count"], found["of"]) == (1, 1)
+    assert "control/rule" in found["examples"][0]
+    assert "no method of its table and variant is declared at its grain" in found["examples"][0]
+
+
+def _declared(entry, grain="request", rung="xs", **settings):
+    block = declared.Block("rootcause", "0.3.0", rung, "latent", grain, entry)
+    return block, {"settings": settings, "grain": grain, "data": "whole"}
+
+
+def test_a_control_is_held_to_the_settings_of_the_methods_of_its_block():
+    """The grain, the export's bin, and which traces are read and how many: a control whose
+    declared conditions differ there from a method it is shown beside is counted."""
+    same = dict(
+        [
+            _declared("control/trace-earliest", select="window", cap=500),
+            _declared("rca/trace", select="window", cap=500, reading="hop0"),
+            _declared("rca/series", grain="time-series", bin_width_s=30),
+            _declared("control/rule", grain="time-series", bin_width_s=30),
+        ]
+    )
+    assert dryrun.control_differences(same) == ([], 2, [])
+
+    def differing(*changed):
+        found, controls, _ = dryrun.control_differences(same | dict(changed))
+        assert controls == 2
+        return found
+
+    (cap,) = differing(_declared("rca/trace", select="window", cap=0, reading="hop0"))
+    assert "control/trace-earliest" in cap and "cap is 500, and 0 for rca/trace" in cap
+    (select,) = differing(_declared("control/trace-earliest", select="post-nonok", cap=500))
+    assert "select is 'post-nonok', and 'window' for rca/trace" in select
+    (width,) = differing(_declared("control/rule", grain="time-series", bin_width_s=60))
+    assert "control/rule" in width and "bin_width_s is 60, and 30 for rca/series" in width
+    # written forms are compared, so 500 is not 500.0
+    assert len(differing(_declared("rca/trace", select="window", cap=500.0))) == 1
+    # a method of another rung, or of another grain, is not one the control is shown beside
+    assert differing(_declared("rca/other", rung="s", select="window", cap=1)) == []
+    assert differing(_declared("rca/other", grain="time-series", bin_width_s=30, cap=1)) == []
+
+
+def test_a_setting_only_one_of_the_two_states_is_reported_and_not_counted():
+    """A method that reads the exported spans takes no trace selection: there is no value
+    to compare with the control's, and the pair is shown."""
+    stated = dict(
+        [
+            _declared("control/trace-earliest", select="window", cap=500),
+            _declared("rca/spans"),
+        ]
+    )
+    differing, controls, by_one = dryrun.control_differences(stated)
+    assert (differing, controls) == ([], 1)
+    assert by_one == [
+        "control/trace-earliest in the latent · request block of rootcause · 0.3.0 · xs: "
+        f"{name}, beside rca/spans (stated by control/trace-earliest alone)"
+        for name in ("select", "cap")
+    ]
 
 
 def test_two_arms_of_a_corpus_share_its_export(earlier):
