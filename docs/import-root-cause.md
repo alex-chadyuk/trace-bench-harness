@@ -700,6 +700,25 @@ view beside the labelled cases.
 `control/trace-earliest` declares benchmarking conditions in this scenario too, and
 `controls beside methods` holds them against the arms of its block.
 
+**On the tag, 2026-12-08,** on the laptop, with the 150 rankings among the held files, the
+root-cause truth of all 25 corpora held for the case level and that of rung xs for the
+per-trace scorer: all 150 are written and all 150 land, so 1,995 entries land in all.
+`not walked` is 0 of 2,805. `re-scoring` is 0 of 775: the 735 case-level rankings and the 40
+per-trace rankings of rung xs each give their landed score exactly, the per-trace ones as
+the rows of their arm's readings. The per-trace rankings of rungs s, m, l and xl (110
+files) are not scored again here: on the laptop a medium-rung file takes over a minute,
+which is work for a host in the cloud. 30 more first benchmarking conditions are declared
+(eight roster entries on three rungs and three on two more), 228 in all, and
+`benchmarking conditions` is 0 of 228; `one conditions` is 0 of 399 and `digest` 0 of 1,995.
+`controls beside methods` is 0 of 13: the earliest-error control on five rungs of this
+scenario, beside the seven arms at xs, s and m and the two that landed at l and xl, with
+the eight of before. 2,905 of the 6,395 landed score files are in an entry and 1,870 are
+listed as not imported (1,840 under the first per-sequence rule and the 30 of the graph
+axis). The counts that are not zero are the ones of before, for the same reasons
+(`inventory` 1,620 of 4,525, `landing` 810, `closure` 1,620: the TRACE family's files of
+rungs m, l and xl are not staged on the laptop; `re-runs` 40 of 40: no structure truth
+held). An entry of this scenario is 10 to 108 kB: it carries a score file of up to 18 rows.
+
 **Not written yet,** and listed by the dry run with that reason:
 
 - the 30 graph-axis configurations of CausalRCA (ruled: an entry for each of the four test

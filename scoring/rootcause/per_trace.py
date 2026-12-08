@@ -41,7 +41,9 @@ def readings_of(ranking):
     listed = ranking["readings"] if "readings" in ranking else FIRST_READINGS
     unknown = [reading for reading in listed if reading not in READING_KEYS]
     if unknown or not listed:
-        raise ValueError(f"the ranking lists the readings {list(listed)}; known: {sorted(READING_KEYS)}")
+        raise ValueError(
+            f"the ranking lists the readings {list(listed)}; known: {sorted(READING_KEYS)}"
+        )
     return tuple(listed)
 
 
