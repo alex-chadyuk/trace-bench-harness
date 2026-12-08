@@ -40,7 +40,7 @@ def _configuration(earlier, name, seed):
 
 def _entry(earlier, name="rca/y", seed=1):
     importing, one = _configuration(earlier, name, seed)
-    return rootcause.entry(importing, *one)
+    return rootcause.entry(importing, *one, {})
 
 
 def test_a_published_arms_entries_are_written_and_every_count_is_zero(earlier):

@@ -728,8 +728,9 @@ under either interpreter.
 
 The five scenarios the owner ruled on 2026-12-06 in place of two are named since
 2026-12-07 ([five scenarios](five-scenarios.md)), and every entry the import writes sits
-under one of the five names. Root cause: the entries of the arms that read traces (the
-seven sample-graph arms and the earliest-error control, per case and per trace), the
-service graph of CausalRCA, the reference rows, and the comparison with the earlier
+under one of the five names. Root cause: the per-trace entries of the arms that read traces
+(the seven sample-graph arms and the earliest-error control; their case-level entries are
+written since 2026-12-07, [root cause](import-root-cause.md)), the service graph of
+CausalRCA, the reference rows, and the comparison with the earlier
 root-cause tables, which the dry run names as not run yet. No entry is proposed, and nothing is written under `record/`, before
 every family is written and every check passes on a host that holds every file.

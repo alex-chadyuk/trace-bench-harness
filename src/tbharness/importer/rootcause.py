@@ -14,11 +14,26 @@ record states the SHA-256 of the export record it read. Each record also names t
 the one before it, but as a path on the machine that ran it, absolute in half of the tree,
 so the folder is not the link here: the one record of the corpus with the stated hash is.
 
-One family is written: **the published methods and the rule control at the case level**, each
-with the one configuration it landed, at values the earlier code fixes. Such a result chose
-nothing on validation and the earlier harness wrote no freeze for it: its entry states
-`freeze: null` (owner's ruling, 2026-12-05). A configuration of another family is listed as
-not imported, with that as its reason.
+Two families are written, both at the case level (the scenario `rootcause-case`).
+
+**The published methods and the rule control,** each with the one configuration it landed,
+at values the earlier code fixes. Such a result chose nothing on validation and the earlier
+harness wrote no freeze for it: its entry states `freeze: null` (owner's ruling,
+2026-12-05).
+
+**The arms that read traces:** the seven sample-graph arms and the earliest-error control,
+each with every configuration the targets table names for it (a reading, with or without
+the subtraction of the ranking before the fault). A sample-graph arm reads a trained model
+through a cell of the structure tree: its rank record names that cell and states the hash
+of the freeze file that fixed the cell's values and cut. The entry's freeze is therefore
+the freeze of that cell's type-level entry, found by the hash, and the entry states the
+cell's training, validation and freeze steps before its own export, rank and score steps.
+A subtracted ranking names, by hash, the rank record of the ranking before the fault; that
+run is a step of the entry. The earliest-error control reads no model and has no freeze.
+An entry's conditions are the settings the targets table gives its configuration; the cell
+it reads, and that cell's conditions digest, are in its unscored block.
+
+A configuration of another family is listed as not imported, with that as its reason.
 
 The grain of a root-cause entry is the targets table's (owner's ruling, 2026-12-05):
 `time-series` for an entry that reads the series the export bins requests into, `request`
@@ -38,6 +53,7 @@ field in neither stops the import.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import math
 from pathlib import Path
@@ -70,9 +86,15 @@ AGGREGATION = "aggregation"  # a score record states one where a case has severa
 NOT_WRITTEN = "family not imported yet: "
 GRAPH_AXIS = f"{NOT_WRITTEN}the graph axis"
 TRACE_READERS = (
-    f"{NOT_WRITTEN}the arms that read traces at the settings of an axis (the sample-graph "
-    "arms and the earliest-error control)"
+    f"{NOT_WRITTEN}the arms that read traces, per failed trace (the sample-graph arms and "
+    "the earliest-error control)"
 )
+TRACE_CASE = "arms that read traces"  # the family, at the case level
+PRE = "pre_record"  # how a subtracted ranking names the ranking before the fault
+CHOSEN_IN = "structure-population"  # where a sample-graph arm's values and cut were chosen
+# The steps of a structure cell's entry that an arm reading that cell's model states too.
+CELL_STEPS = ("prepare", "training", "validation-read", "validation-pull", "validation-scoring")
+CELL_STEPS += ("freeze",)
 # What becomes of each field of a rank record's results.
 RANK_UNSCORED = (
     "code",
@@ -86,8 +108,31 @@ RANK_UNSCORED = (
     "n_runs_per_case",
     "n_unranked_cases",
     "ranking_file",
+    # ... and of an arm that reads traces
+    "layout",  # the values of the cell it reads, where the record restates them
+    "max_len",
+    "n_cases_no_pre",
+    "n_rows_read",
+    "n_traces_probed",
+    "n_traces_window",
+    "nonok_outcomes",
+    "pre_starts",
+    "runner_reused",  # whether the probe's work files were another configuration's
+    "work_files_sha256",
 )
 RANK_ELSEWHERE = (
+    "axis",  # the scenario
+    "cap",  # a setting
+    "freeze",  # the entry's freeze, by the hash on the step; its path is a local one
+    "model_dir",  # a local path: the model is named by its hash, on the step
+    "phase",  # names the step
+    PRE,  # the link to the ranking before the fault, on the step
+    "probe_arms",  # the arms one probe served: names entries
+    "reading",  # a setting
+    "runner",  # carried by its plain fields, below
+    "seed",
+    "select",  # a setting
+    "subtract",  # a setting
     "arm",  # the entry's name
     "cases",  # per-case diagnostics: in the tracked record, named among the sources
     "corpus_id",
@@ -164,6 +209,50 @@ EXPORT_ELSEWHERE = (
 # How a rank record says its rung followed the one below. The ledger's own entry, where the
 # record embeds it, is a note of the earlier harness and stays in the tracked record.
 STAGING_UNSCORED = ("form", "path", "previous_rung", "results_sha256", "rung")
+# What a sample-graph arm's probe says of itself, in its rank record.
+RUNNER_UNSCORED = (
+    "N",
+    "c",
+    "cell",
+    "cells",
+    "column",
+    "g",
+    "max_len",
+    "n_rows_read",
+    "n_traces_candidates",
+    "n_traces_probed",
+    "n_traces_window",
+    "noise",
+    "path",
+    "probe",
+    "seed_stream",
+    "seq2cause_version",
+    "tau",
+    "taus",
+    "tok_pos",
+    "vocab_size",
+)
+RUNNER_ELSEWHERE = (
+    "arm",
+    "cap",
+    "corpus_id",
+    "device",  # where it ran: never in an entry
+    "freeze_corpus_id",
+    "freeze_sha256",  # on the step
+    "machine",
+    "model_sha256",  # on the step
+    "numpy",
+    "phase",
+    "probe_wall_clock_s",
+    "python",
+    "seed",
+    "select",
+    "seq2cause_file",  # a local path
+    "seq2causebench_commit",
+    "seq2causebench_file",  # a local path
+    "torch",
+    "wall_clock_s",
+)
 STAGING_ELSEWHERE = ("entry",)
 STEP_HASHES = {
     "test-read": ("export_record_sha256", "ranking_sha256"),
@@ -193,9 +282,36 @@ def is_control(name):
 
 def family_of(row, axis, item):
     """The family a landed configuration belongs to, or why none is written for it yet."""
-    if axis == "case" and not item["settings"] and "trace" not in row:
-        return PUBLISHED
+    if axis == "case":
+        return PUBLISHED if not item["settings"] and "trace" not in row else TRACE_CASE
     raise writing.NotImported(GRAPH_AXIS if axis == "graph" else TRACE_READERS)
+
+
+def _cell_read(importing, ranked, by_cell, where, what):
+    """The type-level entry of the structure cell a sample-graph arm reads: `(document,
+    facts)`. The rank record names the cell and states the hash of the freeze file; the
+    cell's entry is the one of the corpus, among the written ones, whose freeze file has
+    that hash. A path is no link here: the record states the freeze's as a local one."""
+    cell, stated = ranked["code"]["cell"], ranked["freeze"]["sha256"]
+    name, _, grain = cell.rpartition("/")
+    tree = importing.tree(writing.TREE)
+    found = []
+    for document, facts in by_cell.values():
+        coordinates = document["coordinates"]
+        if (
+            coordinates["scenario"] == CHOSEN_IN
+            and coordinates["entry"] == name
+            and document["conditions"]["grain"] == grain
+            and all(coordinates[field] == where[field] for field in ("rung", "variant", "seed"))
+            and _sha(tree / document["freeze"]["path"]) == stated
+        ):
+            found.append((document, facts))
+    if len(found) != 1:
+        raise writing.NotImported(
+            f"{what}: {len(found)} entries of {cell} on its corpus have a freeze file with "
+            "the hash its rank record states"
+        )
+    return found[0]
 
 
 def configurations(importing):
@@ -213,14 +329,23 @@ def configurations(importing):
     ]
 
 
-def _record(importing, reading, corpus_folder, command, digest, what):
+def _record(importing, reading, corpus_folder, command, digest, what, wrote=None):
     """The one record of a corpus, of one command, whose `results.json` has the SHA-256 that
-    another record states for it."""
+    another record states for it. Two runs of a deterministic step write the same bytes, so
+    the hash may be that of several records: the one meant is then the one that recorded
+    writing to the folder `wrote`, which the record that states the hash also names."""
     found = [
-        folder
-        for folder, recorded, _ in importing.records(corpus_folder)
+        (folder, arguments)
+        for folder, recorded, arguments in importing.records(corpus_folder)
         if recorded == command and importing.results_hash(folder) == digest
     ]
+    if len(found) > 1 and isinstance(wrote, str):
+        found = [
+            (folder, arguments)
+            for folder, arguments in found
+            if str(arguments.get("output_folder")).rstrip("/") == wrote.rstrip("/")
+        ]
+    found = [folder for folder, _ in found]
     if len(found) != 1:
         raise writing.NotImported(
             f"{what}: {len(found)} {command} records of the corpus have the hash it states"
@@ -228,10 +353,11 @@ def _record(importing, reading, corpus_folder, command, digest, what):
     return reading.run(found[0])
 
 
-def entry(importing, row, axis, item, score_file):
+def entry(importing, row, axis, item, score_file, by_cell):
     """The format-0 entry of one landed configuration, with what the checks need beside it:
-    `(document, facts)`. Raises `NotImported`, with the reason, for a configuration that is
-    not imported."""
+    `(document, facts)`. `by_cell` holds the written type-level entries of the structure
+    tree, `{a cell's path: (document, facts)}`, for an arm that reads a cell's model. Raises
+    `NotImported`, with the reason, for a configuration that is not imported."""
     tree = importing.tree(TREE)
     reading = writing.Reading(importing.exported)
     folder = score_file.parent
@@ -282,15 +408,92 @@ def entry(importing, row, axis, item, score_file):
         writing._agree(
             f"{what}: {name} at the rank record", given.get("entry", {}).get(name), value
         )
-    writing._agree(
-        f"{what}: the settings of its rank record", given.get("setting", {}), item["settings"]
-    )
+    reads_model = isinstance(ranked.get("runner"), dict)
+    if family == PUBLISHED:
+        writing._agree(
+            f"{what}: the settings of its rank record", given.get("setting", {}), item["settings"]
+        )
+    else:
+        # a record may be silent on a setting the targets table states (the first arms
+        # landed before the arguments existed); what it states must be the table's value
+        for name, value in sorted(given.get("setting", {}).items()):
+            writing._agree(f"{what}: {name} at its rank record", value, item["settings"].get(name))
     for kind in ("chosen", "cut", "freeze", "sweep"):
-        if given.get(kind):
+        if given.get(kind) and not (kind == "freeze" and reads_model):
             raise writing.NotImported(
                 f"{what}: its rank record carries {sorted(given[kind])}, which an entry that "
                 "chose nothing on validation does not"
             )
+    if (family == PUBLISHED or is_control(row["name"])) and reads_model:
+        raise writing.NotImported(f"{what}: its rank record states a probe of a model")
+
+    # the structure cell a sample-graph arm reads: its freeze, its training and validation
+    freeze, cell_steps, cell_spent, planned, reads = None, [], [], "no budget stated", None
+    read_hashes = {name: ranked[name] for name in STEP_HASHES["test-read"]}
+    if reads_model:
+        runner = ranked["runner"]
+        where = {"rung": rung, "variant": variant, "seed": seed}
+        home, home_facts = _cell_read(importing, ranked, by_cell, where, what)
+        walk = home_facts["walk"]
+        model = walk["test"].results[writing.MODEL_HASH]
+        writing._agree(f"{what}: the model its probe read", runner["model_sha256"], model)
+        writing._agree(
+            f"{what}: the freeze its probe read",
+            runner["freeze_sha256"],
+            ranked["freeze"]["sha256"],
+        )
+        writing._agree(
+            f"{what}: the chosen values of its probe",
+            {"context": runner["c"], "particles": runner["N"], "guidance": runner["g"]},
+            home["freeze"]["chosen"],
+        )
+        cut = home["freeze"]["cut"]
+        # one probe may serve several arms: it then states a cut for each cell it read
+        cell = ranked["code"]["cell"]
+        if "taus" in runner:
+            if cell not in runner["taus"]:
+                raise writing.NotImported(f"{what}: its probe states no cut for {cell}")
+            stated_cut = runner["taus"][cell]
+        else:
+            writing._agree(f"{what}: the cell of its probe", runner["cell"], cell)
+            stated_cut = runner["tau"]
+        writing._agree(
+            f"{what}: the cut of its probe",
+            writing._number(stated_cut),
+            None if cut is None else cut["value"],
+        )
+        freeze = copy.deepcopy(home["freeze"])
+        cell_steps = [copy.deepcopy(s) for s in home["steps"] if s["step"] in CELL_STEPS]
+        cell_spent = walk["spent"][:-1]  # every run of the cell's walk but its own test read
+        planned = copy.deepcopy(home["budget"]["planned"])
+        dropped = {f"{home_facts['cell']}/{name}" for name in writing.SCORE_FILES[writing.TREE]}
+        reading.files |= {p: d for p, d in walk["reading"].files.items() if p not in dropped}
+        read_hashes |= {writing.MODEL_HASH: model, "freeze_sha256": ranked["freeze"]["sha256"]}
+        reads = {
+            "scenario": CHOSEN_IN,
+            "cell": ranked["code"]["cell"],
+            "conditions_digest": home["conditions_digest"],
+            "probe": _carried(runner, RUNNER_UNSCORED, RUNNER_ELSEWHERE, f"{what}: its probe"),
+        }
+    # the ranking before the fault, which a subtracted ranking names by hash
+    before = None
+    if ranked.get(PRE) is not None:
+        before = _record(
+            importing,
+            reading,
+            corpus_folder,
+            RANK,
+            ranked[PRE]["sha256"],
+            f"{what}: the ranking before the fault",
+        )
+        importing.by_class(TREE, before)
+        writing._agree(f"{what}: the arm of that ranking", before.results["arm"], ranked["arm"])
+        read_hashes |= {"pre_record_sha256": ranked[PRE]["sha256"]}
+    writing._agree(
+        f"{what}: whether it subtracts",
+        before is not None,
+        item["settings"].get("subtract", "none") != "none",
+    )
 
     # the export the rank record states the hash of
     export = _record(
@@ -300,6 +503,7 @@ def entry(importing, row, axis, item, score_file):
         EXPORT,
         ranked["export_record_sha256"],
         f"{what}: the export",
+        given.get("provenance", {}).get("export_record"),
     )
     exporter = export.results["exporter"]
     writing._agree(f"{what}: the corpus of its export", export.results["corpus_id"], corpus)
@@ -324,7 +528,7 @@ def entry(importing, row, axis, item, score_file):
             TREE,
             "test-read",
             rank,
-            {name: ranked[name] for name in STEP_HASHES["test-read"]},
+            read_hashes,
         ),
         writing.step_of(
             importing,
@@ -334,7 +538,19 @@ def entry(importing, row, axis, item, score_file):
             {name: scored[name] for name in STEP_HASHES["score"] if name in scored},
         ),
     ]
+    if before is not None:
+        steps.append(
+            writing.step_of(
+                importing,
+                TREE,
+                "pre-read",
+                before,
+                {"ranking_sha256": before.results["ranking_sha256"]},
+            )
+        )
+    steps = cell_steps + steps
     steps.sort(key=lambda step: step["started"])  # stable: equal starts keep the order above
+    spent = [*cell_spent, export, rank, *([before] if before is not None else []), score_step]
     entry_conditions = {"settings": settings, "grain": row["grain"], "data": conditions.WHOLE}
     document = {
         "format": 0,
@@ -365,12 +581,12 @@ def entry(importing, row, axis, item, score_file):
             "benchmark_version": exporter["corpus_tool_version"],
             "dataset_revision": revisions[0][1] if len(revisions) == 1 else None,
         },
-        "freeze": None,
+        "freeze": freeze,
         "test_read_started": rank.meta["started"],
         "budget": {
-            "planned": "no budget stated",
+            "planned": planned,
             "actual": {
-                "amount": math.fsum(run.meta["wall_clock_s"] for run in (export, rank, score_step)),
+                "amount": math.fsum(run.meta["wall_clock_s"] for run in spent),
                 "unit": "seconds",
             },
         },
@@ -404,6 +620,8 @@ def entry(importing, row, axis, item, score_file):
         },
         "supersedes": None,
     }
+    if reads is not None:
+        document["unscored"]["reads"] = reads
     document["imported_from"]["records"] = reading.records()
     is_target = item["is"] == targets.TARGET
     facts = {
