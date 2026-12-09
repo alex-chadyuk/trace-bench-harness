@@ -212,8 +212,10 @@ proposed.** On the case axis each reading has a ranking and a score file of its 
 is an entry. Per trace it is otherwise: one run of an arm ranks every failed trace under
 every reading, and one score file holds the readings as rows (`rca/<arm>/hop0`, `/hop1`, and
 `/source` for the five context arms). **One per-trace entry per roster entry, at the
-target's conditions.** Its score is the score file, carried whole, as every imported score
-is. Its number in a table is the row of the target reading, `hop0`, which 95 of the 125
+target's conditions.** Its score is the score file, carried as every imported score is
+(whole, as ruled that day; since the owner's ruling of 2026-12-08, but for a field the
+import names as deprecated, and none is named in a per-trace score file). Its number in a
+table is the row of the target reading, `hop0`, which 95 of the 125
 score records of the seven arms name as primary (the other 30, of the first two arms, name
 none). The rows of the other readings are in the carried file and are no entries: nothing
 was scored separately for them, and a score file in two entries is what `closure` counts as
@@ -361,7 +363,7 @@ same day.
    neither a reading of the file's arm, a broadcast row, nor a named reference; at two
    copies of one corpus that differ outside the window fields; and at two copies of one
    context length that differ at all. The reference record lists the score files it was read
-   from, by path and hash. The score files stay whole in their entries, so `closure` does
+   from, by path and hash. The score files stay in their entries, so `closure` does
    not change.
 
 5. **In a table, a reference block stands beside the headline block.** Every root-cause
@@ -400,7 +402,7 @@ same day.
 
 Accepted, and not built yet. A reference record's path names its scenario, and the five
 names are ruled since 2026-12-07 ([five scenarios](five-scenarios.md)): the record is kept
-by scenario. The per-trace score files are carried whole in the
+by scenario. The per-trace score files are carried in the
 per-trace entries of the seven arms either way.
 
 ## The owner's word for the entry writer (2026-12-05)

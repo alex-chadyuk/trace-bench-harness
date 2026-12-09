@@ -49,6 +49,13 @@ a count that must be zero:
                      benchmark version, corpus and split, stating the same read as it was
                      recorded, at the same conditions but for the settings its own scenario
                      adds, and with every step but the score in the same words
+    deprecated fields
+                     an entry that holds, at any depth, a field of a name the import never
+                     carries: a count under the earlier harness's first per-sequence truth
+                     rule, which is deprecated, or the block that compares that rule's truth
+                     with the counterfactual replay's. A score file is carried but for the
+                     fields the import names as deprecated, each listed in the entry's
+                     unscored block
     controls beside methods
                      a control (a baseline that ranks, shown in a reference block beside
                      the methods' block) whose declared benchmarking conditions are not
@@ -131,12 +138,14 @@ TABLE_AXES = {
 SUMMARY = ("n_seeds", "mean", "std", "p10", "p50", "p90")
 # A per-sequence score is scored against one of two truths the earlier harness had, and its
 # score file says which: it states `rule` for the second (the counterfactual replay) and
-# nothing for the first (the recorded parent). Owner's ruling, 2026-12-07: no result under
-# the first rule is imported; the scenario `structure-sequence` is the second rule alone.
+# nothing for the first (the recorded parent). Owner's rulings, 2026-12-07 and 2026-12-08:
+# the first rule is deprecated and no result under it is imported; the scenario
+# `structure-sequence` is the second rule alone.
 SECOND_RULE = sequence.RULE
 FIRST_RULE_NOT_IMPORTED = (
-    "a per-sequence score under the first truth rule (the score file states no rule): no "
-    "result scored under that rule is imported (owner's ruling, 2026-12-07)"
+    "a per-sequence score under the first truth rule (the score file states no rule): the "
+    "rule is deprecated and no result scored under it is imported (owner's rulings, "
+    "2026-12-07 and 2026-12-08)"
 )
 UNKNOWN_KIND = "a per-sequence score that states the rule and that no writer of the import took"
 STUDY = "under no landed cell of the study family {folder}"
@@ -762,6 +771,7 @@ def run(importing, out, staging, now, rescore):
     configurations += sum(cell.startswith(of_root_cause) for cell in cell_reasons)
     faults, shared = sequence.shared_read_faults(written)
     check("shared reads", faults, shared)
+    check("deprecated fields", sequence.deprecated_faults(written), len(written))
     differing, rescored = rescoring_differences(written, rescore)
     check("re-scoring", differing, len(rescored))
     not_shown, files = rerun_files_not_shown(written, dict(compared), rescored, differing)

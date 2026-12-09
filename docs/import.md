@@ -129,7 +129,8 @@ at the imported commit, and each is the owner's ruling, of 2026-12-04 or of 2026
 - **`cells_sequences` is a setting.** A cell with the reference method's own cut is cut from
   the stored per-sequence matrices, so the number of sequences stored changes its result.
 - **Score-side arguments are not carried.** What a landed score depends on is stated by the
-  score's own output, which an entry holds whole.
+  score's own output, which an entry holds: whole, but for a field the import names as
+  deprecated (below, *Structure per sequence*).
 
 `entropy_order` (the order of a diagnostic that no result reads), `prior_rung_record` (the
 earlier staging gate) and `per_lag_files` (how many per-lag diagnostic files a step wrote)
@@ -457,7 +458,8 @@ The scenario `structure-sequence` is one truth, the counterfactual replay (owner
 2026-12-07; [five scenarios](five-scenarios.md)). A per-sequence score file states its
 truth rule in a field of its own, `rule`, and the import writes an entry for a file only if
 it states `forced-ok-counterfactual`: 200 of the tag's 2,040. The 1,840 that state no rule
-were scored under the earlier harness's first rule and are listed as not imported.
+were scored under the earlier harness's first rule, which is deprecated (owner's ruling,
+2026-12-08), and are listed as not imported.
 
 **A per-sequence score has no read of its own.** It scores what a test read of its cell
 stored. Its entry therefore states the test read of the cell's type-level entry, in the
@@ -486,15 +488,50 @@ setting.
 
 **The truth is a step.** The truth file a score run names was written by a truth-building
 run, found by the folder it recorded writing to (50 records: one a corpus and grain). Its
-counts of pairs and of replays are carried unscored. Two blocks of its record compare the
-first rule's truth with this one, and are not carried.
+counts of the replay's dropped candidates, of the replays and of how positions were mapped
+are carried unscored. Two blocks of its record are not carried: its counts of sequences,
+candidates and truth pairs, which hold counts under the first rule beside the replay's,
+and the block that compares the first rule's truth with this one.
 
 **Nothing is held, and nothing is scored again.** The earlier harness saved no per-sequence
 prediction, so each entry says `held: false` with that reason. The cut is the one the
 cell's freeze chose on the type-level validation scoring; the entry states that freeze and
-says, in its unscored block, which scenario the value was chosen in. The score file is
-carried whole. It holds, beside its scores, counts of candidate pairs under the first rule
-(`truth_counts`): counts of a truth, not results scored under it.
+says, in its unscored block, which scenario the value was chosen in.
+
+**A score file is carried but for the fields the import names as deprecated** (owner's
+ruling, 2026-12-08, in place of "a score file is carried whole"). Each field taken out is
+listed by name, with the reason, in the entry's unscored block (`deprecated`, by scored
+object), and the entry states the hash of the file as it landed (`scores.<object>.source`),
+so the landed file can always be told from what is carried. Three fields are named, all in
+`truth_counts`, the ten counts that the score run of the reference cell copied from its
+truth-building run: `candidates_landed`, `sequences_with_candidates_landed` and
+`truth_directed_landed`. They are counts under the earlier harness's first per-sequence
+truth rule, which is deprecated.
+
+What they are was read from the earlier harness's source at the imported commit before
+anything was dropped. Its truth builder first induces each sampled sequence's truth by the
+first rule (a pair is truth where the view's parent column says the cause's parent is the
+effect), then decides the replay's truth, and counts both: the three `_landed` counts are
+the first rule's candidate pairs, its sequences with a candidate, and its truth pairs. The
+score run copies the builder's counts into its file unchanged. Measured over the tag: the
+block is in the 50 score files of the reference cell and in none of the floors' 150; it is
+the truth-building record's counts, key for key, in 50 of 50; and every score of those
+files is on the replay's sets, whose sizes are the other counts, in 50 of 50. The other
+seven keys of the block are carried, from a list, so a count under a name the import does
+not know stops it.
+
+Two things of the same origin are not named by the ruling and are left as they are, for
+the owner to say: the score file's own `dropped_candidates` (what the replay's rule leaves
+unscored, by reason; with the replay's candidates it adds up to the first rule's count of
+candidates in 50 of 50), and `n_links_lost`, a counter the first rule's induction fills
+and the replay's leaves at 0, which is 0 in all 200 files.
+
+On the tag, 2026-12-08, measured with the writer: each of the 50 entries of the reference
+cell lists the three fields and carries the other seven counts; none of the floors' 150
+lists any; in all 200 the hash an entry states is that of the landed file, and the carried
+score with the listed fields put back is the landed file. The dry run of the whole import
+(on the laptop, no truth held) counts `deprecated fields` 0 of 2,655, and `table parity per
+sequence` is still 0 of 690: no table of the rule reads a deprecated count.
 
 The earlier harness wrote one per-sequence table a rung under this rule, each row a floor,
 a grain and a row, with the floor's numbers and the reference cell's. `table parity per
@@ -571,6 +608,7 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `digest` | an entry not under the digest of its own conditions, or not reproduced byte for byte by a second writing |
 | `one conditions` | a roster entry under more than one conditions digest at one rung and grain |
 | `benchmarking conditions` | a roster entry in a block of a table whose imported entries are not at one set of conditions, or whose first declaration the record refused. A control declares conditions like any roster entry |
+| `deprecated fields` | an entry that holds, at any depth, a field of a name the import never carries: a count under the earlier harness's first per-sequence truth rule, which is deprecated, or the block that compares that rule's truth with the counterfactual replay's |
 | `shared reads` | an entry that shares its test read with an entry of another scenario (a per-sequence result and its cell's type-level result) and does not have exactly one such entry: of that scenario, of its roster entry, benchmark version, corpus and split, stating the same read as it was recorded, at the same conditions but for the settings its own scenario adds, and with every step but the score in the same words |
 | `table parity per sequence` | a number of the earlier per-sequence tables of the counterfactual truth rule that the per-sequence entries do not give back (a seed's value, its cut, the five-seed summary), or a per-sequence entry whose row no such table holds |
 | `controls beside methods` | a control whose declared benchmarking conditions are not those of the methods it is shown beside: no method of its table and variant is declared at its grain, or it and a method of its block state different values of `bin_width_s`, `select` or `cap` |
@@ -723,6 +761,40 @@ whole scoring program: 125 by the benchmark's ranking scorer and 55 by the run-a
 call. Every one gives its landed score exactly. The check that found the scoring programs
 exact, at M1, read rung xs alone, where a corpus has two cases and every such sum is exact
 under either interpreter.
+
+## Choices approved as built
+
+Two pull requests of the import each ended with a list of choices the build had made and
+the owner had not ruled on. The owner approved both lists on 2026-12-08, as built.
+
+**The inventory and the staging copy** (four choices, and a fifth of the same kind):
+
+1. A prediction file that a tracked manifest names is entered under the earlier harness's
+   hash even when the import does not hold the file; its entry does not land until the file
+   is staged.
+2. The path a run recorded for a file is `<run_name>/<key>` of the manifest that names it.
+3. A file's compressed size is that of gzip at its usual level, and is reported only.
+4. The fetch from the earlier object store is not a command of this harness: it lists what
+   to fetch and checks what arrives.
+5. A held file that no manifest names is hashed at the import (`hashed: at import`).
+
+**The entry writer and the dry run** (eight choices):
+
+1. The three wordings of a step's place: `replica:<name>` where its record names a
+   replica's file, `off cloud` where it names something else, `no replica named` where it
+   names nothing.
+2. A freeze's time is the freeze file's own `frozen_at`, and its commit the one the score
+   record names.
+3. An entry's conditions are its test read's settings, with the values the validation read
+   was given instead in the entry's freeze (as ruled on 2026-12-04).
+4. The time spent is the wall clock of the entry's steps, and a step that two entries share
+   is counted whole in each.
+5. The dataset revision is the one the validation step's fetch records, or none where there
+   is no one such record.
+6. `not-imported.json` groups the files that are not imported by reason.
+7. `table parity` compares the scorer's own axes only: a table's other columns are the
+   lab's diagnostics, which an entry carries unscored.
+8. The size of an entry, as measured.
 
 ## Not built yet
 

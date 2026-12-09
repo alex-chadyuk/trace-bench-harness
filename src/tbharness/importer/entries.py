@@ -60,6 +60,7 @@ conditions.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import math
@@ -622,6 +623,30 @@ def _cut_of(cut_arguments, cell):
 
 def _number(value):
     return None if value is None else float(value)
+
+
+# An entry carries its score file except for the fields the import names as deprecated
+# (owner's ruling, 2026-12-08, in place of "a score file is carried whole"). Each field taken
+# out is listed in the entry's unscored block, by name and with the reason, and the entry
+# still states the hash of the file as it landed (`scores.<object>.source`).
+DEPRECATED = "deprecated"
+
+
+def without_deprecated(output, deprecated):
+    """`(the score output an entry carries, what its unscored block lists of it)`.
+    `deprecated` is `{a field's dotted path into the score file: the reason}`. A field the
+    file holds is taken out of a copy and listed as `{"field": <path>, "reason": <reason>}`,
+    in the order of the paths; a named field the file does not hold is not listed."""
+    carried, listed = copy.deepcopy(output), []
+    for path, reason in sorted(deprecated.items()):
+        *parents, last = path.split(".")
+        holder = carried
+        for name in parents:
+            holder = holder.get(name) if isinstance(holder, dict) else None
+        if isinstance(holder, dict) and last in holder:
+            del holder[last]
+            listed.append({"field": path, "reason": reason})
+    return carried, listed
 
 
 def _names_file(recorded, path):
