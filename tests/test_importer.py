@@ -298,7 +298,7 @@ def test_this_repositorys_import_names_a_full_commit_and_classifies_with_known_c
     assert len(classify.open_questions(table)) < len(table["review"])
     # the ruling of 2026-12-04: a validation read may be given another value of
     # `num_sequences`; and of 2026-12-05: it need not be given `cells_sequences`, a setting
-    # only the reference method's test read takes
+    # only TRACE's test read takes
     assert table["validation"] == {"differs": ["num_sequences", "cells_sequences"]}
     # the rulings of 2026-12-05: the sequence model's training view is a fixed fact of
     # version 0; of the root-cause arguments, the series and the phase name the entry and a

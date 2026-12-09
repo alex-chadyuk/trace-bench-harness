@@ -2,7 +2,7 @@
 
 `sequence_scores` adds to the exported tag of `test_import_entries`, on every corpus, what
 the earlier harness landed under the counterfactual truth rule: a truth-building run, the
-per-sequence score of the reference method's cell, and the floors laid over that cell's
+per-sequence score of TRACE's cell, and the floors laid over that cell's
 read. Each test breaks one thing and reads what the import says.
 """
 
@@ -30,7 +30,7 @@ from tbharness.record import declared, formats
 
 RULE = sequence.RULE
 OBJECT = sequence.OBJECT
-REFERENCE = f"{CORE}/frozen"
+MAIN_CELL = f"{CORE}/frozen"
 TRUTH = "truth-forced-ok-counterfactual/request"
 TRUTH_FILE = "seqtruth-forced-ok-counterfactual-request.json"
 # What a score run copied from its truth-building run: the replay's counts, and three under
@@ -93,11 +93,11 @@ def _output(seed, cell, tau, **more):
 
 
 class Sequences:
-    """The per-sequence records of the fixture, over an `Earlier` with its reference family."""
+    """The per-sequence records of the fixture, over an `Earlier` with its TRACE family."""
 
     def __init__(self, earlier):
         self.earlier = earlier
-        earlier.reference()
+        earlier.trace()
         table = earlier.root / "imports" / NAME / "classification.toml"
         text = table.read_text()
         text = text.replace("[arguments]\n", "[arguments]\n" + ROWS[0], 1)
@@ -121,7 +121,7 @@ class Sequences:
             found = {"pooled.directed.f1": {"values": values, **summary.five_seed_summary(values)}}
             return found
 
-        cell = f"{REFERENCE}/request"
+        cell = f"{MAIN_CELL}/request"
         rows = [
             {
                 "floor_cell": f"{arm}/none/frozen/request",
@@ -130,7 +130,7 @@ class Sequences:
                 "seeds": list(SEEDS),
                 "tau": [CUTS[arm]] * len(SEEDS),
                 "floor": stated([self.floor(seed, arm, row) for seed in SEEDS]),
-                "reference": stated([self.reference(seed) for seed in SEEDS]),
+                "reference": stated([self.main_cell(seed) for seed in SEEDS]),
                 "paired": {"pooled.directed.f1": {"pvalue": 0.5}},
             }
             for arm, row in ((ARMS[0], "broadcast"), (ARMS[0], "adjacent"), (ARMS[1], "broadcast"))
@@ -148,8 +148,8 @@ class Sequences:
     def results(self, seed):
         return f"results/xs/latent/seed={seed}"
 
-    def reference(self, seed):
-        return self.earlier.corpus(seed) / REFERENCE / "request" / f"seqscore-{RULE}"
+    def main_cell(self, seed):
+        return self.earlier.corpus(seed) / MAIN_CELL / "request" / f"seqscore-{RULE}"
 
     def floor(self, seed, arm, row):
         return self.earlier.cell(seed, arm) / f"seqscore-{row}-on-trace-core-{RULE}"
@@ -162,7 +162,7 @@ class Sequences:
         instance = f"corpora/instances/xs/latent/seed={seed}"
         wrote = self.results(seed)
         truth_file = f"{wrote}/{TRUTH}/{TRUTH_FILE}"
-        read = earlier.ref_work(seed, "discover-request-core")
+        read = earlier.trace_work(seed, "discover-request-core")
         earlier._run(
             self.truth(seed),
             "truthbuild",
@@ -174,12 +174,12 @@ class Sequences:
             | {"old_against_new": {"landed_kept": 1}},
             _meta("truthbuild", 20),
         )
-        cell = f"{REFERENCE}/request"
+        cell = f"{MAIN_CELL}/request"
         scored = f"{wrote}/{cell}/seqscore-{RULE}"
         counts = {"truth_counts": REPLAY_COUNTS | FIRST_RULE_COUNTS}
-        _write(self.reference(seed), _output(seed, cell, 0.07, model_sha256=MODEL_SHA, **counts))
+        _write(self.main_cell(seed), _output(seed, cell, 0.07, model_sha256=MODEL_SHA, **counts))
         earlier._run(
-            self.reference(seed),
+            self.main_cell(seed),
             "seqscore",
             {"cell": cell, "corpus": instance, "max_lag": 63, "rule": RULE, "run_dir": read}
             | {"truth_file": truth_file, "output_folder": scored},
@@ -262,10 +262,10 @@ def test_the_per_sequence_entries_are_written_and_every_count_is_zero(sequences)
     assert report["checks"]["deprecated fields"] == {"count": 0, "of": 25 + 20, "examples": []}
 
 
-def test_a_reference_entry_states_its_cells_test_read_in_the_same_words(sequences):
-    document, facts = sequences.entry(sequences.reference(1))
+def test_an_entry_of_trace_states_its_cells_test_read_in_the_same_words(sequences):
+    document, facts = sequences.entry(sequences.main_cell(1))
     home, home_facts = entries.entry(
-        sequences.earlier.importing(), sequences.earlier.corpus(1) / REFERENCE / "request"
+        sequences.earlier.importing(), sequences.earlier.corpus(1) / MAIN_CELL / "request"
     )
     assert document["coordinates"] == {**home["coordinates"], "scenario": "structure-sequence"}
     assert document["conditions"] == home["conditions"]
@@ -286,7 +286,7 @@ def test_a_reference_entry_states_its_cells_test_read_in_the_same_words(sequence
 
 
 def test_a_score_file_is_carried_but_for_the_fields_named_as_deprecated(sequences):
-    folder = sequences.reference(1)
+    folder = sequences.main_cell(1)
     document, _ = sequences.entry(folder)
     landed = json.loads((folder / "seqscore.json").read_text())
     score = document["scores"][OBJECT]
@@ -315,7 +315,7 @@ def test_a_score_file_is_carried_but_for_the_fields_named_as_deprecated(sequence
 
 def test_a_truth_count_the_import_does_not_know_stops_it(sequences):
     _edit(
-        sequences.reference(0) / "seqscore.json",
+        sequences.main_cell(0) / "seqscore.json",
         lambda d: d["truth_counts"].update(truth_adjacent_landed=2),
     )
     with pytest.raises(entries.ImportRefused, match="truth_adjacent_landed"):
@@ -350,7 +350,7 @@ def test_a_floor_states_the_read_it_was_laid_over_and_its_row_is_a_setting(seque
     assert facts["results"] == "results: adjacent" and target_facts["results"] == "results"
     (laid_over,) = [step for step in document["steps"] if step["step"] == "reference-read"]
     assert laid_over["command"] == "discover" and laid_over["hashes"] == {"model_sha256": MODEL_SHA}
-    assert document["unscored"]["laid_over"]["cell"] == f"{REFERENCE}/request"
+    assert document["unscored"]["laid_over"]["cell"] == f"{MAIN_CELL}/request"
     assert facts["shares"] == {"scenario": "structure-population", "adds": ["row"]}
     block = declared.Block(
         "structure-sequence", "0.3.0", "xs", "latent", "request", ARMS[0] + "/none/frozen"
@@ -369,8 +369,8 @@ def test_a_floor_states_the_read_it_was_laid_over_and_its_row_is_a_setting(seque
     ],
 )
 def test_a_score_that_disagrees_with_its_cells_entry_is_not_walked(sequences, change, reason):
-    _edit(sequences.reference(1) / "seqscore.json", change)
-    assert reason in sequences.entry(sequences.reference(1))
+    _edit(sequences.main_cell(1) / "seqscore.json", change)
+    assert reason in sequences.entry(sequences.main_cell(1))
     report = sequences.earlier.dry_run("c")
     # the reference's score is not walked, and neither are the three floors laid over it
     assert report["checks"]["not walked"]["count"] == 4
@@ -392,7 +392,7 @@ def test_a_field_the_import_does_not_know_stops_it(sequences):
 
 
 def test_a_truth_file_no_run_wrote_is_not_walked(sequences):
-    folder = sequences.reference(3)
+    folder = sequences.main_cell(3)
     _edit(
         folder / "run" / "arguments.json",
         lambda d: d["arguments"].update(truth_file="out/elsewhere/truth.json"),
@@ -404,7 +404,7 @@ def test_shared_reads_counts_an_entry_without_its_one_counterpart(sequences):
     _, (written, _) = sequences.written()
     assert sequence.shared_read_faults(written) == ([], 20)
     # the cell's own entry is gone: nothing states the read in the other scenario
-    cell = sequences.reference(1).parent.relative_to(sequences.earlier.folder).as_posix()
+    cell = sequences.main_cell(1).parent.relative_to(sequences.earlier.folder).as_posix()
     without = [(d, f) for d, f in written if f["cell"] != cell]
     faults, shared = sequence.shared_read_faults(without)
     assert shared == 20 and len(faults) == 1 and "0 entries of structure-population" in faults[0]

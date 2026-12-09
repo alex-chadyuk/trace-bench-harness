@@ -18,8 +18,8 @@ validation reads another value of a setting (a smaller sample): each such settin
 the entry's freeze with the validation read's value, and the classification lists the
 settings that may differ so (`[validation]`).
 
-Three families are written: the floors, the three external methods, and the reference
-method with its baselines, each in the main results and in every study family that holds
+Three families are written: the floors, the three external methods, and TRACE
+with its baselines, each in the main results and in every study family that holds
 it. A cell of another family is listed as not imported, with that as its reason.
 
 An external method searched one value on validation (the argument `settings`: a grid at the
@@ -43,7 +43,7 @@ name the cell, or the one read on the validation split, at the cell's grain, tha
 its roster entry. A read found so must agree with the score record on everything both
 state.
 
-An entry of the reference method or of one of its baselines reads a trained sequence model.
+An entry of TRACE or of one of its baselines reads a trained sequence model.
 The cell names the model by the hash of its weights; the one training record that states
 that hash is the entry's training step, in the cell's own result folder or, for a study
 family that trained none, in the main results of the same corpus. The training arguments
@@ -102,15 +102,21 @@ HELD_FILES = {
     structure.RANKING: "ranking-{grain}-{arm}-{path}.json",
 }
 REPLICA_FILE = ".tfvars"
-FLOORS, EXTERNAL, REFERENCE = "floors", "external", "reference"
-# annotate's arm_class -> a written family; a baseline is an entry of the reference adapter
-FAMILIES = {"floor": FLOORS, "external": EXTERNAL, "reference": REFERENCE, "baseline": REFERENCE}
-# The reference family. A cell names its read by the probe and the noise; its chosen values
+FLOORS, EXTERNAL, TRACE_FAMILY = "floors", "external", "trace"
+# annotate's arm_class -> a written family (`reference` is the earlier harness's class of
+# TRACE's arms); a baseline is an entry of TRACE's adapter
+FAMILIES = {
+    "floor": FLOORS,
+    "external": EXTERNAL,
+    "reference": TRACE_FAMILY,
+    "baseline": TRACE_FAMILY,
+}
+# The TRACE family. A cell names its read by the probe and the noise; its chosen values
 # sit in the earlier harness's slots c, N and g; a cut argument says `shipped` where the
 # algorithm cuts by its own rule.
 CHOSEN_SLOTS = {"context": "c", "particles": "N", "guidance": "g"}
 SHIPPED = "shipped"
-PROBES = "probes"  # what a sweep of the reference family ran over: the probes it names
+PROBES = "probes"  # what a sweep of the TRACE family ran over: the probes it names
 MODEL_HASH = "model_sha256"  # the hash of the trained model's weights, on every step that read it
 PREPARE_HASH = "prepare_json_sha256"
 TRAINING, FREEZE_COMMAND = "pretrain", "freeze"
@@ -118,8 +124,8 @@ TRAINING, FREEZE_COMMAND = "pretrain", "freeze"
 SAMPLE, SHAPLEY_SAMPLE, SHAPLEY = "num_sequences", "shapley_sequences", "shapley"
 BUDGET_FIELDS = ("configs_tried_on_val", "total_steps", "wall_clock_s")
 BUDGET_UNIT = "training steps"
-# The counts a reference read states of itself, carried in the unscored block.
-REFERENCE_FACTS = (
+# The counts a read of TRACE states of itself, carried in the unscored block.
+TRACE_FACTS = (
     "n_cells",
     "n_pairs",
     "n_probed",
@@ -594,7 +600,7 @@ def _listed(arguments):
 
 def _read_names(given):
     """What a read's record says it read, from its arguments by class: the arms or the probe
-    it names, and for a sweep of the reference family the probes it ran over."""
+    it names, and for a sweep of the TRACE family the probes it ran over."""
     swept = given.get("sweep", {}).get(PROBES, [])
     return _listed(given.get("entry", {})) + _listed({PROBES: swept})
 
@@ -658,7 +664,7 @@ def _names_file(recorded, path):
 
 
 def _validation_settings(given, grain, probe):
-    """The settings a validation read of the reference family was given, as a test read
+    """The settings a validation read of the TRACE family was given, as a test read
     states them. A sweep records its sample as a list of one value per grain, and the sample
     of the Shapley probe under a name of its own (0: the sweep's sample); a test read
     records one number (owner's ruling, 2026-12-04)."""
@@ -831,10 +837,10 @@ def entry(importing, cell_folder):
     if annotate["split"] != TEST:
         raise NotImported(f"{what}: scored on the {annotate['split']} split")
     unscored = _unscored(annotate, what)
-    if (annotate["budget"] is not None) != (family == REFERENCE):
+    if (annotate["budget"] is not None) != (family == TRACE_FAMILY):
         raise NotImported(
             f"{what}: states a budget, which only an entry that reads a trained model does"
-            if family != REFERENCE
+            if family != TRACE_FAMILY
             else f"{what}: reads a trained model and states no budget"
         )
 
@@ -849,7 +855,7 @@ def entry(importing, cell_folder):
     _agree(f"{what}: the test read's rung", coordinates.get("rung"), annotate["rung"])
     _agree(f"{what}: the test read's grain", _grains(importing, test), [grain])
     # the name the entry's reads know it by: its arm, or the probe the arm reads
-    named = annotate["probe"] if family == REFERENCE else arm
+    named = annotate["probe"] if family == TRACE_FAMILY else arm
     if named not in _read_names(given):
         raise NotImported(f"{what}: the test read does not name {named}")
     settings = dict(sorted(given.get("setting", {}).items()))
@@ -879,7 +885,7 @@ def entry(importing, cell_folder):
         }
         searched = _searched(what, chosen, slots)
     training_steps, planned, model = [], "no budget stated", {}
-    if family == REFERENCE:
+    if family == TRACE_FAMILY:
         # everything the score record and the read both state must be one thing
         said = {"probe": annotate["probe"], "noise": annotate["noise"]}
         _agree(f"{what}: what the test read names", given.get("entry", {}), said)
@@ -950,11 +956,11 @@ def entry(importing, cell_folder):
         # a study family scored several reads at one grain: the entry's is the one that names it
         record = _json(folder / indexing.ARGUMENTS)
         names_read = _read_names(importing.classed(record["command"], record["arguments"]))
-        if family != REFERENCE or named in names_read:
+        if family != TRACE_FAMILY or named in names_read:
             scored.append((sweep, linked, folder, stated["sha256"]))
     if not scored:
         raise NotImported(f"{what}: no validation table of its freeze is at the grain {grain}")
-    if family == REFERENCE and len(scored) > 1:
+    if family == TRACE_FAMILY and len(scored) > 1:
         # two scorings that each read a copy, so that no folder says which read each scored:
         # the cell's table is the one that holds its rows
         scored = [
@@ -979,7 +985,7 @@ def entry(importing, cell_folder):
         )
     validation_settings = dict(sorted(read_on_validation.get("setting", {}).items()))
     read_hashes = {}
-    if family == REFERENCE:
+    if family == TRACE_FAMILY:
         validation_settings = _validation_settings(read_on_validation, grain, named)
         _agree(
             f"{what}: the model of the validation read",
@@ -1063,10 +1069,10 @@ def entry(importing, cell_folder):
         scores[structure.TYPE_LEVEL]["output"],
     )
     entry_conditions = {"settings": settings, "grain": grain, "data": conditions.WHOLE}
-    if family == REFERENCE:
+    if family == TRACE_FAMILY:
         test_read = {
             "cell": test.results["cells"][cell],
-            "facts": {name: test.results[name] for name in REFERENCE_FACTS if name in test.results},
+            "facts": {name: test.results[name] for name in TRACE_FACTS if name in test.results},
         }
     else:
         test_read = {
@@ -1076,7 +1082,7 @@ def entry(importing, cell_folder):
     if family == EXTERNAL:
         test_read |= {name: test.results[name] for name in METHOD_FACTS}
     carried = {"annotate": unscored, "freeze_cell": freeze["cells"][cell], "test_read": test_read}
-    if family == REFERENCE:
+    if family == TRACE_FAMILY:
         carried["training_view"] = training_view
     if again is not None:
         carried["rerun"] = {"name": again[0]["name"], "wrote": again[1]["wrote"]}
