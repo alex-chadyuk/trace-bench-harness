@@ -272,6 +272,11 @@ the owner accepted the check as built on 2026-12-08.
   ranking again ([root cause](import-root-cause.md), *The entries: the arms that read
   traces, per failed trace*).
 
-Not built: the entries of `rootcause-servicegraph`; reference records and
-benchmarking-condition chains under the new names beyond what the dry run declares; the port
-of the second rule.
+- **The 24 entries of `rootcause-servicegraph`** (2026-12-09): the test scorings of
+  CausalRCA's service graph, each built on the case-level entry of its series, with which
+  it shares its test read; a freeze held to be earlier than the score step that applied
+  its cut; and a call of the root-cause scoring program that scores the graphs again
+  ([root cause](import-root-cause.md), *The entries: the service graph of CausalRCA*).
+
+Not built: reference records and benchmarking-condition chains under the new names beyond
+what the dry run declares; the port of the second rule.

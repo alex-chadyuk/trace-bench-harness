@@ -620,22 +620,22 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 
 | Check | What it counts |
 |---|---|
-| `not walked` | a cell of a written family whose records could not be followed |
+| `not walked` | a cell of a written family whose records could not be followed. A validation scoring of the service graph is a step of a freeze and no result: it is listed with that reason and is not counted |
 | `landing` | an entry the record's landing refused |
 | `closure` | a landed score file of the tag in no entry and no list, or in two places |
-| `timing` | an entry whose freeze is not earlier than the start of its test read |
+| `timing` | an entry whose freeze is not earlier than the start of its test read; or, for a cut that the score step applied and the method's run was not given, not earlier than the start of that score step (owner's ruling, 2026-12-09: the service graph) |
 | `digest` | an entry not under the digest of its own conditions, or not reproduced byte for byte by a second writing |
 | `one conditions` | a roster entry under more than one conditions digest at one rung and grain |
 | `benchmarking conditions` | a roster entry in a block of a table whose imported entries are not at one set of conditions, or whose first declaration the record refused. A control declares conditions like any roster entry |
 | `deprecated fields` | an entry that holds, at any depth, a field of a name the import never carries: a count under the earlier harness's first per-sequence truth rule, which is deprecated, that rule's counter `n_links_lost`, or the block that compares that rule's truth with the counterfactual replay's |
-| `shared reads` | an entry that shares its test read with an entry of another scenario (a per-sequence result and its cell's type-level result) and does not have exactly one such entry: of that scenario, of its roster entry, benchmark version, corpus and split, stating the same read as it was recorded, at the same conditions but for the settings its own scenario adds, and with every step but the score in the same words |
+| `shared reads` | an entry that shares its test read with an entry of another scenario (a per-sequence result and its cell's type-level result; a service graph and its series' case-level result) and does not have exactly one such entry: of that scenario, of its roster entry, benchmark version, corpus and split, stating the same read as it was recorded, at the same conditions but for the settings its own scenario adds, and with every step but the score in the same words |
 | `table parity per sequence` | a number of the earlier per-sequence tables of the counterfactual truth rule that the per-sequence entries do not give back (a seed's value, its cut, the five-seed summary), or a per-sequence entry whose row no such table holds |
 | `controls beside methods` | a control whose declared benchmarking conditions are not those of the methods it is shown beside: no method of its table and variant is declared at its grain, or it and a method of its block state different values of `bin_width_s`, `select` or `cap` |
 | `two reads` | an entry whose validation and test reads were given different values of a setting the table does not list as one that may differ |
 | `places` | an entry that holds a local path, a device or a host name |
 | `cut parity` | an entry whose saved ranking, cut at the imported cut by this harness, is not its saved prediction. An entry the algorithm cut by its own rule has no cut value and is passed over |
 | `table parity` | a number of the earlier harness's tables that the entries do not give back, bit for bit: a seed's value, or the five-seed mean, spread or a quantile this harness computes. Also an entry that no table holds a row of |
-| `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly. A per-trace ranking gives back the rows of its arm's readings, and those are compared with the same rows of its landed score file |
+| `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly. A per-trace ranking gives back the rows of its arm's readings, and those are compared with the same rows of its landed score file; a service graph gives back each case's numbers and their mean at the cut |
 | `inventory` | a prediction file that a tracked manifest of the earlier harness names and that is not in the staging store under the hash the manifest states, or a held file that is not the content its manifest names |
 | `re-runs` | a prediction file of a read that was made again which this dry run did not show to be the landed result's: scored again here it gives the landed score exactly, and its entry's ranking, cut at the imported cut, is its prediction |
 
@@ -647,9 +647,10 @@ landed or not: the numbers are in the tracked score files.
 
 `re-scoring` is asked only where `--truth` holds the corpus (`<rung>/<variant>/seed=<k>`)
 with the file its scenario's scorer reads: the scoring target for structure
-(`graphs/scoring-target.json`), the labelled cases for root cause (`labels/cases.json`), and
+(`graphs/scoring-target.json`), the labelled cases for root cause (`labels/cases.json`),
 per trace also the trace labels (`labels/sequence-labels.parquet`) and the request view
-(`views`). So
+(`views`), and for a service graph the deployed services (`instantiation.json`) and the
+service view with its alphabet (`graphs/views/service.json`, `graphs/alphabet.json`). So
 the dry run is run on a host that holds truth and has built the scoring environment each
 scenario is scored in. A score is compared as it is written, so an integer is not a float.
 
@@ -659,11 +660,13 @@ a grain), written through the record's own door under `--out`, with the import n
 declared them. A later benchmarking plan that names other conditions for the entry and block
 must say that it replaces them. Results of a study family declare none.
 
-Three things are printed that are not checks: how many entries hold a setting whose value at
+Four things are printed that are not checks: how many entries hold a setting whose value at
 the validation read was another one, by setting; the saved predictions, by where their hash
-comes from, with their size by rung as they are and compressed; and every pair of a control
+comes from, with their size by rung as they are and compressed; every pair of a control
 and a method of its block in which one states `bin_width_s`, `select` or `cap` and the other
-does not, which is no difference of value and is shown.
+does not, which is no difference of value and is shown; and every cell of the main results
+with fewer than five seeds, which is exploratory by the PRD's rule and has no number in a
+comparison table.
 
 A file that a manifest names and the staging store does not hold is listed in
 `to-fetch.json`, with the hash and size the manifest states and the place its test read ran.
@@ -862,10 +865,10 @@ cause](import-root-cause.md).
 
 The five scenarios the owner ruled on 2026-12-06 in place of two are named since
 2026-12-07 ([five scenarios](five-scenarios.md)), and every entry the import writes sits
-under one of the five names. Root cause: the service graph of CausalRCA
-(`rootcause-servicegraph`; the entries of the arms that read traces are written, at the
-case level since 2026-12-07 and per failed trace since 2026-12-08, [root
-cause](import-root-cause.md)), the reference rows, and the comparison with the earlier
-root-cause tables, which the dry run names as not run yet. No entry is proposed, and
+under one of the five names, and every family of entries is written: the service graph of
+CausalRCA (`rootcause-servicegraph`) since 2026-12-09, the arms that read traces at the
+case level since 2026-12-07 and per failed trace since 2026-12-08 ([root
+cause](import-root-cause.md)). Not built: the reference records, and the comparison with
+the earlier root-cause tables, which the dry run names as not run yet. No entry is proposed, and
 nothing is written under `record/`, before every family is written and every check passes
 on a host that holds every file.
