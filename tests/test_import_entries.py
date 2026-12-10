@@ -7,7 +7,8 @@ records in one way and reads the count that moves.
 
 The earlier harness's repository is not needed: `Earlier` builds an exported tag in its
 form, with the floors of five seeds, their freezes, validation steps and table, one cell of
-a family the import does not write, a per-sequence score and a root-cause score.
+a family the import does not write and a per-sequence score. Its root-cause tree holds no
+result until a test adds an arm (`Earlier.rootcause`, and the fixtures of the later families).
 `Earlier.external` adds an external method to it, and `Earlier.trace` TRACE
 with one baseline."""
 
@@ -93,14 +94,8 @@ differs = []
 
 [fixed]
 """
-# The root-cause roster of the fixture: one arm of a family the import does not write yet.
-TARGETS = """
-[[entries]]
-name = "rca/x"
-arm = "rca-x"
-grain = "time-series"
-graph = [{ folder = "graph-test", is = "target", settings = {} }]
-"""
+# The root-cause roster of the fixture: no entry, until a test adds a family's arm.
+TARGETS = "# the root-cause roster of the fixture\n"
 ARMS = ("floor/bigram", "floor/topology")
 CUTS = {"floor/bigram": 0.0, "floor/topology": 0.07}
 SETTINGS = {"max_len": 64, "num_sequences": 0, "ordering": "end", "sequence_sample": "head"}
@@ -270,12 +265,11 @@ class Earlier:
         for seed in SEEDS:
             self._corpus(seed)
         self._table()
-        # a cell of a family that is not written, and a root-cause score
+        # a cell of a family that is not written; and a root-cause tree with no result yet
         other = self.corpus(0) / "trace/core/shipped/frozen/request"
         _write(other / "annotate.json", {"arm_class": "unwritten"})
         _write(other / "score.json", {})
-        unwritten = "results/xs/latent/seed=0/rca-x/graph-test/score-service.json"
-        _write(self.folder / ROOTCAUSE / unwritten, {})
+        (self.folder / ROOTCAUSE / "results").mkdir(parents=True)
 
     def corpus(self, seed):
         return self.folder / STRUCTURE / "results" / "xs" / "latent" / f"seed={seed}"
@@ -1083,9 +1077,9 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     ]
     assert (report["cells"], report["entries"]) == (11, 10)
     assert report["score_files"] == {
-        "in the tag": 27,
+        "in the tag": 26,
         "in an entry": 20,
-        "listed as not imported": 7,
+        "listed as not imported": 6,
     }
     assert report["checks"]["cut parity"]["of"] == 10
     assert report["checks"]["table parity"]["of"] == 2 * 9  # the scorer's numbers of two cells
@@ -1112,7 +1106,6 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     listed = json.loads((out / dryrun.NOT_IMPORTED).read_text())["not_imported"]
     assert [(item["reason"], item["count"]) for item in listed] == [
         (dryrun.FIRST_RULE_NOT_IMPORTED, 5),
-        (rootcause.GRAPH_AXIS, 1),
         ("family not imported yet: unwritten", 1),
     ]
     assert len(list((out / "record").rglob("v0-*.json"))) == 10
@@ -1524,10 +1517,10 @@ def test_the_command_prints_one_count_per_check(earlier, capsys):
     assert cli.main(["import", "dry-run", *common, "--out", out, "--now", NOW]) == 0
     printed = capsys.readouterr().out
     assert (
-        "11 landed cells, 0 per-sequence scores under the scenario's truth rule and 1 landed "
+        "11 landed cells, 0 per-sequence scores under the scenario's truth rule and 0 landed "
         "root-cause configurations; 10 entries written"
     ) in printed
-    assert "     0  closure (of 27)" in printed and "not run yet: " not in printed
+    assert "     0  closure (of 26)" in printed and "not run yet: " not in printed
     assert "     0  inventory (of 20)" in printed
     assert "     0  re-scoring (of 0)" in printed  # no corpus's truth is held there
     assert f"reported, not a check: {dryrun.VALIDATION_DIFFERS}: " in printed

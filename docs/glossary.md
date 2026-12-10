@@ -62,6 +62,13 @@ cell this harness imports from; its diagnostics become the entry's unscored bloc
 **append-only** (this harness). The rule of the record: an entry is never edited or deleted. A
 re-run lands as a new entry that names the one it supersedes.
 
+**applied_by (of a cut)** (this harness). In the freeze of an imported entry: `applied_by:
+score` says that the earlier score step applied the cut and the method's run was given none.
+Such a freeze is held to be earlier than the start of that score step, not of the test read
+(owner's ruling, 2026-12-09). The 24 entries of `rootcause-servicegraph` carry it: their cut
+was chosen on the corpus of seed 0 and frozen after the method had run on the test corpora and
+before any was scored with it.
+
 **area** (this harness). A part of the transfer store with its own access: `to-method`,
 `from-method` and `results`. A method host is never given `results`.
 
@@ -398,8 +405,9 @@ which a call always goes deeper. Shipped as the call graph and as the prior.
 carry. An entry carries its score file except for the fields the import names as deprecated;
 each is listed by name, with the reason, in the entry's unscored block (`deprecated`), and the
 entry still states the hash of the file as it landed (owner's ruling, 2026-12-08, in place of
-"a score file is carried whole"). The check `deprecated fields` of the *dry run* counts an
-entry that holds one.
+"a score file is carried whole"). Four are named, all of *first-caller-parent*: the three
+`_landed` counts of `truth_counts`, and `n_links_lost` (owner's ruling, 2026-12-09). The check
+`deprecated fields` of the *dry run* counts an entry that holds one.
 
 **description** (this harness). What `tbh describe` writes from a plan: for each numbered
 host, the environments to build, the inputs to fetch and its steps in order, with every method
@@ -415,6 +423,10 @@ token pairs of the universe.
 **discover** (earlier harness). The command that runs one probe of TRACE over one split with
 one frozen model and writes every cell that shares that pass. The test read of TRACE and its
 baselines.
+
+**dropped_candidates** (earlier harness). In a per-sequence score file under
+*forced-ok-counterfactual*: the candidate pairs the replay's rule leaves unscored, by reason.
+It is the replay's own account, and an entry carries it (owner's ruling, 2026-12-09).
 
 **dry run** (this harness). `tbh import dry-run`: the whole import written to a scratch folder
 through the record's own landing, with one count per check. Nothing is proposed for the record
@@ -458,7 +470,9 @@ predicting every pair the probe scored at all.
 names for a trace is exactly the root-cause service.
 
 **exploratory** (this harness). A result with fewer than five landed seeds. It is labelled so
-and never enters a published table.
+and never enters a published table. The imported cells of `rootcause-servicegraph` have four:
+the corpus their cut was chosen on has no test scoring. The dry run reports every cell of the
+main results with fewer than five.
 
 **export** (earlier harness). The step that turns a corpus into root-cause case directories
 with the benchmark's exporter. It reads the labels for the two window times and passes on
@@ -502,8 +516,8 @@ which each registered hypothesis is marked pass or fail after the test read.
 **first-caller-parent** (earlier harness). The first per-sequence truth rule: a position pair
 is truth only when the cause's recorded parent is the effect. A score file under it states no
 `rule`. Deprecated (owner's ruling, 2026-12-08): no result scored under it is imported, this
-harness carries no code of it, and a count made under it is a *deprecated field*. See also
-*forced-ok-counterfactual*.
+harness carries no code of it, and a count or counter made under it is a *deprecated field*.
+See also *forced-ok-counterfactual*.
 
 **five-seed summary** (this harness). Mean, sample standard deviation and the 10th, 50th and
 90th percentiles of a metric over the five seeds of a cell. The harness computes it and checks
@@ -584,7 +598,8 @@ the grain is one of an entry's conditions.
 **graph axis** (earlier harness). See *axis (root cause)*.
 
 **graph freeze** (method: CausalRCA). The file that fixes the threshold on CausalRCA's learned
-service graph for the graph axis, chosen on seed 0 and applied to seeds 1 to 4.
+service graph for the graph axis, chosen on seed 0 and applied to seeds 1 to 4. It states no
+time: an imported entry takes the end of the run that wrote it. See *applied_by (of a cut)*.
 
 **graph_init, init_off** (method: CausalNET). How CausalNET's graph logits start: from the
 topology mask (`mask`) or at zero, and the logit given to a pair outside the mask.
@@ -617,6 +632,8 @@ k items a method ranks for a trace, k = 1, 3. Written `s@k` over the trace's ser
 
 **hop0, hop1** (method: TRACE). Two readings of the upstream-closure rule. `hop1` credits the
 services upstream of a failed position; `hop0` also credits the failed position's own service.
+`hop0` is the target reading; a `hop1` number is imported, says that it is `hop1` wherever it
+appears, and is never an entry's headline number (owner's ruling, 2026-12-09).
 
 **host** (this harness). One machine. For a given corpus a host either runs methods or holds
 truth, never both, in neither order.
@@ -674,7 +691,10 @@ token of one sequence. `max_lag` bounds the lags that enter the type-level resul
 and `discover`) or that are per-sequence candidates (in the per-sequence commands).
 
 **landed arms** (earlier harness). The two root-cause arms of TRACE landed first, `rca/trace`
-and `rca/trace-core`. Their unsuffixed row is the `hop1` reading.
+and `rca/trace-core`. Their unsuffixed row is the `hop1` reading, and their per-trace score
+records, which name no primary reading, summarise the `hop1` row. In this harness their
+entries' number is the `hop0` row, and each per-trace entry names the row its score record
+summarised (`score_record_row`).
 
 **landing** (this harness). Writing a proposed entry into the record (`tbh land`): it is
 checked against its format, its prediction files are fetched from staging and hashed again,
@@ -774,6 +794,12 @@ and the external methods.
 
 ## N
 
+**n_links_lost** (earlier harness). A counter at the top of every per-sequence score file. The
+induction of *first-caller-parent* counts with it the positions whose recorded parent lies
+beyond what the read kept; under *forced-ok-counterfactual* the earlier code writes the number
+0 in its place, which is no measurement. A *deprecated field* of every per-sequence entry
+(owner's ruling, 2026-12-09).
+
 **noise** (method: TRACE). What replaces a cause in a probe: `all`, a draw over the whole
 range of token ids, as released, or `real`, over real tokens only. Fixed by a cell's path, not
 chosen. A floor has `none`.
@@ -850,7 +876,9 @@ so the import reads it among the held files. The prediction of an entry of `root
 one arm on one corpus, as rows. The arm's readings (`<arm>/hop0`, ...), and beside them rows
 that are no run of the arm: the *reference rows* and the `broadcast/<arm>` rows. An entry of
 `rootcause-trace` carries the file, and names the row of its target reading as its number
-(`row`, in its unscored block).
+(`row`, in its unscored block). The block also names the arm's rows under its other readings
+(`other_readings`), which are no entry's number, and the row the landed score record
+summarised (`score_record_row`).
 
 **phase** (method: TRACE). Which stretch of a case is probed: `post`, the fault window, or
 `pre`, the stretch before the injection. A `pre` ranking is not a result; it is what a
@@ -992,9 +1020,9 @@ prediction. A row there is not ranked among the methods.
 **reference cell, reference arm** (earlier harness). The cell, or the arm, whose test read a
 per-sequence floor was laid over: `reference_cell`, `reference_read` and `reference_seqscore`
 in the earlier records, and the step `reference-read` of a floor's entry in
-`structure-sequence`. "Reference" names that role, not a method. Under
-*forced-ok-counterfactual* the cell is TRACE's main cell, `trace/core/shipped/frozen`, on
-every corpus.
+`structure-sequence` (the step's name is kept: owner's ruling, 2026-12-09). "Reference" names
+that role, not a method. Under *forced-ok-counterfactual* the cell is TRACE's main cell,
+`trace/core/shipped/frozen`, on every corpus.
 
 **reference row** (this harness). A number the benchmark's scorer computes with no prediction,
 from the corpus itself: a chance level, the expectation of naming everything below a failure,
@@ -1084,6 +1112,11 @@ are still the names of the import's two trees.
 holds, one row a reading. The dry run's `re-scoring` compares those rows with the same rows of
 the landed *per-trace score file*.
 
+**score_service_graphs** (this harness). The call of the root-cause scoring program that
+scores a method's service graphs again: the benchmark's service-graph scorer on each case's
+graph at a cut, and the mean over the cases. The dry run's `re-scoring` compares those numbers
+with the same fields of the landed score file of a `rootcause-servicegraph` entry.
+
 **scored object** (this harness). A thing a result is scored as. An entry of
 `structure-population` has two: `type-level`, the cut prediction, and `type-level-ranking`,
 the uncut scores, one read's output scored by one function against one target. An entry of
@@ -1153,10 +1186,11 @@ Its meaning differs by method and is recorded as `setting_name`: `prior_weight_m
 `decay_ms` (THP), `window_ms` (CausalNET). Not this harness's sense of *settings*.
 
 **shared read** (this harness). A test read that feeds two scenarios: a per-sequence result
-scores what the test read of its cell's type-level result stored. An entry is in exactly one
-scenario, so each of the two entries states the read in full, and they are tied by the read as
-it was recorded (the path of its run record and the hash of that file). The dry run's check
-`shared reads` holds it.
+scores what the test read of its cell's type-level result stored. A service graph of
+`rootcause-servicegraph` is such a result too: its test read is the rank run of its series'
+case-level entry. An entry is in exactly one scenario, so each of the two entries states the
+read in full, and they are tied by the read as it was recorded (the path of its run record and
+the hash of that file). The dry run's check `shared reads` holds it.
 
 **SHD** (benchmark). Structural Hamming distance: false positives plus false negatives over
 the universe.
@@ -1284,7 +1318,9 @@ time unit. `auto` keeps the window at the two units its shipped configuration us
 
 **timing (check)** (this harness). A check of the import's dry run: an imported result's
 freeze is earlier than the start of its test read, by the two times the earlier harness
-recorded.
+recorded. For a cut that the score step applied and the method's run was not given, the freeze
+is earlier than the start of that score step instead (owner's ruling, 2026-12-09). See
+*applied_by (of a cut)*.
 
 **token** (benchmark). An operation with an outcome, written `<op>:<outcome>`. The unit a
 sequence model reads and the node of the scoring target. Also *event type*.
@@ -1380,6 +1416,12 @@ there.
 
 **validation read** (both harnesses). A run of a method on the validation split, to choose a
 setting or the cut.
+
+**validation scoring (service graph)** (this harness). A scoring of CausalRCA's service graph
+on the corpus of seed 0, over the whole grid of cuts. It is a step of the *graph freeze* of
+its rung and series and no result: the import lists its score file as not imported, with that
+reason (owner's ruling, 2026-12-05), and states it as a step of each test entry that names the
+freeze.
 
 **validation settings** (this harness). In a format-0 entry's freeze: each setting whose value
 at the validation read was another one than the test read's, with that value. The earlier
