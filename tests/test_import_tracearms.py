@@ -234,7 +234,7 @@ def test_a_sample_graph_arms_entries_are_written_and_every_count_is_zero(earlier
     report = earlier.dry_run("a")
     assert _counts(report) == dict.fromkeys(report["checks"], 0)
     assert report["not_run_yet"] == [dryrun.ROOT_CAUSE_TABLES]
-    assert report["configurations"] == 11 and report["entries"] == 25 + 10
+    assert report["configurations"] == 10 and report["entries"] == 25 + 10
     # the target alone sets the arm's benchmarking conditions
     block = declared.Block("rootcause-case", "0.3.0", "xs", "latent", "request", ARM)
     _, stated = declared.current(earlier.tmp / "out-a", block)
@@ -358,8 +358,8 @@ def test_the_per_trace_entries_are_written_and_every_count_is_zero(earlier):
     report = earlier.dry_run("a")
     assert _counts(report) == dict.fromkeys(report["checks"], 0)
     assert report["not_run_yet"] == [dryrun.ROOT_CAUSE_TABLES]
-    # the graph configuration of the fixture, ten at the case level and five per trace
-    assert report["configurations"] == 16 and report["entries"] == 25 + 15
+    # ten at the case level and five per trace
+    assert report["configurations"] == 15 and report["entries"] == 25 + 15
     out = earlier.tmp / "out-a"
     assert len(list((out / "record" / "rootcause-trace").rglob("v0-*.json"))) == 5
     block = declared.Block("rootcause-trace", "0.3.0", "xs", "latent", "request", ARM)
@@ -546,5 +546,5 @@ def test_what_a_corpus_must_hold_to_score_a_per_trace_ranking_again(tmp_path):
     (tmp_path / "labels" / "sequence-labels.parquet").write_text("")
     (tmp_path / "views").mkdir()
     assert rootcause.truth_held(tmp_path, "per-trace") is True
-    # an object that no call scores again yet is not asked for anywhere
-    assert rootcause.truth_held(tmp_path, "graph") is False
+    # an object that no call scores again is not asked for anywhere
+    assert rootcause.truth_held(tmp_path, "another-object") is False
