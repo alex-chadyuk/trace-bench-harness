@@ -152,18 +152,19 @@ classification: 18 roster entries, 59 landed configurations, checked against the
 one that reads the exported series, `request` for one that reads traces (the owner's ruling
 of 2026-12-05).
 
-**One root-cause family is written:** the published methods and the rule control at the
-case level, 10 roster entries and 180 landed configurations. Such a result chose nothing on
-validation, and its entry states `freeze: null`, which format 0 allows an imported test
-entry since the owner's ruling of 2026-12-05. Its links are the hashes the earlier records
-state of one another, its prediction is the tracked ranking under the hash the earlier
-score step recorded, and its bin width is a setting. The account is the last section of
-that document. The other 735 landed configurations (the arms that read traces, on both
-axes, and the graph axis of CausalRCA) are listed as not imported, with the family as the
-reason. Of the three things the writer needs, the owner approved two (one per-trace entry
-per roster entry; the graph axis of CausalRCA) and asked for the third to be looked into
-before ruling: the rows a score file holds that are no run of its arm. That account, and
-what is proposed for the root-cause baselines, is in that document too.
+**Three root-cause families are written,** and their accounts are the last three sections
+of that document. The published methods and the rule control at the case level: 10 roster
+entries and 180 landed configurations. Such a result chose nothing on validation, and its
+entry states `freeze: null`, which format 0 allows an imported test entry since the owner's
+ruling of 2026-12-05. Its links are the hashes the earlier records state of one another,
+its prediction is the tracked ranking under the hash the earlier score step recorded, and
+its bin width is a setting. The arms that read traces (the seven sample-graph arms and the
+earliest-error control) at the case level: 555 configurations, since 2026-12-07. The same
+arms per failed trace, in the scenario `rootcause-trace`: 150 configurations, since
+2026-12-08; their prediction is a ranking the tag does not track, read among the held
+files. The other 30 landed configurations (the graph axis of CausalRCA) are listed as not
+imported, with the family as the reason. The rows a score file holds that are no run of
+its arm, and what is accepted for the root-cause baselines, are in that document too.
 
 ## From a landed cell to an entry
 
@@ -617,7 +618,7 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `places` | an entry that holds a local path, a device or a host name |
 | `cut parity` | an entry whose saved ranking, cut at the imported cut by this harness, is not its saved prediction. An entry the algorithm cut by its own rule has no cut value and is passed over |
 | `table parity` | a number of the earlier harness's tables that the entries do not give back, bit for bit: a seed's value, or the five-seed mean, spread or a quantile this harness computes. Also an entry that no table holds a row of |
-| `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly |
+| `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly. A per-trace ranking gives back the rows of its arm's readings, and those are compared with the same rows of its landed score file |
 | `inventory` | a prediction file that a tracked manifest of the earlier harness names and that is not in the staging store under the hash the manifest states, or a held file that is not the content its manifest names |
 | `re-runs` | a prediction file of a read that was made again which this dry run did not show to be the landed result's: scored again here it gives the landed score exactly, and its entry's ranking, cut at the imported cut, is its prediction |
 
@@ -629,7 +630,9 @@ landed or not: the numbers are in the tracked score files.
 
 `re-scoring` is asked only where `--truth` holds the corpus (`<rung>/<variant>/seed=<k>`)
 with the file its scenario's scorer reads: the scoring target for structure
-(`graphs/scoring-target.json`), the labelled cases for root cause (`labels/cases.json`). So
+(`graphs/scoring-target.json`), the labelled cases for root cause (`labels/cases.json`), and
+per trace also the trace labels (`labels/sequence-labels.parquet`) and the request view
+(`views`). So
 the dry run is run on a host that holds truth and has built the scoring environment each
 scenario is scored in. A score is compared as it is written, so an integer is not a float.
 
@@ -801,9 +804,10 @@ the owner had not ruled on. The owner approved both lists on 2026-12-08, as buil
 
 The five scenarios the owner ruled on 2026-12-06 in place of two are named since
 2026-12-07 ([five scenarios](five-scenarios.md)), and every entry the import writes sits
-under one of the five names. Root cause: the per-trace entries of the arms that read traces
-(the seven sample-graph arms and the earliest-error control; their case-level entries are
-written since 2026-12-07, [root cause](import-root-cause.md)), the service graph of
-CausalRCA, the reference rows, and the comparison with the earlier
-root-cause tables, which the dry run names as not run yet. No entry is proposed, and nothing is written under `record/`, before
-every family is written and every check passes on a host that holds every file.
+under one of the five names. Root cause: the service graph of CausalRCA
+(`rootcause-servicegraph`; the entries of the arms that read traces are written, at the
+case level since 2026-12-07 and per failed trace since 2026-12-08, [root
+cause](import-root-cause.md)), the reference rows, and the comparison with the earlier
+root-cause tables, which the dry run names as not run yet. No entry is proposed, and
+nothing is written under `record/`, before every family is written and every check passes
+on a host that holds every file.

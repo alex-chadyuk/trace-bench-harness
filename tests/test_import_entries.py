@@ -98,8 +98,8 @@ TARGETS = """
 [[entries]]
 name = "rca/x"
 arm = "rca-x"
-grain = "request"
-trace = [{ folder = ".", is = "target", settings = { reading = "hop0" } }]
+grain = "time-series"
+graph = [{ folder = "graph-test", is = "target", settings = {} }]
 """
 ARMS = ("floor/bigram", "floor/topology")
 CUTS = {"floor/bigram": 0.0, "floor/topology": 0.07}
@@ -274,7 +274,8 @@ class Earlier:
         other = self.corpus(0) / "trace/core/shipped/frozen/request"
         _write(other / "annotate.json", {"arm_class": "unwritten"})
         _write(other / "score.json", {})
-        _write(self.folder / ROOTCAUSE / "results/xs/latent/seed=0/rca-x/score-trace.json", {})
+        unwritten = "results/xs/latent/seed=0/rca-x/graph-test/score-service.json"
+        _write(self.folder / ROOTCAUSE / unwritten, {})
 
     def corpus(self, seed):
         return self.folder / STRUCTURE / "results" / "xs" / "latent" / f"seed={seed}"
@@ -1045,7 +1046,7 @@ def landed_again(document, scored_object, file):
     0 to 3; seed 4's truth is not held."""
     if document["coordinates"]["seed"] == 4:
         return None
-    return json.loads(json.dumps(document["scores"][scored_object]["output"]))
+    return json.loads(json.dumps(rootcause.landed_score(document, scored_object)))
 
 
 @pytest.fixture
@@ -1111,7 +1112,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     listed = json.loads((out / dryrun.NOT_IMPORTED).read_text())["not_imported"]
     assert [(item["reason"], item["count"]) for item in listed] == [
         (dryrun.FIRST_RULE_NOT_IMPORTED, 5),
-        (rootcause.TRACE_READERS, 1),
+        (rootcause.GRAPH_AXIS, 1),
         ("family not imported yet: unwritten", 1),
     ]
     assert len(list((out / "record").rglob("v0-*.json"))) == 10

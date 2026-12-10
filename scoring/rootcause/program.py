@@ -17,6 +17,12 @@ Calls, each with the arguments its `--args` file must hold, no more and no fewer
                    Lab code on benchmark primitives (`run_averaged.py`), for a method that
                    ranks each case several times: the prediction holds a list of rankings per
                    case.
+    score_rca_trace   prediction, bootstrap_b, bootstrap_seed
+                   Lab code around the benchmark's per-trace scorer (`per_trace.py`): the
+                   prediction is a per-trace ranking, and the result holds one row for each
+                   reading the ranking holds, `{"rows": {"<arm>/<reading>": ...}}`, each the
+                   benchmark's `score_rca_trace.score` of that reading. --truth is the corpus
+                   with its labels and its request view.
     method_readable_files   (no arguments)
                    The benchmark's `allowlist.method_readable_files(truth)`: the files of the
                    corpus folder given as --truth that a method may read. The harness builds a
@@ -134,6 +140,14 @@ def run_averaged(predictions, truth, arguments):
     return score_ranking(truth, rankings_by_case_id(predictions, truth, arguments), b, seed)
 
 
+def score_rca_trace(predictions, truth, arguments):
+    from per_trace import score_readings
+
+    b, seed = bootstrap_arguments(arguments)
+    ranking = prediction_file(predictions, arguments["prediction"])
+    return score_readings(truth, ranking, b, seed)
+
+
 # call name -> (function, the arguments its --args file holds)
 _RANKING_ARGUMENTS = ("prediction", "keys", "bootstrap_b", "bootstrap_seed")
 
@@ -147,6 +161,7 @@ def method_readable_files(predictions, truth, arguments):
 CALLS = {
     "score_rca": (score_rca, _RANKING_ARGUMENTS),
     "run_averaged": (run_averaged, _RANKING_ARGUMENTS),
+    "score_rca_trace": (score_rca_trace, ("prediction", "bootstrap_b", "bootstrap_seed")),
     "method_readable_files": (method_readable_files, ()),
 }
 

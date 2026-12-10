@@ -165,8 +165,9 @@ reference's score, the truth).
 
 In root cause the two rankings of a sample-graph arm are two reads already: the case-level
 rank step and the per-trace rank step are different commands at different trace selections.
-Whether the service-graph scoring shares its read with the case-level ranking is not
-measured yet.
+The service-graph scoring shares its rank run with the case-level ranking (measured on
+2026-12-08): its score record states the hash of the case-level score record of its series,
+which wrote the learned graph it scores.
 
 ### The form
 
@@ -264,6 +265,12 @@ that states the same read as recorded, at its conditions but for the settings it
 adds, and with every step but the score in the same words. That wording was the agent's;
 the owner accepted the check as built on 2026-12-08.
 
-Not built: the entries of `rootcause-trace` and `rootcause-servicegraph`; reference records and
+- **The 150 entries of `rootcause-trace`** (2026-12-08): the seven sample-graph arms and the
+  earliest-error control, each carrying its per-trace score file and naming the row of its
+  target reading; and a call of the root-cause scoring program that scores a per-trace
+  ranking again ([root cause](import-root-cause.md), *The entries: the arms that read
+  traces, per failed trace*).
+
+Not built: the entries of `rootcause-servicegraph`; reference records and
 benchmarking-condition chains under the new names beyond what the dry run declares; the port
 of the second rule.

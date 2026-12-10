@@ -15,6 +15,7 @@ carries both header lines.
 | File | Source file | From trace-cmi-bench |
 |---|---|---|
 | `adapters/floor/program.py` | `benchmarks/trace-bench/src/seq2causebench/floors.py` | yes |
+| `scoring/rootcause/per_trace.py` | `benchmarks/trace-bench-rca/src/tracebenchrca/scoretrace.py` | no |
 | `scoring/rootcause/run_averaged.py` | `benchmarks/trace-bench-rca/src/tracebenchrca/scorecausalrca.py` | no |
 | `src/tbharness/hygiene.py` | `benchmarks/trace-bench/tests/test_repo_hygiene.py` | yes |
 | `src/tbharness/select.py` | `benchmarks/trace-bench/src/seq2causebench/select.py` | yes |

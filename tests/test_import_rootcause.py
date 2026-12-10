@@ -397,8 +397,8 @@ def test_a_configuration_of_another_family_is_listed_with_its_reason(earlier):
     report = earlier.dry_run("a")
     assert _counts(report) == dict.fromkeys(report["checks"], 0)
     listed = json.loads((earlier.tmp / "out-a" / dryrun.NOT_IMPORTED).read_text())["not_imported"]
-    assert (rootcause.GRAPH_AXIS, 1) in [(item["reason"], item["count"]) for item in listed]
-    assert (rootcause.TRACE_READERS, 1) in [(item["reason"], item["count"]) for item in listed]
+    # with the fixture's own configuration of the graph axis
+    assert (rootcause.GRAPH_AXIS, 2) in [(item["reason"], item["count"]) for item in listed]
 
 
 def test_a_landed_score_file_the_targets_table_does_not_name_stops_the_import(earlier):
@@ -420,8 +420,8 @@ def test_the_call_that_scores_a_ranking_again(earlier):
     # a score record that states an aggregation over a case's runs is the run-averaged call
     document["unscored"]["score"]["aggregation"] = "per-run metrics averaged"
     assert rootcause.call(document, CASE, facts["held"][CASE])[0] == "run_averaged"
-    with pytest.raises(ImportRefused, match="no call scores a per-trace prediction"):
-        rootcause.call(document, "per-trace", facts["held"][CASE])
+    with pytest.raises(ImportRefused, match="no call scores a graph prediction"):
+        rootcause.call(document, "graph", facts["held"][CASE])
 
 
 def test_a_ranking_that_does_not_re_score_to_its_landed_score_is_counted(earlier):

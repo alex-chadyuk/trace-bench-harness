@@ -69,7 +69,8 @@ def _rescorer(args):
     """Scores a held prediction file again, in the scoring environment its scenario is
     scored in at the entry's benchmark version, against the corpus's truth under `--truth`. None where that corpus is
     not there with the truth its scenario's scorer reads: the scoring target for structure,
-    the labelled cases for root cause. A corpus fetched for one scenario holds a part of the
+    the labelled cases for root cause, and per trace also the trace labels and the request
+    view. A corpus fetched for one scenario holds a part of the
     other's folders, so the file is asked for and not its folder."""
     work = args.out / "rescored"
 
@@ -77,7 +78,7 @@ def _rescorer(args):
         where = document["coordinates"]
         truth = args.truth / where["rung"] / where["variant"] / f"seed={where['seed']}"
         if where["scenario"] in rootcause.SCENARIOS.values():
-            if not (truth / "labels" / "cases.json").is_file():
+            if not rootcause.truth_held(truth, scored_object):
                 return None
             name, arguments = rootcause.call(document, scored_object, file)
         else:
