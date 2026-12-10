@@ -109,7 +109,12 @@ def test_score_rca_output_is_the_benchmarks_with_provenance(scoring_pin, tmp_pat
     result = _score(scoring_pin, tmp_path, corpus, "a", RANKINGS, "score_rca")
     assert result["benchmark"] == {"version": scoring_pin.version, "commit": scoring_pin.commit}
     assert result["call"] == {"name": "score_rca", "args": ARGUMENTS}
-    assert sorted(result["program"]["files"]) == ["per_trace.py", "program.py", "run_averaged.py"]
+    assert sorted(result["program"]["files"]) == [
+        "per_trace.py",
+        "program.py",
+        "run_averaged.py",
+        "service_graph.py",
+    ]
     assert all(h.startswith("sha256:") for h in result["program"]["files"].values())
     assert set(result["environment"]) == {"python", "numpy"}
     output = result["output"]
@@ -145,6 +150,86 @@ def test_run_averaged_by_hand(scoring_pin, tmp_path, corpus):
     assert by_case["second"]["hit_rate"]["ac@5"] == 0.0
     assert output["metrics"]["ac@1"] == 0.125  # the mean over the four labelled cases
     assert output["n_missing"] == 2
+
+
+def _pool(pin, tmp_path, name, call_name, groups, **arguments):
+    """Run a pooling call over scores given as documents: `{group: [score, ...]}`."""
+    folder = tmp_path / f"scores-{name}"
+    folder.mkdir()
+    files = {}
+    for group, scores in groups.items():
+        files[group] = []
+        for index, score in enumerate(scores):
+            (folder / f"{group}-{index}.json").write_text(json.dumps(score), encoding="utf-8")
+            files[group].append(f"{group}-{index}.json")
+    given = tmp_path / f"pool-args-{name}.json"
+    given.write_text(json.dumps({"groups": files, **arguments}), encoding="utf-8")
+    (tmp_path / "no-truth").mkdir(exist_ok=True)
+    out = tmp_path / f"pooled-{name}.json"
+    return call.score(
+        ROOT, pin, "rootcause-case", call_name, folder, tmp_path / "no-truth", given, out
+    )["output"]
+
+
+BOOTSTRAP = {"bootstrap_b": 200, "bootstrap_seed": 0}
+
+
+def test_pooling_one_corpus_gives_its_own_table_and_two_give_both_their_cases(
+    scoring_pin, tmp_path, corpus
+):
+    """`pool_rca` is the benchmark's own pooling of scores, with no truth read: the cases of
+    the corpora concatenated, and the same bootstrap."""
+    single = _score(scoring_pin, tmp_path, corpus, "single", RANKINGS, "score_rca")["output"]
+    pooled = _pool(
+        scoring_pin, tmp_path, "a", "pool_rca", {"one": [single], "two": [single] * 2}, **BOOTSTRAP
+    )
+    assert sorted(pooled) == ["one", "two"]
+    assert call.first_difference(pooled["one"]["metrics"], single["metrics"]) is None
+    assert call.first_difference(pooled["one"]["bootstrap"], single["bootstrap"]) is None
+    assert pooled["two"]["metrics"]["n_cases"] == 2 * single["metrics"]["n_cases"]
+    assert pooled["two"]["metrics"]["ac@1"] == single["metrics"]["ac@1"]
+    assert pooled["two"]["pooled_from"] == ["seed=0", "seed=0"]
+
+
+def test_pooled_run_averaged_equals_pooled_score_rca_when_every_case_has_one_run(
+    scoring_pin, tmp_path, corpus
+):
+    single = _score(scoring_pin, tmp_path, corpus, "single", RANKINGS, "score_rca")["output"]
+    runs = {case: [ranking] for case, ranking in RANKINGS.items()}
+    averaged = _score(scoring_pin, tmp_path, corpus, "runs", runs, "run_averaged")["output"]
+    plain = _pool(scoring_pin, tmp_path, "p", "pool_rca", {"g": [single] * 2}, **BOOTSTRAP)
+    lab = _pool(scoring_pin, tmp_path, "l", "pool_run_averaged", {"g": [averaged] * 2}, **BOOTSTRAP)
+    assert call.first_difference(lab["g"]["metrics"], plain["g"]["metrics"]) is None
+    assert call.first_difference(lab["g"]["bootstrap"], plain["g"]["bootstrap"]) is None
+    assert lab["g"]["n_missing"] == plain["g"]["n_missing"] == 2
+    assert lab["g"]["n_failed_runs"] == 0
+
+
+def test_pooled_service_graphs_are_the_mean_over_every_case(scoring_pin, tmp_path):
+    def score(values):
+        cases = [
+            {"auroc": 0.5, "by_tau": {"0.1": {"precision": v, "recall": v, "f1": v}}}
+            for v in values
+        ]
+        return {"taus": [0.1], "cases": cases}
+
+    pooled = _pool(
+        scoring_pin, tmp_path, "g", "pool_service_graphs", {"g": [score([0.0, 1.0]), score([0.5])]}
+    )
+    assert pooled["g"] == {
+        "tau": 0.1,
+        "n_cases": 3,
+        "mean": {"precision": 0.5, "recall": 0.5, "f1": 0.5, "auroc": 0.5},
+    }
+    # scores at different cuts are no one row
+    other = score([0.5]) | {"taus": [0.5]}
+    with pytest.raises(call.ScoringFailed, match="not each of one cut, the same in all"):
+        _pool(scoring_pin, tmp_path, "h", "pool_service_graphs", {"g": [score([0.5]), other]})
+
+
+def test_a_pooling_call_refuses_a_group_that_is_no_list_of_files(scoring_pin, tmp_path):
+    with pytest.raises(call.ScoringFailed, match="group 'g' is not a list of file names"):
+        _pool(scoring_pin, tmp_path, "e", "pool_rca", {"g": []}, **BOOTSTRAP)
 
 
 def test_rankings_keyed_by_position_are_mapped_back_on_the_truth_side(

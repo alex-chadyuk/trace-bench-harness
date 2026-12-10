@@ -10,7 +10,9 @@ a count that must be zero:
                      more than one place
     not walked       a cell of a family that is written whose records could not be followed
     landing          an entry the record's landing refused
-    timing           an entry whose freeze is not earlier than the start of its test read
+    timing           an entry whose freeze is not earlier than the start of its test read;
+                     or, for a cut that the score step applied, not earlier than the start
+                     of that score step (owner's ruling, 2026-12-09)
     digest           an entry that does not sit under the digest of its own conditions, or
                      that a second writing of the import does not reproduce byte for byte
     one conditions   a roster entry that sits under more than one conditions digest at one
@@ -53,10 +55,11 @@ a count that must be zero:
     deprecated fields
                      an entry that holds, at any depth, a field of a name the import never
                      carries: a count under the earlier harness's first per-sequence truth
-                     rule, which is deprecated, or the block that compares that rule's truth
-                     with the counterfactual replay's. A score file is carried but for the
-                     fields the import names as deprecated, each listed in the entry's
-                     unscored block
+                     rule, which is deprecated, that rule's counter `n_links_lost`, or the
+                     block that compares that rule's truth with the counterfactual replay's.
+                     A score file is carried but for the fields the import names as
+                     deprecated, each listed in the entry's unscored block (the check
+                     was approved as built by the owner on 2026-12-09)
     controls beside methods
                      a control (a baseline that ranks, shown in a reference block beside
                      the methods' block) whose declared benchmarking conditions are not
@@ -75,7 +78,7 @@ a count that must be zero:
 No entry is proposed, and nothing is written under the repository's `record/`, before every
 count is zero.
 
-Three things are reported and are not checks. One is how many entries hold, in their freeze,
+Four things are reported and are not checks. One is how many entries hold, in their freeze,
 a setting whose value at the validation read was another one than the test read's, by
 setting: the earlier harness chose a cut on a smaller sample than its test read used, from
 the second rung up, and the classification lists the settings that may differ so. Another is
@@ -84,6 +87,10 @@ how many were hashed at the import and how many are not held, with their size by
 they are and compressed. The third is every pair of a control and a method of its block in
 which one states `bin_width_s`, `select` or `cap` and the other does not: the program of
 the other takes no such argument, so there is nothing to compare, and the pair is shown.
+The fourth is every cell of the main results (a roster entry at a rung, variant and grain of
+a scenario) that the import gives fewer than five seeds: such a cell is exploratory by the
+PRD's rule, and has no number in a comparison table. The service graph's cells have four,
+since the corpus their cut was chosen on has no test scoring.
 
 The import sets each roster entry's first benchmarking conditions (PRD, External Surfaces):
 the conditions of its imported main results, one declaration per entry and block, written
@@ -106,6 +113,7 @@ from pathlib import Path
 from .. import canon, conditions, coords, summary
 from ..errors import Refusal
 from ..record import declared, store
+from ..record.formats import f0
 from ..scenarios import base
 from ..scenarios import structure_population as structure
 from . import entries as writing
@@ -119,6 +127,8 @@ EXAMPLES = 5
 VALIDATION_DIFFERS = "validation read given another value of a setting"
 SAVED_PREDICTIONS = "saved predictions"
 STATED_BY_ONE = "a setting that a control or a method of its block states and the other does not"
+FEWER_SEEDS = "cells of the main results with fewer than five seeds, which are exploratory"
+PUBLISHED_SEEDS = 5  # what the PRD asks of a number in a comparison table
 # A check that is not built for a family that is written: the dry run does not pass with one.
 ROOT_CAUSE_TABLES = "table parity of the root-cause entries"
 SEQUENCE_TABLE_COMMAND = "floorseqtable"  # wrote the earlier per-sequence tables
@@ -399,11 +409,16 @@ def _build(importing):
             written.append(sequence.entry(importing, file, by_cell))
         except writing.NotImported as reason:
             reasons[file.parent.relative_to(importing.exported).as_posix()] = str(reason)
+    # a root-cause entry may be built on one written before it: the configurations come
+    # sorted by arm and axis, so a series' case-level entry is there for its service graph
     for row, axis, item, file in rootcause.configurations(importing):
         try:
-            written.append(rootcause.entry(importing, row, axis, item, file, by_cell))
+            document, facts = rootcause.entry(importing, row, axis, item, file, by_cell)
         except writing.NotImported as reason:
             reasons[file.parent.relative_to(importing.exported).as_posix()] = str(reason)
+            continue
+        written.append((document, facts))
+        by_cell[facts["cell"]] = (document, facts)
     return written, reasons
 
 
@@ -562,6 +577,27 @@ def _stage(document, facts, staging, faults, to_fetch):
             )
 
 
+def fewer_seeds(written):
+    """The cells of the main results with fewer than five seeds, each named with its count,
+    over the written entries `[(document, facts)]`."""
+    cells = {}
+    for document, facts in written:
+        if not facts["main_results"]:
+            continue
+        where = document["coordinates"]
+        key = (
+            where["scenario"],
+            f"{where['rung']}/{where['variant']}",
+            f"{where['entry']}/{document['conditions']['grain']}",
+        )
+        cells.setdefault(key, set()).add(where["seed"])
+    return [
+        f"{scenario}: {corpora}: {cell}: {len(seeds)} seeds"
+        for (scenario, corpora, cell), seeds in sorted(cells.items())
+        if len(seeds) < PUBLISHED_SEEDS
+    ]
+
+
 def _saved(written):
     """What the import holds of the entries' prediction files, for the report."""
     found = {
@@ -602,12 +638,15 @@ def run(importing, out, staging, now, rescore):
     def check(name, faults, of):
         checks[name] = {"count": len(faults), "of": of, "examples": sorted(faults)[:EXAMPLES]}
 
-    # a cell of a family that is written, and could not be followed
-    family_missing = rootcause.NOT_WRITTEN
+    # a cell of a family that is written, and could not be followed. A cell of a family not
+    # written yet, and a scoring that is a step of a freeze and no result, are no faults
+    def no_fault(reason):
+        return reason.startswith(rootcause.NOT_WRITTEN) or reason in rootcause.NO_RESULT
+
     check(
         "not walked",
-        [f"{c}: {r}" for c, r in cell_reasons.items() if not r.startswith(family_missing)],
-        len(written) + sum(not r.startswith(family_missing) for r in cell_reasons.values()),
+        [f"{c}: {r}" for c, r in cell_reasons.items() if not no_fault(r)],
+        len(written) + sum(not no_fault(r) for r in cell_reasons.values()),
     )
 
     # landing, through the record's own door
@@ -647,7 +686,7 @@ def run(importing, out, staging, now, rescore):
             facts["cell"]
             for document, facts in written
             if document["freeze"] is not None
-            and not document["freeze"]["time"] < document["test_read_started"]
+            and not document["freeze"]["time"] < f0.freeze_precedes(document, facts["cell"])[0]
         ],
         len(written),
     )
@@ -779,6 +818,7 @@ def run(importing, out, staging, now, rescore):
     not_shown, files = rerun_files_not_shown(written, dict(compared), rescored, differing)
     check("re-runs", not_shown, files)
 
+    exploratory = fewer_seeds(written)
     not_imported = {
         "import": importing.source.name,
         "commit": importing.source.commit,
@@ -820,6 +860,7 @@ def run(importing, out, staging, now, rescore):
             VALIDATION_DIFFERS: validation_differs,
             SAVED_PREDICTIONS: _saved(written),
             STATED_BY_ONE: {"pairs": len(stated_by_one), "examples": stated_by_one[:EXAMPLES]},
+            FEWER_SEEDS: {"cells": len(exploratory), "examples": exploratory[:EXAMPLES]},
         },
         "not_run_yet": not_run_yet,
         "passes": all(c["count"] == 0 for c in checks.values()) and not not_run_yet,

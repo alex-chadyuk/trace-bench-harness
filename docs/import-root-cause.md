@@ -225,7 +225,8 @@ a fault.
 and for a way to represent the root-cause baselines, and accepted the proposal of the next
 section on 2026-12-06.
 
-**3. The graph axis of CausalRCA. Ruled on 2026-12-05, as proposed.** For each series and
+**3. The graph axis of CausalRCA. Ruled on 2026-12-05, as proposed, and written on
+2026-12-09 (*The entries: the service graph of CausalRCA*, below).** For each series and
 rung the cut was chosen once, on the validation split of seed 0 over 15 candidate values,
 written to a freeze file of its own, and read on the test split of seeds 1 to 4. **A
 graph-axis entry for each of the four test seeds,** with that freeze; seed 0's score file is
@@ -234,6 +235,18 @@ A cell of four seeds is exploratory by the PRD's own rule (five to publish) and 
 graph axis of version 0 then has no headline row, which is what the earlier harness landed.
 The entry's unscored block names the corpus the cut was chosen on, since format 0's freeze
 has no field for a validation step on another corpus.
+
+**The freeze of the graph axis and `timing`. Ruled on 2026-12-09.** Measured on all 24 test
+scorings: the graph freeze ran after the method's run on the test corpus (the rank run of
+seeds 1 to 4) and before the graph scoring that applied the cut. The dry run's `timing`
+asked that an entry's freeze is earlier than the start of its test read, and would have
+counted all 24. The owner ruled for the first of three ways put to them: **for a cut that
+the score step applies, `timing` asks that the freeze is earlier than that score step,**
+not earlier than the method's run on the test corpus. The method chose nothing (its
+case-level entry says `freeze: null`); the cut was chosen on seed 0 and frozen before any
+test corpus was scored with it. The PRD's acceptance scenario for an imported result with
+a freeze still words the order against the test read, and needs a clause for such a cut:
+listed for the owner.
 
 ## The root-cause baselines
 
@@ -470,8 +483,8 @@ with the others, and a check of its own, `controls beside methods`, counts any c
 whose declared conditions differ from those of the methods it is shown beside in the
 grain, `bin_width_s`, `select` or `cap`.
 
-How the check reads "the methods it is shown beside" is the agent's, to be corrected if
-wrong. A reference block stands beside the methods' block of the same table (a scenario,
+How the check reads "the methods it is shown beside" was the build's reading; the owner
+confirmed it on 2026-12-09, and it is the owner's now. A reference block stands beside the methods' block of the same table (a scenario,
 a benchmark version and a rung), variant and grain, so a control is compared with every
 method that has declared conditions there. It is counted when no method of its table and
 variant is declared at its grain, and when it and a method of its block state different
@@ -619,8 +632,25 @@ eight roster entries on three rungs), 60 in the scenario; `benchmarking conditio
 8: the rule control on five rungs, and `control/trace-earliest` on three, where its `select`
 and `cap` are those of the seven sample-graph arms beside it. Beside `rca/tracerca`, whose
 program takes no trace selection, it states two settings the other does not: 6 pairs,
-reported and not counted. That is still the agent's reading of "the methods a control is
-shown beside", which the owner has not confirmed.
+reported and not counted. That reading of "the methods a control is shown beside" is the
+owner's since 2026-12-09.
+
+**Approved as built on 2026-12-09:** an arm's conditions (the four settings of the targets
+table and the grain, with the cell's settings named through the cell and its digest); the
+cell's steps as steps of the arm's entry, with their time in its spend; and the export
+told apart by the folder the rank record names where two export records are byte-equal.
+The list is in [the import](import.md), *Choices approved as built*.
+
+**The `hop1` configurations say that they are `hop1`** (owner's ruling, 2026-12-09: `hop1`
+is imported, and wherever it appears it says that it is `hop1` and is never read as `hop0`
+or as an entry's headline number). Measured with the writer: 180 of the 735 case-level
+entries are at `reading: hop1` (105 with no subtraction, 75 with it), each of the seven
+sample-graph arms among them. Every one states `hop1` in its conditions, so it sits under
+a conditions digest of its own; none is a target, so none sets benchmarking conditions and
+none is in a comparison table. 30 of them, of `rca/trace` and `rca/trace-core`, come from
+the arm's unsuffixed folder, whose rank records state no reading: the targets table states
+it, and a test holds the table to it. No entry at `reading: hop0` names a source file of a
+`hop1` folder.
 
 ## The entries: the arms that read traces, per failed trace
 
@@ -659,14 +689,32 @@ arm's own is the one compared, as at the case level.
   block names it (`row`). The writer requires the row to be a reading of the arm (the
   scorer's mode `arm`) at the configuration's `select` and `cap`, the score record's
   metrics to be the file's for every row, and the record's random level and counts to be
-  those of one of the arm's rows. The score records of the first two arms name no primary
-  reading; the entry's row is `hop0`, as ruled.
+  those of the row it summarised (below). The score records of the first two arms name no
+  primary reading; the entry's row is `hop0`, as ruled.
 - *The unscored block* gains, from fixed lists: the readings the ranking holds, its counts
   of candidate, skipped and folded traces, and from the score record the window's context,
   the trace length, the counts of cases and traces, the primary reading, whether the scorer
   wrote every row or the arm's alone, and the name of its file of rows per trace, which
   the tag does not track (its hash is on the `score` step). Where the rank step ran (the
   score record repeats the device) is not carried.
+
+- *The other rows of the arm, and the row the score record summarised* (owner's ruling,
+  2026-12-09, on `hop1`). The carried file holds the arm's rows under its other readings
+  too: `<arm>/hop1` in all 125 files of the seven arms, `<arm>/source` in 95. A row has no
+  field for its reading; its name carries it, with the scorer's flag `hop0`. So the
+  unscored block lists them, by reading (`other_readings`), as rows that are no entry's
+  number. It also names the row the landed score record summarised (`score_record_row`:
+  the record repeats one row's random level and counts). For the 95 records that name a
+  primary reading that row is the entry's own. The 30 records of `rca/trace` and
+  `rca/trace-core` name none: the earlier scoring step of that time took the `hop1` row by
+  name (read in the earlier source at the commit those 30 steps ran at), so their entries
+  say `score_record_row: <arm>/hop1` beside `row: <arm>/hop0`. In all 30 the record's
+  random level, its counts and its counts of cases and traces are also those of the `hop0`
+  row: nothing that differs between the two readings reaches the entry from the record.
+  The writer requires the record's random level and counts to be those of the row it
+  summarised. Over the 150 landed entries (dry run of 2026-12-09): 125 list other readings
+  (`hop1`, and `source` in 95), the control's 25 list none, and the row the record
+  summarised is the entry's own in 120 and `<arm>/hop1` in the 30 of the first two arms.
 
 **The prediction is the per-trace ranking, and it has to be held.** The rank run wrote
 `ranking-trace.json` beside its record; the tag tracks the record and not the file. The
@@ -678,7 +726,9 @@ folder>/ranking-trace.json`), and takes the size from it; the dry run's staging 
 the held file against the recorded hash, and an entry whose file is another content does
 not land. A configuration whose ranking is not held is not walked, with that as the reason:
 the import cannot pass around a missing file. A folder that a record states as a path of
-the machine it ran on is no held folder.
+the machine it ran on is no held folder. The owner approved this as built on 2026-12-09, in
+place of a tracked table of sizes: a host that runs the whole import holds the 150 rankings
+among its held files.
 
 All 150 files were found, each by the hash its records state: 120 in work folders on the
 laptop and 30 (the first two arms, on xs, s and m) in the output folder of the replica
@@ -693,7 +743,9 @@ holds, given the selection the ranking states, with the bootstrap the entry's ro
 It gives one row a reading. The rows of a landed score file that are no run of the arm
 cannot come from the arm's ranking (the scorer computed them with no prediction, or from
 another entry's ranking), so `re-scoring` compares the rows the call gives with the rows of
-the landed file that are readings of the arm, and requires them to be the same rows. To
+the landed file that are readings of the arm, and requires them to be the same rows
+(approved as built on 2026-12-09; the file's other rows stay carried as landed and are
+verified when the reference records are built). To
 score a per-trace ranking again a host must hold the corpus's trace labels and its request
 view beside the labelled cases.
 
@@ -719,18 +771,145 @@ axis). The counts that are not zero are the ones of before, for the same reasons
 rungs m, l and xl are not staged on the laptop; `re-runs` 40 of 40: no structure truth
 held). An entry of this scenario is 10 to 108 kB: it carries a score file of up to 18 rows.
 
-**Not written yet,** and listed by the dry run with that reason:
+## The entries: the service graph of CausalRCA
 
-- the 30 graph-axis configurations of CausalRCA (ruled: an entry for each of the four test
-  seeds), entries of `rootcause-servicegraph`. Measured for it on 2026-12-08, over all 30:
-  a graph-axis score record states the hash of the case-level score record of its series,
-  and that record states the hash of the tracked learned graph (`graph.json`) it wrote
-  beside the case ranking, so the service-graph scoring shares its rank run with the
-  case-level entry of the same series; the 24 test scorings name a tracked freeze file by
-  path and hash, and the 6 on seed 0 are the validation scorings;
-- reference rows and broadcast rows: their representation is accepted, and their record is
-  not built.
+The scenario `rootcause-servicegraph`, written on 2026-12-09: the two roster entries of
+CausalRCA (`rca/causalrca/latency-50`, `rca/causalrca/latency-95`) on rungs xs, s and m. 30
+landed score files: 24 test scorings, on seeds 1 to 4, are entries, and the 6 on seed 0 are
+validation scorings, steps of a freeze and no results, listed as not imported with that
+reason (ruled on 2026-12-05). Measured with the writer over all 30: none is refused.
+
+**What is scored.** The method learns a graph over services for every case. The earlier
+case-level score step collected the graphs of a corpus in a file beside its ranking
+(`graph.json`) and recorded the file's hash; a later step scored each case's graph with the
+benchmark's service-graph scorer at a cut, and wrote the mean over the cases. So the
+prediction is tracked, under a hash the earlier harness recorded.
+
+**The links are hashes.** The score record states the hash of the case-level score record
+of its series, and that record states the hash of the graph file. The score file names its
+freeze file by path and hash. The freeze file states the hash of the record of the
+validation scoring it was chosen on; the freeze run's record states the hash of the freeze
+file. All 30 score records name the one case-level score record of their series, and all
+24 test scorings have one freeze file, one freeze run and one validation scoring.
+
+**It shares its test read.** The method ran once on a corpus, and that rank run is the
+test read of the series' case-level entry. A service-graph entry is built on that entry:
+the same coordinates but for the scenario, the same conditions (the grain `time-series`
+and the bin), the same export and test read in the same words, and the two tied by the
+read as it was recorded. `shared reads` holds it, as for a per-sequence result and its
+cell. The case-level score step wrote the prediction, so it is a step of this entry too,
+`case-level-score`.
+
+**The freeze, and the order it is held to.** The cut was chosen once a rung and series, on
+the corpus of seed 0, over a grid of 15 values, by a rule the freeze file states (the
+largest mean directed F1 over that corpus's cases, ties to the larger cut). The writer
+checks the choice: the validation numbers the freeze file states are those of the
+validation score file, and the stated cut is the one the rule picks from them. The freeze
+file states no time, so the freeze's time is the end of the run that wrote it, and its
+commit that run's.
+
+In all 24 the freeze run came after the method's run on the test corpus and before the
+scoring that applied the cut. The method's run was given no cut: its case-level entry says
+`freeze: null`. So the entry's cut says who applied it (`applied_by: score`), and the
+freeze is held to be earlier than the start of that score step, by the format-0 reader at
+landing and by the dry run's `timing` (owner's ruling, 2026-12-09). An entry whose cut
+says so has exactly one step named `score`.
+
+**What such an entry holds.**
+
+- *Steps,* in the order they ran: the validation corpus's export, rank run and case-level
+  score (`validation-export`, `validation-read`, `validation-case-level-score`), in the
+  words of that corpus's own case-level entry; the corpus's own `export`, `test-read` and
+  `case-level-score`; then `validation-scoring`, `freeze` and `score`. The time spent is
+  that of all nine.
+- *The prediction* is the graph file, `hashed: by the predecessor`.
+- *The score* is the score file, carried whole: each case's numbers at the cut, their mean
+  over the cases, and the deployment topology's row (`floor_topology`), which the scorer
+  computed with no prediction and which is a reference row.
+- *The unscored block* holds what the freeze file says beside the cut (the grid, the
+  validation numbers at each value, whether the choice was at an end of the grid), the
+  corpus the cut was chosen on (`cut_chosen_on`: format 0's freeze has no field for a
+  validation step on another corpus), the rank and export blocks of the case-level entry,
+  and the word that the cell is exploratory.
+- *Every field* of a score record, a freeze run's record and a freeze file is in a list,
+  as for the other families.
+
+**A cell has four seeds, and is exploratory.** The corpus the cut was chosen on has no test
+scoring, so a roster entry has four seeds a rung, fewer than the five the PRD asks of a
+published number: the label follows from the count. The entry says so, and the dry run
+reports every cell of the main results with fewer than five seeds; on the tag those are
+the six of this scenario and no other. The import still declares the entries' first
+benchmarking conditions (six, one a roster entry and rung), which are those of their
+case-level entries.
+
+**Scoring again.** The root-cause scoring program has a call for it since 2026-12-09,
+`score_service_graphs`: the benchmark's service-graph scorer on each case's graph, at the
+cut the score file states. It gives each case's numbers and their mean, and `re-scoring`
+compares those with the same fields of the landed file; the topology's row is no run of
+the method and waits for the reference records, like the rows of a per-trace file that are
+no run of the arm. A host scores a graph again where it holds the labelled cases, the
+deployed services, and the service view with its alphabet.
+
+**On the tag, 2026-12-09,** on the laptop, with the root-cause truth of all 25 corpora held
+for the case level, the per-trace truth of rung xs, and the service view of rungs xs, s and
+m (linked from the structure corpora of the same dataset instances, each file checked
+against the hash the corpus manifest states): all 24 are written and all 24 land, so 2,019
+entries land in all. `not walked` is 0 of 2,829 and `timing` 0 of 2,829: every one of the 24
+freezes is later than the start of its entry's test read and earlier than its score step.
+`shared reads` is 0 of 224 (the 200 per-sequence entries and these 24). `re-scoring` is 0 of
+799: the 775 of before, and the 24 graph files, each scored again in the root-cause scoring
+environment and giving its landed numbers exactly. Six more first benchmarking conditions
+are declared, 234 in all; `benchmarking conditions` is 0 of 234, `one conditions` 0 of 405
+and `digest` 0 of 2,019. 1,846 landed score files are listed as not imported: 1,840 under
+the first per-sequence rule and the 6 validation scorings. The counts that are not zero are
+the ones of before, for the same reasons (`inventory` 1,620 of 4,549, `landing` 810,
+`closure` 1,620: the TRACE family's files of rungs m, l and xl are not staged on the
+laptop; `re-runs` 40 of 40: no structure truth held).
+
+An entry is 18 kB and names 48 source files.
+
+## Not written yet
+
+Reference rows and broadcast rows: their representation is accepted, and their record is
+not built.
 
 One check is not built for the root-cause families: the earlier root-cause tables are not
 read, so `table parity` covers the structure entries only, and the dry run says so and does
 not pass.
+
+**What the earlier root-cause tables are, and what was measured for the check
+(2026-12-09).** Seven table folders, written by two commands. A row is no per-seed number:
+it is one pooled table over the cases of a rung's five corpora, made from their score files
+by the benchmark's own pooling (the cases concatenated, one bootstrap), or by the lab's
+counterpart of it for the two methods that rank each case several times. Each folder holds
+a summary of its rows, one pooled file a row and rung, and one a row across its rungs; the
+case-level summaries also hold a row for each service graph, the mean over the cases of the
+four test seeds. An entry carries its score file, so a row can be made again from five
+entries, with no truth and no prediction.
+
+The root-cause scoring program has the calls for it since 2026-12-09 (`pool_rca`,
+`pool_run_averaged`, `pool_rca_trace`, `pool_service_graphs`): they must run in the
+scenario's scoring environment, since the landed numbers were made under its interpreter.
+Measured with the writer's entries and those calls, over all seven folders:
+
+- every file a table's record names has the hash the record states (646 files);
+- every case-level row comes back bit for bit: 236 rows, the 21 of the two lab-pooled
+  methods among them, each matched to its five entries by what the row states (the arm,
+  the rung, and the series or the reading and subtraction). A row of the first two
+  sample-graph arms' unsuffixed series states the reading `hop1`, and is matched to the
+  `hop1` entries;
+- every pooled file of the three case-level folders is given back by content, the files
+  across rungs included (299 files), so a file is tied to entries by what it holds and not
+  by its name;
+- the 14 service-graph rows come back (the cut, the count of cases and the four means);
+- every per-trace row that is a run of an arm comes back: 95 rows, and 34 files across
+  rungs. The other 204 pooled files of the four per-trace folders are rows that are no run
+  of an arm (the broadcast rows and the reference rows), and wait for the reference
+  records;
+- six groups of case-level entries are in no table: `control/rule`, `rca/baro` and
+  `rca/rcd` at rungs l and xl, which no earlier case-level table reads.
+
+A table's registered hypotheses and their verdicts are in its summary too. They are no
+number of an entry and are not read.
+
+The check itself (the rows and files above, counted by the dry run) is not built.

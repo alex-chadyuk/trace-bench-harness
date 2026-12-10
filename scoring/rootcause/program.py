@@ -23,6 +23,25 @@ Calls, each with the arguments its `--args` file must hold, no more and no fewer
                    reading the ranking holds, `{"rows": {"<arm>/<reading>": ...}}`, each the
                    benchmark's `score_rca_trace.score` of that reading. --truth is the corpus
                    with its labels and its request view.
+    score_service_graphs   prediction, cuts
+                   Lab code around the benchmark's service-graph scorer (`service_graph.py`):
+                   the prediction holds a graph over services for each case, and the result
+                   holds each case's numbers and their mean over the cases at every cut of
+                   `cuts`, a list of numbers. --truth is the corpus with its labels and its
+                   service view.
+    pool_rca, pool_run_averaged, pool_rca_trace   groups, bootstrap_b, bootstrap_seed
+                   One pooled table over the cases of several corpora, from their scores and
+                   not from their predictions: the benchmark's `score_rca.pool` on outputs of
+                   `score_rca`; the lab's counterpart of it on outputs of `run_averaged`
+                   (`run_averaged.py`); and the benchmark's `score_rca_trace.pool` on rows of
+                   a per-trace score. `groups` is `{name: [file, ...]}`: each file, inside
+                   --predictions, holds one corpus's score (per trace: one row of it), and a
+                   group's files are pooled in the order given. The result is `{name: the
+                   pooled table}`. --truth is not read.
+    pool_service_graphs   groups
+                   The same for outputs of `score_service_graphs`, each at one cut and all
+                   of a group at the same one: the mean of each number over every case
+                   (`service_graph.py`). --truth is not read.
     method_readable_files   (no arguments)
                    The benchmark's `allowlist.method_readable_files(truth)`: the files of the
                    corpus folder given as --truth that a method may read. The harness builds a
@@ -148,8 +167,66 @@ def score_rca_trace(predictions, truth, arguments):
     return score_readings(truth, ranking, b, seed)
 
 
+def score_service_graphs(predictions, truth, arguments):
+    from service_graph import score_graphs
+
+    cuts = arguments["cuts"]
+    if not isinstance(cuts, list) or not cuts:
+        raise SystemExit(f"argument 'cuts' is not a list of numbers: {cuts!r}")
+    for cut in cuts:
+        if type(cut) not in (int, float):
+            raise SystemExit(f"argument 'cuts' holds {cut!r}, which is not a number")
+    graphs = prediction_file(predictions, arguments["prediction"])["cases"]
+    return score_graphs(truth, graphs, [float(cut) for cut in cuts])
+
+
+def grouped_scores(predictions, arguments):
+    """`{name: [the score each of a group's files holds]}`."""
+    groups = arguments["groups"]
+    if not isinstance(groups, dict) or not groups:
+        raise SystemExit("argument 'groups' is not a table of lists of file names")
+    found = {}
+    for name, files in groups.items():
+        if not isinstance(files, list) or not files:
+            raise SystemExit(f"group {name!r} is not a list of file names")
+        found[name] = [prediction_file(predictions, file) for file in files]
+    return found
+
+
+def pool_rca(predictions, truth, arguments):
+    from tracebench.score_rca import pool
+
+    b, seed = bootstrap_arguments(arguments)
+    groups = grouped_scores(predictions, arguments)
+    return {name: pool(scores, b, seed) for name, scores in groups.items()}
+
+
+def pool_run_averaged(predictions, truth, arguments):
+    from run_averaged import pool_scores
+
+    b, seed = bootstrap_arguments(arguments)
+    groups = grouped_scores(predictions, arguments)
+    return {name: pool_scores(scores, b, seed) for name, scores in groups.items()}
+
+
+def pool_rca_trace(predictions, truth, arguments):
+    from tracebench.score_rca_trace import pool
+
+    b, seed = bootstrap_arguments(arguments)
+    groups = grouped_scores(predictions, arguments)
+    return {name: pool(rows, b, seed) for name, rows in groups.items()}
+
+
+def pool_service_graphs(predictions, truth, arguments):
+    from service_graph import pool_scores
+
+    groups = grouped_scores(predictions, arguments)
+    return {name: pool_scores(scores) for name, scores in groups.items()}
+
+
 # call name -> (function, the arguments its --args file holds)
 _RANKING_ARGUMENTS = ("prediction", "keys", "bootstrap_b", "bootstrap_seed")
+_POOL_ARGUMENTS = ("groups", "bootstrap_b", "bootstrap_seed")
 
 
 def method_readable_files(predictions, truth, arguments):
@@ -162,6 +239,11 @@ CALLS = {
     "score_rca": (score_rca, _RANKING_ARGUMENTS),
     "run_averaged": (run_averaged, _RANKING_ARGUMENTS),
     "score_rca_trace": (score_rca_trace, ("prediction", "bootstrap_b", "bootstrap_seed")),
+    "score_service_graphs": (score_service_graphs, ("prediction", "cuts")),
+    "pool_rca": (pool_rca, _POOL_ARGUMENTS),
+    "pool_run_averaged": (pool_run_averaged, _POOL_ARGUMENTS),
+    "pool_rca_trace": (pool_rca_trace, _POOL_ARGUMENTS),
+    "pool_service_graphs": (pool_service_graphs, ("groups",)),
     "method_readable_files": (method_readable_files, ()),
 }
 

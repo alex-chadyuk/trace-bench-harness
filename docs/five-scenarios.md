@@ -249,8 +249,9 @@ re-scoring and name one roster entry per scenario for the fresh run.
   `rootcause-case`, `-trace` or `-servicegraph` by the axis of the targets table.
 - **The first rule's 1,840 score files** are listed as not imported under the ruling, and
   since 2026-12-08 the three counts under that rule are taken out of the 50 score files of
-  TRACE's main cell that held them. The check `deprecated fields` holds that no entry
-  carries one.
+  TRACE's main cell that held them. Since 2026-12-09 that rule's counter `n_links_lost` is
+  taken out of all 200 carried per-sequence scores too. The check `deprecated fields` holds
+  that no entry carries one.
 - **The 200 entries of `structure-sequence`,** each built on the walk of its cell's
   type-level entry, with the checks `shared reads` and `table parity per sequence`
   ([the import](import.md), *Structure per sequence*). `row` is classified a setting.
@@ -271,6 +272,11 @@ the owner accepted the check as built on 2026-12-08.
   ranking again ([root cause](import-root-cause.md), *The entries: the arms that read
   traces, per failed trace*).
 
-Not built: the entries of `rootcause-servicegraph`; reference records and
-benchmarking-condition chains under the new names beyond what the dry run declares; the port
-of the second rule.
+- **The 24 entries of `rootcause-servicegraph`** (2026-12-09): the test scorings of
+  CausalRCA's service graph, each built on the case-level entry of its series, with which
+  it shares its test read; a freeze held to be earlier than the score step that applied
+  its cut; and a call of the root-cause scoring program that scores the graphs again
+  ([root cause](import-root-cause.md), *The entries: the service graph of CausalRCA*).
+
+Not built: reference records and benchmarking-condition chains under the new names beyond
+what the dry run declares; the port of the second rule.

@@ -48,7 +48,11 @@ first one missing.
   chosen settings by a content hash that the test read's manifest also names.
 - **Format 0** (`schema-0.json`) is a result imported from the earlier harness. It has no
   manifests and no hash links; it carries the times, commits, replica names and hashes that
-  harness recorded.
+  harness recorded. With no link, the order of freeze and test read is checked on the two
+  recorded times. A freeze's cut may say that the score step applied it (`applied_by:
+  score`), where the method's run was given no cut: such a freeze is held to be earlier
+  than the start of that score step instead (owner's ruling, 2026-12-09, for the service
+  graph of the import).
 
 A step of a format-1 result is a method process, whose program is `<adapter>:<roster entry>`
 and which states its isolation, or a step of the harness's own (`tbharness:<step>`): scoring,

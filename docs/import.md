@@ -479,7 +479,9 @@ entry's sources. The check `shared reads` holds it.
 **A floor has no per-sequence prediction.** Its type-level prediction is laid over the
 position pairs of the reference cell's read ("reference" names the role of the cell a
 floor is laid over; the cell is TRACE's, `trace/core/shipped/frozen`), so its entry states
-that read as a step of its own, `reference-read`, with the hash of the model the read states. `row` says which pairs
+that read as a step of its own, `reference-read`, with the hash of the model the read
+states (the step's name, and "reference" as the word for that role, are kept: owner's
+ruling, 2026-12-09). `row` says which pairs
 the floor was laid over and changes the number: it is a setting of the entry in this
 scenario, and the one setting such an entry adds to its type-level entry's conditions.
 `broadcast` is the floors' target and sets their benchmarking conditions; the bigram
@@ -504,11 +506,12 @@ says, in its unscored block, which scenario the value was chosen in.
 ruling, 2026-12-08, in place of "a score file is carried whole"). Each field taken out is
 listed by name, with the reason, in the entry's unscored block (`deprecated`, by scored
 object), and the entry states the hash of the file as it landed (`scores.<object>.source`),
-so the landed file can always be told from what is carried. Three fields are named, all in
-`truth_counts`, the ten counts that the score run of TRACE's main cell copied from its
-truth-building run: `candidates_landed`, `sequences_with_candidates_landed` and
+so the landed file can always be told from what is carried. Four fields are named. Three
+are in `truth_counts`, the ten counts that the score run of TRACE's main cell copied from
+its truth-building run: `candidates_landed`, `sequences_with_candidates_landed` and
 `truth_directed_landed`. They are counts under the earlier harness's first per-sequence
-truth rule, which is deprecated.
+truth rule, which is deprecated. The fourth is `n_links_lost`, a counter at the top of
+every per-sequence score file, TRACE's and the floors' (owner's ruling, 2026-12-09).
 
 What they are was read from the earlier harness's source at the imported commit before
 anything was dropped. Its truth builder first induces each sampled sequence's truth by the
@@ -522,18 +525,32 @@ files is on the replay's sets, whose sizes are the other counts, in 50 of 50. Th
 seven keys of the block are carried, from a list, so a count under a name the import does
 not know stops it.
 
-Two things of the same origin are not named by the ruling and are left as they are, for
-the owner to say: the score file's own `dropped_candidates` (what the replay's rule leaves
-unscored, by reason; with the replay's candidates it adds up to the first rule's count of
-candidates in 50 of 50), and `n_links_lost`, a counter the first rule's induction fills
-and the replay's leaves at 0, which is 0 in all 200 files.
+Two things of the same origin were not named by the ruling of 2026-12-08, and the owner
+ruled on both on 2026-12-09.
 
-On the tag, 2026-12-08, measured with the writer: each of the 50 entries of TRACE's main
-cell lists the three fields and carries the other seven counts; none of the floors' 150
-lists any; in all 200 the hash an entry states is that of the landed file, and the carried
-score with the listed fields put back is the landed file. The dry run of the whole import
-(on the laptop, no truth held) counts `deprecated fields` 0 of 2,655, and `table parity per
-sequence` is still 0 of 690: no table of the rule reads a deprecated count.
+- **`n_links_lost` is deprecated.** In the earlier source the first rule's induction counts
+  with it the positions of a sequence whose parent, by the view's parent column, lies
+  beyond what the read kept; the replay's own truth function writes the number 0 in its
+  place. Under the replay it is a constant of the code and no measurement: 0 in all 200
+  files. It is taken out of the carried score of every per-sequence entry and listed by
+  name with that reason.
+- **`dropped_candidates` stays in the carried score.** It is the replay's own account of
+  what its rule leaves unscored, by reason, and the count of candidates it lets one
+  rebuild (with the replay's candidates it adds up to the first rule's count in 50 of 50)
+  does not depend on the truth rule.
+
+The check `deprecated fields` was the build's addition; the owner approved it as built on
+2026-12-09. It counts an entry that holds, at any depth, one of the four names or the
+block that compares the first rule's truth with the replay's.
+
+On the tag, 2026-12-09, measured with the writer: each of the 50 entries of TRACE's main
+cell lists four fields and carries the other seven counts; each of the floors' 150 lists
+`n_links_lost` alone; in all 200 the hash an entry states is that of the landed file, and
+the carried score with the listed fields put back is the landed file. The dry run of the
+whole import (on the laptop, root-cause truth held) lands all 200 and counts `deprecated
+fields` 0 of 2,805. No per-sequence table of the rule reads a deprecated field: `table
+parity per sequence` is still 0 of 690. Every other count of that run is the one of
+2026-12-08 ([root cause](import-root-cause.md), the per-trace section).
 
 The earlier harness wrote one per-sequence table a rung under this rule, each row a floor,
 a grain and a row, with the floor's numbers and the reference cell's. `table parity per
@@ -603,22 +620,22 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 
 | Check | What it counts |
 |---|---|
-| `not walked` | a cell of a written family whose records could not be followed |
+| `not walked` | a cell of a written family whose records could not be followed. A validation scoring of the service graph is a step of a freeze and no result: it is listed with that reason and is not counted |
 | `landing` | an entry the record's landing refused |
 | `closure` | a landed score file of the tag in no entry and no list, or in two places |
-| `timing` | an entry whose freeze is not earlier than the start of its test read |
+| `timing` | an entry whose freeze is not earlier than the start of its test read; or, for a cut that the score step applied and the method's run was not given, not earlier than the start of that score step (owner's ruling, 2026-12-09: the service graph) |
 | `digest` | an entry not under the digest of its own conditions, or not reproduced byte for byte by a second writing |
 | `one conditions` | a roster entry under more than one conditions digest at one rung and grain |
 | `benchmarking conditions` | a roster entry in a block of a table whose imported entries are not at one set of conditions, or whose first declaration the record refused. A control declares conditions like any roster entry |
-| `deprecated fields` | an entry that holds, at any depth, a field of a name the import never carries: a count under the earlier harness's first per-sequence truth rule, which is deprecated, or the block that compares that rule's truth with the counterfactual replay's |
-| `shared reads` | an entry that shares its test read with an entry of another scenario (a per-sequence result and its cell's type-level result) and does not have exactly one such entry: of that scenario, of its roster entry, benchmark version, corpus and split, stating the same read as it was recorded, at the same conditions but for the settings its own scenario adds, and with every step but the score in the same words |
+| `deprecated fields` | an entry that holds, at any depth, a field of a name the import never carries: a count under the earlier harness's first per-sequence truth rule, which is deprecated, that rule's counter `n_links_lost`, or the block that compares that rule's truth with the counterfactual replay's |
+| `shared reads` | an entry that shares its test read with an entry of another scenario (a per-sequence result and its cell's type-level result; a service graph and its series' case-level result) and does not have exactly one such entry: of that scenario, of its roster entry, benchmark version, corpus and split, stating the same read as it was recorded, at the same conditions but for the settings its own scenario adds, and with every step but the score in the same words |
 | `table parity per sequence` | a number of the earlier per-sequence tables of the counterfactual truth rule that the per-sequence entries do not give back (a seed's value, its cut, the five-seed summary), or a per-sequence entry whose row no such table holds |
 | `controls beside methods` | a control whose declared benchmarking conditions are not those of the methods it is shown beside: no method of its table and variant is declared at its grain, or it and a method of its block state different values of `bin_width_s`, `select` or `cap` |
 | `two reads` | an entry whose validation and test reads were given different values of a setting the table does not list as one that may differ |
 | `places` | an entry that holds a local path, a device or a host name |
 | `cut parity` | an entry whose saved ranking, cut at the imported cut by this harness, is not its saved prediction. An entry the algorithm cut by its own rule has no cut value and is passed over |
 | `table parity` | a number of the earlier harness's tables that the entries do not give back, bit for bit: a seed's value, or the five-seed mean, spread or a quantile this harness computes. Also an entry that no table holds a row of |
-| `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly. A per-trace ranking gives back the rows of its arm's readings, and those are compared with the same rows of its landed score file |
+| `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly. A per-trace ranking gives back the rows of its arm's readings, and those are compared with the same rows of its landed score file; a service graph gives back each case's numbers and their mean at the cut |
 | `inventory` | a prediction file that a tracked manifest of the earlier harness names and that is not in the staging store under the hash the manifest states, or a held file that is not the content its manifest names |
 | `re-runs` | a prediction file of a read that was made again which this dry run did not show to be the landed result's: scored again here it gives the landed score exactly, and its entry's ranking, cut at the imported cut, is its prediction |
 
@@ -630,9 +647,10 @@ landed or not: the numbers are in the tracked score files.
 
 `re-scoring` is asked only where `--truth` holds the corpus (`<rung>/<variant>/seed=<k>`)
 with the file its scenario's scorer reads: the scoring target for structure
-(`graphs/scoring-target.json`), the labelled cases for root cause (`labels/cases.json`), and
+(`graphs/scoring-target.json`), the labelled cases for root cause (`labels/cases.json`),
 per trace also the trace labels (`labels/sequence-labels.parquet`) and the request view
-(`views`). So
+(`views`), and for a service graph the deployed services (`instantiation.json`) and the
+service view with its alphabet (`graphs/views/service.json`, `graphs/alphabet.json`). So
 the dry run is run on a host that holds truth and has built the scoring environment each
 scenario is scored in. A score is compared as it is written, so an integer is not a float.
 
@@ -642,11 +660,13 @@ a grain), written through the record's own door under `--out`, with the import n
 declared them. A later benchmarking plan that names other conditions for the entry and block
 must say that it replaces them. Results of a study family declare none.
 
-Three things are printed that are not checks: how many entries hold a setting whose value at
+Four things are printed that are not checks: how many entries hold a setting whose value at
 the validation read was another one, by setting; the saved predictions, by where their hash
-comes from, with their size by rung as they are and compressed; and every pair of a control
+comes from, with their size by rung as they are and compressed; every pair of a control
 and a method of its block in which one states `bin_width_s`, `select` or `cap` and the other
-does not, which is no difference of value and is shown.
+does not, which is no difference of value and is shown; and every cell of the main results
+with fewer than five seeds, which is exploratory by the PRD's rule and has no number in a
+comparison table.
 
 A file that a manifest names and the staging store does not hold is listed in
 `to-fetch.json`, with the hash and size the manifest states and the place its test read ran.
@@ -800,14 +820,55 @@ the owner had not ruled on. The owner approved both lists on 2026-12-08, as buil
    lab's diagnostics, which an entry carries unscored.
 8. The size of an entry, as measured.
 
+The owner approved these on 2026-12-09, each as built. The account of each is where its
+subject is: the per-sequence ones above, the root-cause ones in [root
+cause](import-root-cause.md).
+
+**The per-sequence entries:**
+
+1. The check `deprecated fields` of the dry run, which was the build's addition.
+2. The step name `reference-read` in the 150 floor entries of `structure-sequence`, and
+   "reference" as the role word for the cell and the arm a per-sequence floor is laid over.
+
+**The arms that read traces, at the case level:**
+
+3. A sample-graph arm's conditions are the four settings the targets table gives its
+   configuration (`reading`, `subtract`, `select`, `cap`) and the grain. The settings of
+   the structure cell it reads are not in its conditions: they are named through the cell
+   and its conditions digest, in the unscored block.
+4. The steps of the cell a sample-graph arm reads (`prepare`, `training`, the validation
+   steps and `freeze`) are steps of the arm's entry, and their time is in its spend with
+   the arm's own export, rank and score, as for the cell's own entry. The cell's own test
+   read is no step of the arm's entry.
+5. Where two export records of a corpus are byte-equal, the export meant is the one record
+   with the stated hash that recorded writing to the folder the rank record names, and the
+   entry states that run as its export step. A hash that two records share with nothing to
+   tell them apart still stops the configuration.
+6. A control is compared with every method declared in its table, variant and grain. A
+   setting that only one of the two states (as `select` and `cap` for
+   `control/trace-earliest` beside `rca/tracerca`) is no difference of value: the pair is
+   reported by the dry run and not counted under `controls beside methods`. This was the
+   build's reading of "the methods a control is shown beside", and is now the owner's.
+
+**The per-trace entries:**
+
+7. A per-trace entry is written only where the import holds the ranking file, and the
+   writer takes the file's size from it there. There is no tracked table of sizes, so a
+   host that runs the whole import holds the 150 per-trace rankings among its held files,
+   as it holds the external methods' 120.
+8. `re-scoring` of a per-trace entry compares only the rows that are readings of the arm
+   with the rows its ranking gives when scored again. The other rows of the score file
+   (the five reference rows and the broadcast rows) stay carried as landed, and are
+   verified when the reference records are built.
+
 ## Not built yet
 
 The five scenarios the owner ruled on 2026-12-06 in place of two are named since
 2026-12-07 ([five scenarios](five-scenarios.md)), and every entry the import writes sits
-under one of the five names. Root cause: the service graph of CausalRCA
-(`rootcause-servicegraph`; the entries of the arms that read traces are written, at the
-case level since 2026-12-07 and per failed trace since 2026-12-08, [root
-cause](import-root-cause.md)), the reference rows, and the comparison with the earlier
-root-cause tables, which the dry run names as not run yet. No entry is proposed, and
+under one of the five names, and every family of entries is written: the service graph of
+CausalRCA (`rootcause-servicegraph`) since 2026-12-09, the arms that read traces at the
+case level since 2026-12-07 and per failed trace since 2026-12-08 ([root
+cause](import-root-cause.md)). Not built: the reference records, and the comparison with
+the earlier root-cause tables, which the dry run names as not run yet. No entry is proposed, and
 nothing is written under `record/`, before every family is written and every check passes
 on a host that holds every file.

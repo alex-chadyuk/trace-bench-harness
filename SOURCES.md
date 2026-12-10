@@ -17,6 +17,7 @@ carries both header lines.
 | `adapters/floor/program.py` | `benchmarks/trace-bench/src/seq2causebench/floors.py` | yes |
 | `scoring/rootcause/per_trace.py` | `benchmarks/trace-bench-rca/src/tracebenchrca/scoretrace.py` | no |
 | `scoring/rootcause/run_averaged.py` | `benchmarks/trace-bench-rca/src/tracebenchrca/scorecausalrca.py` | no |
+| `scoring/rootcause/service_graph.py` | `benchmarks/trace-bench-rca/src/tracebenchrca/graphaxis.py` | no |
 | `src/tbharness/hygiene.py` | `benchmarks/trace-bench/tests/test_repo_hygiene.py` | yes |
 | `src/tbharness/select.py` | `benchmarks/trace-bench/src/seq2causebench/select.py` | yes |
 | `src/tbharness/transfer/objectstore.py` | `benchmarks/trace-bench/src/seq2causebench/artifacts.py` | yes |
