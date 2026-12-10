@@ -53,10 +53,11 @@ a count that must be zero:
     deprecated fields
                      an entry that holds, at any depth, a field of a name the import never
                      carries: a count under the earlier harness's first per-sequence truth
-                     rule, which is deprecated, or the block that compares that rule's truth
-                     with the counterfactual replay's. A score file is carried but for the
-                     fields the import names as deprecated, each listed in the entry's
-                     unscored block
+                     rule, which is deprecated, that rule's counter `n_links_lost`, or the
+                     block that compares that rule's truth with the counterfactual replay's.
+                     A score file is carried but for the fields the import names as
+                     deprecated, each listed in the entry's unscored block (the check
+                     was approved as built by the owner on 2026-12-09)
     controls beside methods
                      a control (a baseline that ranks, shown in a reference block beside
                      the methods' block) whose declared benchmarking conditions are not

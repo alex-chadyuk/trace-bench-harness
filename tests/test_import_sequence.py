@@ -80,7 +80,9 @@ def _output(seed, cell, tau, **more):
         "cell": cell,
         "corpus_id": f"xs/latent/seed={seed}",
         "grain": "request",
+        "dropped_candidates": {"ok_target": 2, "same_request": 1},
         "max_lag": 63,
+        "n_links_lost": 0,
         "n_scoreable": 4,
         "n_sequences": 9,
         "n_unscoreable": 5,
@@ -290,12 +292,18 @@ def test_a_score_file_is_carried_but_for_the_fields_named_as_deprecated(sequence
     document, _ = sequences.entry(folder)
     landed = json.loads((folder / "seqscore.json").read_text())
     score = document["scores"][OBJECT]
-    # the three counts under the first rule are gone, and nothing else is
+    # the three counts under the first rule and its counter are gone, and nothing else is
     assert score["output"]["truth_counts"] == REPLAY_COUNTS
-    assert {**score["output"], "truth_counts": REPLAY_COUNTS | FIRST_RULE_COUNTS} == landed
+    assert "n_links_lost" not in score["output"] and landed["n_links_lost"] == 0
+    put_back = {"truth_counts": REPLAY_COUNTS | FIRST_RULE_COUNTS, "n_links_lost": 0}
+    assert {**score["output"], **put_back} == landed
+    # what the replay itself left unscored stays (owner's ruling, 2026-12-09)
+    assert score["output"]["dropped_candidates"] == landed["dropped_candidates"]
     # each is listed by name, with the reason, in the unscored block
+    links_lost = {"field": "n_links_lost", "reason": sequence.LINKS_LOST_DEPRECATED}
     assert document["unscored"]["deprecated"] == {
-        OBJECT: [
+        OBJECT: [links_lost]
+        + [
             {"field": f"truth_counts.{name}", "reason": sequence.FIRST_RULE_DEPRECATED}
             for name in sorted(FIRST_RULE_COUNTS)
         ]
@@ -305,12 +313,14 @@ def test_a_score_file_is_carried_but_for_the_fields_named_as_deprecated(sequence
         score["source"]["sha256"]
         == hashlib.sha256((folder / "seqscore.json").read_bytes()).hexdigest()
     )
-    # a floor's score file holds no such count: carried as it is, with nothing listed
+    # a floor's score file holds the counter and no count of the first rule
     floor, _ = sequences.entry(sequences.floor(1, ARMS[0], "broadcast"))
-    assert "deprecated" not in floor["unscored"]
-    assert floor["scores"][OBJECT]["output"] == json.loads(
+    assert floor["unscored"]["deprecated"] == {OBJECT: [links_lost]}
+    floor_landed = json.loads(
         (sequences.floor(1, ARMS[0], "broadcast") / "seqscore.json").read_text()
     )
+    assert {**floor["scores"][OBJECT]["output"], "n_links_lost": 0} == floor_landed
+    assert "dropped_candidates" in floor["scores"][OBJECT]["output"]
 
 
 def test_a_truth_count_the_import_does_not_know_stops_it(sequences):
@@ -330,6 +340,12 @@ def test_an_entry_that_holds_a_deprecated_field_is_counted(sequences):
     document["scores"][OBJECT]["output"]["nested"] = [{"candidates_landed": 3}]
     (fault,) = sequence.deprecated_faults(written)
     assert fault == f"{facts['cell']}: holds candidates_landed, old_against_new"
+    # the first rule's counter is such a field too, in a floor's entry as in TRACE's
+    floor, floor_facts = next(
+        (d, f) for d, f in written if f.get("shares", {}).get("adds") and f is not facts
+    )
+    floor["scores"][OBJECT]["output"]["n_links_lost"] = 0
+    assert f"{floor_facts['cell']}: holds n_links_lost" in sequence.deprecated_faults(written)
 
 
 def test_a_deprecated_field_the_file_does_not_hold_is_not_listed():

@@ -249,8 +249,9 @@ re-scoring and name one roster entry per scenario for the fresh run.
   `rootcause-case`, `-trace` or `-servicegraph` by the axis of the targets table.
 - **The first rule's 1,840 score files** are listed as not imported under the ruling, and
   since 2026-12-08 the three counts under that rule are taken out of the 50 score files of
-  TRACE's main cell that held them. The check `deprecated fields` holds that no entry
-  carries one.
+  TRACE's main cell that held them. Since 2026-12-09 that rule's counter `n_links_lost` is
+  taken out of all 200 carried per-sequence scores too. The check `deprecated fields` holds
+  that no entry carries one.
 - **The 200 entries of `structure-sequence`,** each built on the walk of its cell's
   type-level entry, with the checks `shared reads` and `table parity per sequence`
   ([the import](import.md), *Structure per sequence*). `row` is classified a setting.

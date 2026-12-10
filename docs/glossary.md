@@ -398,8 +398,9 @@ which a call always goes deeper. Shipped as the call graph and as the prior.
 carry. An entry carries its score file except for the fields the import names as deprecated;
 each is listed by name, with the reason, in the entry's unscored block (`deprecated`), and the
 entry still states the hash of the file as it landed (owner's ruling, 2026-12-08, in place of
-"a score file is carried whole"). The check `deprecated fields` of the *dry run* counts an
-entry that holds one.
+"a score file is carried whole"). Four are named, all of *first-caller-parent*: the three
+`_landed` counts of `truth_counts`, and `n_links_lost` (owner's ruling, 2026-12-09). The check
+`deprecated fields` of the *dry run* counts an entry that holds one.
 
 **description** (this harness). What `tbh describe` writes from a plan: for each numbered
 host, the environments to build, the inputs to fetch and its steps in order, with every method
@@ -415,6 +416,10 @@ token pairs of the universe.
 **discover** (earlier harness). The command that runs one probe of TRACE over one split with
 one frozen model and writes every cell that shares that pass. The test read of TRACE and its
 baselines.
+
+**dropped_candidates** (earlier harness). In a per-sequence score file under
+*forced-ok-counterfactual*: the candidate pairs the replay's rule leaves unscored, by reason.
+It is the replay's own account, and an entry carries it (owner's ruling, 2026-12-09).
 
 **dry run** (this harness). `tbh import dry-run`: the whole import written to a scratch folder
 through the record's own landing, with one count per check. Nothing is proposed for the record
@@ -502,8 +507,8 @@ which each registered hypothesis is marked pass or fail after the test read.
 **first-caller-parent** (earlier harness). The first per-sequence truth rule: a position pair
 is truth only when the cause's recorded parent is the effect. A score file under it states no
 `rule`. Deprecated (owner's ruling, 2026-12-08): no result scored under it is imported, this
-harness carries no code of it, and a count made under it is a *deprecated field*. See also
-*forced-ok-counterfactual*.
+harness carries no code of it, and a count or counter made under it is a *deprecated field*.
+See also *forced-ok-counterfactual*.
 
 **five-seed summary** (this harness). Mean, sample standard deviation and the 10th, 50th and
 90th percentiles of a metric over the five seeds of a cell. The harness computes it and checks
@@ -617,6 +622,8 @@ k items a method ranks for a trace, k = 1, 3. Written `s@k` over the trace's ser
 
 **hop0, hop1** (method: TRACE). Two readings of the upstream-closure rule. `hop1` credits the
 services upstream of a failed position; `hop0` also credits the failed position's own service.
+`hop0` is the target reading; a `hop1` number is imported, says that it is `hop1` wherever it
+appears, and is never an entry's headline number (owner's ruling, 2026-12-09).
 
 **host** (this harness). One machine. For a given corpus a host either runs methods or holds
 truth, never both, in neither order.
@@ -674,7 +681,10 @@ token of one sequence. `max_lag` bounds the lags that enter the type-level resul
 and `discover`) or that are per-sequence candidates (in the per-sequence commands).
 
 **landed arms** (earlier harness). The two root-cause arms of TRACE landed first, `rca/trace`
-and `rca/trace-core`. Their unsuffixed row is the `hop1` reading.
+and `rca/trace-core`. Their unsuffixed row is the `hop1` reading, and their per-trace score
+records, which name no primary reading, summarise the `hop1` row. In this harness their
+entries' number is the `hop0` row, and each per-trace entry names the row its score record
+summarised (`score_record_row`).
 
 **landing** (this harness). Writing a proposed entry into the record (`tbh land`): it is
 checked against its format, its prediction files are fetched from staging and hashed again,
@@ -774,6 +784,12 @@ and the external methods.
 
 ## N
 
+**n_links_lost** (earlier harness). A counter at the top of every per-sequence score file. The
+induction of *first-caller-parent* counts with it the positions whose recorded parent lies
+beyond what the read kept; under *forced-ok-counterfactual* the earlier code writes the number
+0 in its place, which is no measurement. A *deprecated field* of every per-sequence entry
+(owner's ruling, 2026-12-09).
+
 **noise** (method: TRACE). What replaces a cause in a probe: `all`, a draw over the whole
 range of token ids, as released, or `real`, over real tokens only. Fixed by a cell's path, not
 chosen. A floor has `none`.
@@ -850,7 +866,9 @@ so the import reads it among the held files. The prediction of an entry of `root
 one arm on one corpus, as rows. The arm's readings (`<arm>/hop0`, ...), and beside them rows
 that are no run of the arm: the *reference rows* and the `broadcast/<arm>` rows. An entry of
 `rootcause-trace` carries the file, and names the row of its target reading as its number
-(`row`, in its unscored block).
+(`row`, in its unscored block). The block also names the arm's rows under its other readings
+(`other_readings`), which are no entry's number, and the row the landed score record
+summarised (`score_record_row`).
 
 **phase** (method: TRACE). Which stretch of a case is probed: `post`, the fault window, or
 `pre`, the stretch before the injection. A `pre` ranking is not a result; it is what a
@@ -992,9 +1010,9 @@ prediction. A row there is not ranked among the methods.
 **reference cell, reference arm** (earlier harness). The cell, or the arm, whose test read a
 per-sequence floor was laid over: `reference_cell`, `reference_read` and `reference_seqscore`
 in the earlier records, and the step `reference-read` of a floor's entry in
-`structure-sequence`. "Reference" names that role, not a method. Under
-*forced-ok-counterfactual* the cell is TRACE's main cell, `trace/core/shipped/frozen`, on
-every corpus.
+`structure-sequence` (the step's name is kept: owner's ruling, 2026-12-09). "Reference" names
+that role, not a method. Under *forced-ok-counterfactual* the cell is TRACE's main cell,
+`trace/core/shipped/frozen`, on every corpus.
 
 **reference row** (this harness). A number the benchmark's scorer computes with no prediction,
 from the corpus itself: a chance level, the expectation of naming everything below a failure,
