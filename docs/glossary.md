@@ -900,7 +900,11 @@ grain and seed. `tbh plan resolve` labels each `run`, `reuse`, `rerun`, `needs-d
 or `refuse`.
 
 **pooled table** (earlier harness). A root-cause table file, one per row and rung: the cases
-of the five seeds concatenated, with a bootstrap of its own.
+of the five seeds concatenated, with a bootstrap of its own. It is made from the seeds' score
+files by the benchmark's own pooling, or by the lab's counterpart for a method that ranks each
+case several times. This harness's root-cause scoring program makes one again from scores,
+with no truth read: the calls `pool_rca`, `pool_run_averaged` and `pool_rca_trace`, and
+`pool_service_graphs` for the mean of a service graph's numbers over every case.
 
 **port** (earlier harness). A standard suite's implementation of a published root-cause
 method, run in place of the authors' own code.

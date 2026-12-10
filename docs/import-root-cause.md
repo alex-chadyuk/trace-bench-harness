@@ -876,3 +876,40 @@ not built.
 One check is not built for the root-cause families: the earlier root-cause tables are not
 read, so `table parity` covers the structure entries only, and the dry run says so and does
 not pass.
+
+**What the earlier root-cause tables are, and what was measured for the check
+(2026-12-09).** Seven table folders, written by two commands. A row is no per-seed number:
+it is one pooled table over the cases of a rung's five corpora, made from their score files
+by the benchmark's own pooling (the cases concatenated, one bootstrap), or by the lab's
+counterpart of it for the two methods that rank each case several times. Each folder holds
+a summary of its rows, one pooled file a row and rung, and one a row across its rungs; the
+case-level summaries also hold a row for each service graph, the mean over the cases of the
+four test seeds. An entry carries its score file, so a row can be made again from five
+entries, with no truth and no prediction.
+
+The root-cause scoring program has the calls for it since 2026-12-09 (`pool_rca`,
+`pool_run_averaged`, `pool_rca_trace`, `pool_service_graphs`): they must run in the
+scenario's scoring environment, since the landed numbers were made under its interpreter.
+Measured with the writer's entries and those calls, over all seven folders:
+
+- every file a table's record names has the hash the record states (646 files);
+- every case-level row comes back bit for bit: 236 rows, the 21 of the two lab-pooled
+  methods among them, each matched to its five entries by what the row states (the arm,
+  the rung, and the series or the reading and subtraction). A row of the first two
+  sample-graph arms' unsuffixed series states the reading `hop1`, and is matched to the
+  `hop1` entries;
+- every pooled file of the three case-level folders is given back by content, the files
+  across rungs included (299 files), so a file is tied to entries by what it holds and not
+  by its name;
+- the 14 service-graph rows come back (the cut, the count of cases and the four means);
+- every per-trace row that is a run of an arm comes back: 95 rows, and 34 files across
+  rungs. The other 204 pooled files of the four per-trace folders are rows that are no run
+  of an arm (the broadcast rows and the reference rows), and wait for the reference
+  records;
+- six groups of case-level entries are in no table: `control/rule`, `rca/baro` and
+  `rca/rcd` at rungs l and xl, which no earlier case-level table reads.
+
+A table's registered hypotheses and their verdicts are in its summary too. They are no
+number of an entry and are not read.
+
+The check itself (the rows and files above, counted by the dry run) is not built.
