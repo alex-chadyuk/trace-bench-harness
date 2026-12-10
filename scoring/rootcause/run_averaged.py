@@ -137,3 +137,27 @@ def score_ranking(corpus_dir, run_rankings, b, seed):
         "by_fault_kind": by_fault_kind(rows, hits),
         "cases": rows,
     }
+
+
+def pool_scores(results, b, seed):
+    """One table over the cases of several corpora's run-averaged scores: their per-case hit
+    rates concatenated, the same metrics and the same bootstrap. The counterpart, for a
+    method that ranks each case several times, of the benchmark's `score_rca.pool`."""
+    rows = [row for result in results for row in result["cases"]]
+    hits = np.array(
+        [[row["hit_rate"][f"ac@{k}"] for k in range(1, AVG_K + 1)] for row in rows]
+    ).reshape(len(rows), AVG_K)
+    candidates = {(result.get("random") or {}).get("n_candidates") for result in results}
+    return {
+        "axis": "ranking",
+        "aggregation": AGGREGATION,
+        "pooled_from": [result.get("corpus_dir_name") for result in results],
+        "n_cases_per_result": [len(result["cases"]) for result in results],
+        "metrics": run_averaged_metrics(hits),
+        "bootstrap": run_averaged_bootstrap(hits, b, seed),
+        "random": random_expectation(candidates.pop()) if len(candidates) == 1 else None,
+        "random_per_result": [result.get("random") for result in results],
+        "n_missing": sum(1 for row in rows if row["missing"]),
+        "n_failed_runs": sum(row["n_failed_runs"] for row in rows),
+        "by_fault_kind": by_fault_kind(rows, hits),
+    }
