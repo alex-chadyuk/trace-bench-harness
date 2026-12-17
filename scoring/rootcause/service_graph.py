@@ -72,3 +72,22 @@ def score_graphs(truth, graphs, cuts):
         "n_cases": len(cases),
         "n_cases_without_graph": sum(case["n_pairs_listed"] == 0 for case in cases),
     }
+
+
+def pool_scores(results):
+    """One row over the cases of several corpora's service-graph scores, each scored at one
+    cut, which must be the same in all of them: the mean of each number over every case."""
+    cuts = {repr(float(cut)) for result in results for cut in result["taus"]}
+    if len(cuts) != 1 or any(len(result["taus"]) != 1 for result in results):
+        raise SystemExit(f"the scores are not each of one cut, the same in all: {sorted(cuts)}")
+    (cut,) = cuts
+    cases = [
+        {**case["by_tau"][cut], "auroc": case["auroc"]}
+        for result in results
+        for case in result["cases"]
+    ]
+    return {
+        "tau": float(cut),
+        "n_cases": len(cases),
+        "mean": {key: sum(case[key] for case in cases) / len(cases) for key in (*METRICS, "auroc")},
+    }
