@@ -8,12 +8,16 @@ earlier harness's first rule (`first-caller-parent`), which is deprecated (owner
 
 A score file is carried but for the fields the import names as deprecated, each listed by
 name in the entry's unscored block with the reason; the entry states the hash of the file as
-it landed. Three are named: the counts of candidate pairs, of sequences and of truth pairs
-under the first rule that a score run of TRACE's cell copied from its truth-building run
-(`truth_counts`, the keys that end in `_landed`). The earlier truth builder counted them
-from the first rule's own induction of a sequence's truth, beside the counts of the replay.
-The other keys of `truth_counts` are in a list below, so that a count under a new name
-stops the import.
+it landed. Four are named. Three are the counts of candidate pairs, of sequences and of
+truth pairs under the first rule that a score run of TRACE's cell copied from its
+truth-building run (`truth_counts`, the keys that end in `_landed`). The earlier truth
+builder counted them from the first rule's own induction of a sequence's truth, beside the
+counts of the replay. The other keys of `truth_counts` are in a list below, so that a count
+under a new name stops the import. The fourth is `n_links_lost`, in every per-sequence score
+file (owner's ruling, 2026-12-09): the first rule's induction counts it from the view's
+parent column, and the replay's code writes a literal 0 in its place, which is no
+measurement. `dropped_candidates` stays in the carried score by the same ruling: it is the
+replay's own account of what it left unscored.
 
 A per-sequence score has no read of its own. It scores what a test read of its cell stored,
 so its entry states the test read of the cell's type-level entry, in the same words, and the
@@ -125,9 +129,18 @@ FIRST_RULE_DEPRECATED = (
     "(first-caller-parent), which is deprecated: nothing of that rule is imported (owner's "
     "ruling, 2026-12-08)"
 )
+# A top-level counter of every per-sequence score file (owner's ruling, 2026-12-09).
+LINKS_LOST = "n_links_lost"
+LINKS_LOST_DEPRECATED = (
+    "a counter of the earlier harness's first per-sequence truth rule (first-caller-parent), "
+    "which is deprecated: that rule's induction counts it from the view's parent column, and "
+    "under the counterfactual replay the earlier code writes a literal 0, which is no "
+    "measurement (owner's ruling, 2026-12-09)"
+)
 DEPRECATED = {f"{TRUTH_COUNTS}.{name}": FIRST_RULE_DEPRECATED for name in FIRST_RULE_COUNTS}
+DEPRECATED |= {LINKS_LOST: LINKS_LOST_DEPRECATED}
 # A field of this name is in no entry, at any depth (the check `deprecated fields`).
-NEVER_CARRIED = (*FIRST_RULE_COUNTS, "old_against_new")
+NEVER_CARRIED = (*FIRST_RULE_COUNTS, "old_against_new", LINKS_LOST)
 
 
 def _carried(found, unscored, elsewhere, what):
@@ -435,8 +448,9 @@ def shared_read_faults(written):
 
 def deprecated_faults(written):
     """The written entries, each named by its cell, that hold at any depth a field of a name
-    the import never carries (`NEVER_CARRIED`): a count under the deprecated first
-    per-sequence truth rule, or the block that compares that rule's truth with the replay's."""
+    the import never carries (`NEVER_CARRIED`): a count or a counter of the deprecated
+    first per-sequence truth rule, or the block that compares that rule's truth with the
+    replay's."""
 
     def keys(value):
         if isinstance(value, dict):

@@ -189,6 +189,70 @@ hash. It prints the `tbh land` line of each and lands nothing itself. Landing is
 [the record](record.md) describes: the entry is checked, its files are hashed again, and it
 is written into `record/` for a pull request.
 
+## Choices approved as built
+
+The pull request that built the chain ended with a list of choices the build had made. The
+owner approved the first two on 2026-12-09, as built.
+
+1. **A step is a method process or the harness's own.** A step of a format-1 result is
+   either a method process, named `<adapter>:<roster entry>` and stating its isolation, or
+   a step of the harness's own, named `tbharness:<step>` and stating none. A step on the
+   truth side is always the harness's own. That includes the method host writing the
+   freeze itself where nothing is chosen on validation.
+2. **"Not run" is an entry.** A point whose method process was stopped at a cap or failed
+   is an entry at its own coordinates, with every score `{"not_run": <reason>}`, no
+   prediction held and the truth host's note as its last step. A validation failure lands
+   at split `val` and a test failure at `test` with its freeze. One failed candidate makes
+   the whole point not run, and only a later plan that declares the re-run supersedes it.
+
+## An entry that chooses only its cut (ruled, not built)
+
+Most roster entries of the first day sweep nothing: the one thing chosen on validation is
+the cut, and the harness applies the cut itself in the score step. Such an entry's chosen
+settings are empty, so the method process that reads test is given nothing that depends on
+the truth host. As built, its method host still waits between its validation read and its
+test read until the truth host has scored validation and written the freeze.
+
+**Ruled by the owner on 2026-12-09:** for an entry that chooses only its cut, the freeze is
+ordered against test scoring, not against the test read. The method host runs its
+validation read and its test read straight through, and the truth host refuses to score
+test before the freeze is written. Nothing of this is built. The PRD words the order
+against the test read in its frozen sections; the sentences it touches are listed for the
+owner, who authorises them before the build.
+
+**Proposed, for the owner, with the build:**
+
+- *Which entries.* An entry whose plan sweeps no setting and states a rule for the cut. An
+  entry with a swept setting waits as today. An entry that chooses nothing at all (no
+  sweep, no cut rule) already runs straight through, and the method host writes its freeze.
+- *The link.* The chosen settings of such an entry are empty and are known from the plan
+  alone, so the method host writes them itself and the test read's manifest names their
+  hash, as for any result. The freeze, written by the truth host after validation scoring,
+  names the same hash. The order that matters is then fixed by content on the truth side:
+  the step that scores test reads the cut from the freeze and names the freeze by its
+  hash, and the freeze names what it was chosen on, which is validation only. Landing
+  refuses a result whose test scoring does not name its freeze, or whose freeze names
+  anything of the test read.
+- *A plan that requires committed freezes.* Proposed: such a plan keeps today's order for
+  every entry, this kind included. Its method host waits, and its test read refuses unless
+  its checkout holds the freeze in a pushed commit. A commit is asked for where a claim
+  has to show to an outsider that the choice was fixed before anything of test existed;
+  with the test predictions already on the truth host that would rest on the harness's
+  own refusal, which is a weaker thing to show. The alternative is to move the
+  requirement to the truth host (test is not scored unless the freeze is in a pushed
+  commit its checkout holds): it keeps the saving and changes what the commit proves.
+- *A validation failure after the test read was made.* Three cases.
+  The validation read itself fails or is stopped: the method host knows at once, makes no
+  test read, and the point is not run at split `val`, as today.
+  The test read fails or is stopped: the truth host still scores validation and writes
+  the freeze, and the point is not run at split `test` with that freeze, as today.
+  The validation read and the test read both end well and validation then cannot be
+  scored, so that no freeze can be written: the truth host never scores test. Proposed:
+  the point is not run at split `val`, with the reason; its entry states the test read as
+  a step, so that the record shows that test was read once at these coordinates and was
+  never scored; the unscored test prediction is not kept, staged or published. A later
+  read at those coordinates is a re-run that a plan declares, as for any point not run.
+
 ## What is not built yet
 
 - A training stage, and a trained model shared by several roster entries. The floors train

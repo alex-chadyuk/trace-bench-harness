@@ -38,7 +38,11 @@ it reads, and that cell's conditions digest, are in its unscored block.
 under every reading, and one score file holds the readings as rows beside the rows the
 scorer computed with no run of the arm. An entry is one roster entry at its target's
 conditions, with the score file as its score; its number is the row of the target reading,
-which the unscored block names. The links are those of the case level (the score record
+which the unscored block names (`row`). The block also names the arm's rows under its other
+readings (`other_readings`: `hop1`, and `source` where the arm has it), which are in the
+carried file and are no entry's number, and the row the landed score record summarised
+(`score_record_row`), which for the first two arms is the `hop1` row (owner's ruling,
+2026-12-09). The links are those of the case level (the score record
 states the hash of the rank record, the rank record that of the export and of the freeze).
 The prediction is the per-trace ranking, which the tag does not track: the score record
 states its hash and nothing states its size, so the file is read among the held files, in
@@ -111,6 +115,12 @@ NOT_HELD = (
     "file's hash and not its size, so the file itself has to be held"
 )
 ARM_ROW = "arm"  # the mode of a row of a per-trace score file that is a reading of its arm
+# The reading whose row an earlier per-trace score record summarised (its random level and its
+# counts) where the record names no primary reading: the earlier scoring step of that time
+# took the `hop1` row, by name. The entry's number is the row of its target reading all the
+# same, and the entry says which row the record summarised (owner's ruling, 2026-12-09: a
+# `hop1` number says that it is one wherever it appears).
+SUMMARISED_BEFORE_PRIMARY = "hop1"
 PRE = "pre_record"  # how a subtracted ranking names the ranking before the fault
 CHOSEN_IN = "structure-population"  # where a sample-graph arm's values and cut were chosen
 # The steps of a structure cell's entry that an arm reading that cell's model states too.
@@ -360,11 +370,14 @@ def family_of(row, axis, item):
 
 
 def _target_row(what, scored, output, item):
-    """The row of a per-trace score file that is its entry's number: the reading the targets
-    table gives the configuration, or, for an arm with no reading (the earliest-error
-    control), the one its score record calls primary. The score record's own numbers must
-    be the file's: every row's metrics, the row names where it lists them, and its `random`
-    and `counts`, which are those of one of the arm's rows."""
+    """The row of a per-trace score file that is its entry's number, with what the entry
+    says of the arm's other rows: `(the row, {another reading of the arm: its row}, the row
+    the score record summarised)`. The entry's row is that of the reading the targets table
+    gives the configuration, or, for an arm with no reading (the earliest-error control),
+    the one its score record calls primary. The score record's own numbers must be the
+    file's: every row's metrics, the row names where it lists them, and its `random` and
+    `counts`, which are those of the row it summarised: the reading it calls primary, or
+    `hop1` where it names none (`SUMMARISED_BEFORE_PRIMARY`)."""
     rows = output.get("rows")
     if set(output) != {"rows"} or not isinstance(rows, dict):
         raise writing.NotImported(f"{what}: not a per-trace score file of rows")
@@ -380,23 +393,25 @@ def _target_row(what, scored, output, item):
         for name, found in rows.items()
         if found.get("mode") == ARM_ROW and name.startswith(f"{scored['arm']}/")
     }
-    if not any(
-        canon.canonical([scored["random"], scored["counts"]])
-        == canon.canonical([found["random"], found["counts"]])
-        for found in own.values()
-    ):
-        raise writing.NotImported(
-            f"{what}: the random level and the counts of its score record are those of no "
-            "row of its arm"
-        )
     reading = item["settings"].get("reading", scored.get("primary_reading"))
     name = f"{scored['arm']}/{reading}"
     if name not in own:
         raise writing.NotImported(f"{what}: holds no row {name} of its arm")
+    summarised = f"{scored['arm']}/{scored.get('primary_reading', SUMMARISED_BEFORE_PRIMARY)}"
+    if summarised not in own or canon.canonical(
+        [scored["random"], scored["counts"]]
+    ) != canon.canonical([own[summarised]["random"], own[summarised]["counts"]]):
+        raise writing.NotImported(
+            f"{what}: the random level and the counts of its score record are not those of "
+            f"the row it summarised, {summarised}"
+        )
     for setting in ("select", "cap"):
         for stated in (scored[setting], own[name][setting]):
             writing._agree(f"{what}: {setting} of {name}", stated, item["settings"].get(setting))
-    return name
+    others = {
+        found.removeprefix(f"{scored['arm']}/"): found for found in sorted(own) if found != name
+    }
+    return name, others, summarised
 
 
 def _held_ranking(importing, rank, what):
@@ -509,7 +524,7 @@ def entry(importing, row, axis, item, score_file, by_cell):
     )
     target_row = None
     if axis == "trace":
-        target_row = _target_row(what, scored, output, item)
+        target_row, other_rows, summarised_row = _target_row(what, scored, output, item)
     else:
         for field in ("metrics", "bootstrap", "random"):
             writing._agree(f"{what}: {field} in its score record", scored[field], output[field])
@@ -770,8 +785,13 @@ def entry(importing, row, axis, item, score_file, by_cell):
     if reads is not None:
         document["unscored"]["reads"] = reads
     if target_row is not None:
-        # the row of the carried score file that is the entry's number in a table
+        # the row of the carried score file that is the entry's number in a table; the
+        # arm's rows under its other readings, which are no entry's number; and the row the
+        # landed score record summarised, which for the first two arms is not the entry's
         document["unscored"]["row"] = target_row
+        if other_rows:
+            document["unscored"]["other_readings"] = other_rows
+        document["unscored"]["score_record_row"] = summarised_row
     document["imported_from"]["records"] = reading.records()
     is_target = item["is"] == targets.TARGET
     facts = {

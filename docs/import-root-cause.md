@@ -235,6 +235,18 @@ graph axis of version 0 then has no headline row, which is what the earlier harn
 The entry's unscored block names the corpus the cut was chosen on, since format 0's freeze
 has no field for a validation step on another corpus.
 
+**The freeze of the graph axis and `timing`. Ruled on 2026-12-09.** Measured on all 24 test
+scorings: the graph freeze ran after the method's run on the test corpus (the rank run of
+seeds 1 to 4) and before the graph scoring that applied the cut. The dry run's `timing`
+asked that an entry's freeze is earlier than the start of its test read, and would have
+counted all 24. The owner ruled for the first of three ways put to them: **for a cut that
+the score step applies, `timing` asks that the freeze is earlier than that score step,**
+not earlier than the method's run on the test corpus. The method chose nothing (its
+case-level entry says `freeze: null`); the cut was chosen on seed 0 and frozen before any
+test corpus was scored with it. The PRD's acceptance scenario for an imported result with
+a freeze still words the order against the test read, and needs a clause for such a cut:
+listed for the owner.
+
 ## The root-cause baselines
 
 The owner's question of 2026-12-05, before ruling on the rows that are no run of their arm:
@@ -470,8 +482,8 @@ with the others, and a check of its own, `controls beside methods`, counts any c
 whose declared conditions differ from those of the methods it is shown beside in the
 grain, `bin_width_s`, `select` or `cap`.
 
-How the check reads "the methods it is shown beside" is the agent's, to be corrected if
-wrong. A reference block stands beside the methods' block of the same table (a scenario,
+How the check reads "the methods it is shown beside" was the build's reading; the owner
+confirmed it on 2026-12-09, and it is the owner's now. A reference block stands beside the methods' block of the same table (a scenario,
 a benchmark version and a rung), variant and grain, so a control is compared with every
 method that has declared conditions there. It is counted when no method of its table and
 variant is declared at its grain, and when it and a method of its block state different
@@ -619,8 +631,25 @@ eight roster entries on three rungs), 60 in the scenario; `benchmarking conditio
 8: the rule control on five rungs, and `control/trace-earliest` on three, where its `select`
 and `cap` are those of the seven sample-graph arms beside it. Beside `rca/tracerca`, whose
 program takes no trace selection, it states two settings the other does not: 6 pairs,
-reported and not counted. That is still the agent's reading of "the methods a control is
-shown beside", which the owner has not confirmed.
+reported and not counted. That reading of "the methods a control is shown beside" is the
+owner's since 2026-12-09.
+
+**Approved as built on 2026-12-09:** an arm's conditions (the four settings of the targets
+table and the grain, with the cell's settings named through the cell and its digest); the
+cell's steps as steps of the arm's entry, with their time in its spend; and the export
+told apart by the folder the rank record names where two export records are byte-equal.
+The list is in [the import](import.md), *Choices approved as built*.
+
+**The `hop1` configurations say that they are `hop1`** (owner's ruling, 2026-12-09: `hop1`
+is imported, and wherever it appears it says that it is `hop1` and is never read as `hop0`
+or as an entry's headline number). Measured with the writer: 180 of the 735 case-level
+entries are at `reading: hop1` (105 with no subtraction, 75 with it), each of the seven
+sample-graph arms among them. Every one states `hop1` in its conditions, so it sits under
+a conditions digest of its own; none is a target, so none sets benchmarking conditions and
+none is in a comparison table. 30 of them, of `rca/trace` and `rca/trace-core`, come from
+the arm's unsuffixed folder, whose rank records state no reading: the targets table states
+it, and a test holds the table to it. No entry at `reading: hop0` names a source file of a
+`hop1` folder.
 
 ## The entries: the arms that read traces, per failed trace
 
@@ -659,14 +688,32 @@ arm's own is the one compared, as at the case level.
   block names it (`row`). The writer requires the row to be a reading of the arm (the
   scorer's mode `arm`) at the configuration's `select` and `cap`, the score record's
   metrics to be the file's for every row, and the record's random level and counts to be
-  those of one of the arm's rows. The score records of the first two arms name no primary
-  reading; the entry's row is `hop0`, as ruled.
+  those of the row it summarised (below). The score records of the first two arms name no
+  primary reading; the entry's row is `hop0`, as ruled.
 - *The unscored block* gains, from fixed lists: the readings the ranking holds, its counts
   of candidate, skipped and folded traces, and from the score record the window's context,
   the trace length, the counts of cases and traces, the primary reading, whether the scorer
   wrote every row or the arm's alone, and the name of its file of rows per trace, which
   the tag does not track (its hash is on the `score` step). Where the rank step ran (the
   score record repeats the device) is not carried.
+
+- *The other rows of the arm, and the row the score record summarised* (owner's ruling,
+  2026-12-09, on `hop1`). The carried file holds the arm's rows under its other readings
+  too: `<arm>/hop1` in all 125 files of the seven arms, `<arm>/source` in 95. A row has no
+  field for its reading; its name carries it, with the scorer's flag `hop0`. So the
+  unscored block lists them, by reading (`other_readings`), as rows that are no entry's
+  number. It also names the row the landed score record summarised (`score_record_row`:
+  the record repeats one row's random level and counts). For the 95 records that name a
+  primary reading that row is the entry's own. The 30 records of `rca/trace` and
+  `rca/trace-core` name none: the earlier scoring step of that time took the `hop1` row by
+  name (read in the earlier source at the commit those 30 steps ran at), so their entries
+  say `score_record_row: <arm>/hop1` beside `row: <arm>/hop0`. In all 30 the record's
+  random level, its counts and its counts of cases and traces are also those of the `hop0`
+  row: nothing that differs between the two readings reaches the entry from the record.
+  The writer requires the record's random level and counts to be those of the row it
+  summarised. Over the 150 landed entries (dry run of 2026-12-09): 125 list other readings
+  (`hop1`, and `source` in 95), the control's 25 list none, and the row the record
+  summarised is the entry's own in 120 and `<arm>/hop1` in the 30 of the first two arms.
 
 **The prediction is the per-trace ranking, and it has to be held.** The rank run wrote
 `ranking-trace.json` beside its record; the tag tracks the record and not the file. The
@@ -678,7 +725,9 @@ folder>/ranking-trace.json`), and takes the size from it; the dry run's staging 
 the held file against the recorded hash, and an entry whose file is another content does
 not land. A configuration whose ranking is not held is not walked, with that as the reason:
 the import cannot pass around a missing file. A folder that a record states as a path of
-the machine it ran on is no held folder.
+the machine it ran on is no held folder. The owner approved this as built on 2026-12-09, in
+place of a tracked table of sizes: a host that runs the whole import holds the 150 rankings
+among its held files.
 
 All 150 files were found, each by the hash its records state: 120 in work folders on the
 laptop and 30 (the first two arms, on xs, s and m) in the output folder of the replica
@@ -693,7 +742,9 @@ holds, given the selection the ranking states, with the bootstrap the entry's ro
 It gives one row a reading. The rows of a landed score file that are no run of the arm
 cannot come from the arm's ranking (the scorer computed them with no prediction, or from
 another entry's ranking), so `re-scoring` compares the rows the call gives with the rows of
-the landed file that are readings of the arm, and requires them to be the same rows. To
+the landed file that are readings of the arm, and requires them to be the same rows
+(approved as built on 2026-12-09; the file's other rows stay carried as landed and are
+verified when the reference records are built). To
 score a per-trace ranking again a host must hold the corpus's trace labels and its request
 view beside the labelled cases.
 
