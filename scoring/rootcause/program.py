@@ -23,6 +23,12 @@ Calls, each with the arguments its `--args` file must hold, no more and no fewer
                    reading the ranking holds, `{"rows": {"<arm>/<reading>": ...}}`, each the
                    benchmark's `score_rca_trace.score` of that reading. --truth is the corpus
                    with its labels and its request view.
+    score_service_graphs   prediction, cuts
+                   Lab code around the benchmark's service-graph scorer (`service_graph.py`):
+                   the prediction holds a graph over services for each case, and the result
+                   holds each case's numbers and their mean over the cases at every cut of
+                   `cuts`, a list of numbers. --truth is the corpus with its labels and its
+                   service view.
     method_readable_files   (no arguments)
                    The benchmark's `allowlist.method_readable_files(truth)`: the files of the
                    corpus folder given as --truth that a method may read. The harness builds a
@@ -148,6 +154,19 @@ def score_rca_trace(predictions, truth, arguments):
     return score_readings(truth, ranking, b, seed)
 
 
+def score_service_graphs(predictions, truth, arguments):
+    from service_graph import score_graphs
+
+    cuts = arguments["cuts"]
+    if not isinstance(cuts, list) or not cuts:
+        raise SystemExit(f"argument 'cuts' is not a list of numbers: {cuts!r}")
+    for cut in cuts:
+        if type(cut) not in (int, float):
+            raise SystemExit(f"argument 'cuts' holds {cut!r}, which is not a number")
+    graphs = prediction_file(predictions, arguments["prediction"])["cases"]
+    return score_graphs(truth, graphs, [float(cut) for cut in cuts])
+
+
 # call name -> (function, the arguments its --args file holds)
 _RANKING_ARGUMENTS = ("prediction", "keys", "bootstrap_b", "bootstrap_seed")
 
@@ -162,6 +181,7 @@ CALLS = {
     "score_rca": (score_rca, _RANKING_ARGUMENTS),
     "run_averaged": (run_averaged, _RANKING_ARGUMENTS),
     "score_rca_trace": (score_rca_trace, ("prediction", "bootstrap_b", "bootstrap_seed")),
+    "score_service_graphs": (score_service_graphs, ("prediction", "cuts")),
     "method_readable_files": (method_readable_files, ()),
 }
 

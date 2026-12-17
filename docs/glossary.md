@@ -62,6 +62,13 @@ cell this harness imports from; its diagnostics become the entry's unscored bloc
 **append-only** (this harness). The rule of the record: an entry is never edited or deleted. A
 re-run lands as a new entry that names the one it supersedes.
 
+**applied_by (of a cut)** (this harness). In the freeze of an imported entry: `applied_by:
+score` says that the earlier score step applied the cut and the method's run was given none.
+Such a freeze is held to be earlier than the start of that score step, not of the test read
+(owner's ruling, 2026-12-09). The 24 entries of `rootcause-servicegraph` carry it: their cut
+was chosen on the corpus of seed 0 and frozen after the method had run on the test corpora and
+before any was scored with it.
+
 **area** (this harness). A part of the transfer store with its own access: `to-method`,
 `from-method` and `results`. A method host is never given `results`.
 
@@ -463,7 +470,9 @@ predicting every pair the probe scored at all.
 names for a trace is exactly the root-cause service.
 
 **exploratory** (this harness). A result with fewer than five landed seeds. It is labelled so
-and never enters a published table.
+and never enters a published table. The imported cells of `rootcause-servicegraph` have four:
+the corpus their cut was chosen on has no test scoring. The dry run reports every cell of the
+main results with fewer than five.
 
 **export** (earlier harness). The step that turns a corpus into root-cause case directories
 with the benchmark's exporter. It reads the labels for the two window times and passes on
@@ -589,7 +598,8 @@ the grain is one of an entry's conditions.
 **graph axis** (earlier harness). See *axis (root cause)*.
 
 **graph freeze** (method: CausalRCA). The file that fixes the threshold on CausalRCA's learned
-service graph for the graph axis, chosen on seed 0 and applied to seeds 1 to 4.
+service graph for the graph axis, chosen on seed 0 and applied to seeds 1 to 4. It states no
+time: an imported entry takes the end of the run that wrote it. See *applied_by (of a cut)*.
 
 **graph_init, init_off** (method: CausalNET). How CausalNET's graph logits start: from the
 topology mask (`mask`) or at zero, and the logit given to a pair outside the mask.
@@ -1102,6 +1112,11 @@ are still the names of the import's two trees.
 holds, one row a reading. The dry run's `re-scoring` compares those rows with the same rows of
 the landed *per-trace score file*.
 
+**score_service_graphs** (this harness). The call of the root-cause scoring program that
+scores a method's service graphs again: the benchmark's service-graph scorer on each case's
+graph at a cut, and the mean over the cases. The dry run's `re-scoring` compares those numbers
+with the same fields of the landed score file of a `rootcause-servicegraph` entry.
+
 **scored object** (this harness). A thing a result is scored as. An entry of
 `structure-population` has two: `type-level`, the cut prediction, and `type-level-ranking`,
 the uncut scores, one read's output scored by one function against one target. An entry of
@@ -1171,10 +1186,11 @@ Its meaning differs by method and is recorded as `setting_name`: `prior_weight_m
 `decay_ms` (THP), `window_ms` (CausalNET). Not this harness's sense of *settings*.
 
 **shared read** (this harness). A test read that feeds two scenarios: a per-sequence result
-scores what the test read of its cell's type-level result stored. An entry is in exactly one
-scenario, so each of the two entries states the read in full, and they are tied by the read as
-it was recorded (the path of its run record and the hash of that file). The dry run's check
-`shared reads` holds it.
+scores what the test read of its cell's type-level result stored. A service graph of
+`rootcause-servicegraph` is such a result too: its test read is the rank run of its series'
+case-level entry. An entry is in exactly one scenario, so each of the two entries states the
+read in full, and they are tied by the read as it was recorded (the path of its run record and
+the hash of that file). The dry run's check `shared reads` holds it.
 
 **SHD** (benchmark). Structural Hamming distance: false positives plus false negatives over
 the universe.
@@ -1302,7 +1318,9 @@ time unit. `auto` keeps the window at the two units its shipped configuration us
 
 **timing (check)** (this harness). A check of the import's dry run: an imported result's
 freeze is earlier than the start of its test read, by the two times the earlier harness
-recorded.
+recorded. For a cut that the score step applied and the method's run was not given, the freeze
+is earlier than the start of that score step instead (owner's ruling, 2026-12-09). See
+*applied_by (of a cut)*.
 
 **token** (benchmark). An operation with an outcome, written `<op>:<outcome>`. The unit a
 sequence model reads and the node of the scoring target. Also *event type*.
@@ -1398,6 +1416,12 @@ there.
 
 **validation read** (both harnesses). A run of a method on the validation split, to choose a
 setting or the cut.
+
+**validation scoring (service graph)** (this harness). A scoring of CausalRCA's service graph
+on the corpus of seed 0, over the whole grid of cuts. It is a step of the *graph freeze* of
+its rung and series and no result: the import lists its score file as not imported, with that
+reason (owner's ruling, 2026-12-05), and states it as a step of each test entry that names the
+freeze.
 
 **validation settings** (this harness). In a format-0 entry's freeze: each setting whose value
 at the validation read was another one than the test read's, with that value. The earlier

@@ -10,11 +10,10 @@ breaks one of them and reads what the import says.
 import json
 
 import pytest
-from test_import_entries import NAME, Earlier, _counts, _edit, _sha, landed_again
+from test_import_entries import Earlier, _counts, _edit, _sha, landed_again
 
 from tbharness import canon
 from tbharness.importer import dryrun, entries, inventory, rootcause
-from tbharness.importer import targets as targeting
 from tbharness.importer.source import ImportRefused
 from tbharness.record import declared, formats
 
@@ -49,11 +48,11 @@ def test_a_published_arms_entries_are_written_and_every_count_is_zero(earlier):
     assert _counts(report) == dict.fromkeys(report["checks"], 0)
     # one check is not built for this family, and the dry run says so and does not pass
     assert report["not_run_yet"] == [dryrun.ROOT_CAUSE_TABLES] and report["passes"] is False
-    assert (report["cells"], report["configurations"], report["entries"]) == (11, 6, 15)
+    assert (report["cells"], report["configurations"], report["entries"]) == (11, 5, 15)
     assert report["score_files"] == {
-        "in the tag": 32,
+        "in the tag": 31,
         "in an entry": 25,
-        "listed as not imported": 7,
+        "listed as not imported": 6,
     }
     # the structure tables are compared with the structure entries only
     assert report["checks"]["table parity"]["of"] == 2 * 9
@@ -385,22 +384,6 @@ def test_fetches_that_state_two_revisions_give_none(earlier):
     assert document["versions"]["dataset_revision"] is None
 
 
-def test_a_configuration_of_another_family_is_listed_with_its_reason(earlier):
-    table = earlier.root / "imports" / NAME / targeting.FILE
-    table.write_text(
-        table.read_text() + '\n[[entries]]\nname = "rca/g"\narm = "rca-g"\ngrain = "time-series"\n'
-        'graph = [{ folder = "graph-test", is = "target", settings = {} }]\n'
-    )
-    score = earlier.rc_corpus(0) / "rca-g" / "graph-test" / "score-service.json"
-    score.parent.mkdir(parents=True)
-    score.write_text("{}")
-    report = earlier.dry_run("a")
-    assert _counts(report) == dict.fromkeys(report["checks"], 0)
-    listed = json.loads((earlier.tmp / "out-a" / dryrun.NOT_IMPORTED).read_text())["not_imported"]
-    # with the fixture's own configuration of the graph axis
-    assert (rootcause.GRAPH_AXIS, 2) in [(item["reason"], item["count"]) for item in listed]
-
-
 def test_a_landed_score_file_the_targets_table_does_not_name_stops_the_import(earlier):
     stray = earlier.rc_corpus(0) / "rca-unlisted" / "score-rca.json"
     stray.parent.mkdir(parents=True)
@@ -420,8 +403,8 @@ def test_the_call_that_scores_a_ranking_again(earlier):
     # a score record that states an aggregation over a case's runs is the run-averaged call
     document["unscored"]["score"]["aggregation"] = "per-run metrics averaged"
     assert rootcause.call(document, CASE, facts["held"][CASE])[0] == "run_averaged"
-    with pytest.raises(ImportRefused, match="no call scores a graph prediction"):
-        rootcause.call(document, "graph", facts["held"][CASE])
+    with pytest.raises(ImportRefused, match="no call scores a another-object prediction"):
+        rootcause.call(document, "another-object", facts["held"][CASE])
 
 
 def test_a_ranking_that_does_not_re_score_to_its_landed_score_is_counted(earlier):

@@ -49,6 +49,31 @@ states its hash and nothing states its size, so the file is read among the held 
 the folder the rank run recorded writing to, and a configuration whose file is not held is
 not walked.
 
+**The service graph of CausalRCA** (`rootcause-servicegraph`). The method learns a graph
+over services for every case; the earlier case-level score step collected them in a file
+beside the ranking (`graph.json`) and recorded its hash, and a later step scored that file
+as a service graph at a cut. So the prediction is tracked, and the test read is the rank
+run of the series' case-level entry: the entry is built on that entry, states its export
+and its test read in the same words, and the two are tied by the read as it was recorded
+(the check `shared reads`). The case-level score step wrote the prediction, so it is a step
+here too, under a name of its own.
+
+The cut was chosen once a rung and series, on the corpus of seed 0, over a grid of
+candidate values, and written to a freeze file, which the test scorings of seeds 1 to 4
+name by path and hash (owner's ruling, 2026-12-05: an entry for each of those; a scoring
+of seed 0 is a validation scoring, a step of the freeze, listed as not imported with that
+reason). The links are hashes: the score record states the hash of the case-level score
+record of its series, which states the hash of the graph file; the score file states the
+hash of the freeze file; the freeze run's record states that hash too; and the freeze file
+states the hash of the validation scoring's record. The freeze file states no time: the
+freeze's time is the end of the freeze run. That run came after the method's run on the
+test corpus and before the scoring that applied the cut, so the entry's cut says that the
+score step applied it, and its freeze is held to be earlier than that step (owner's
+ruling, 2026-12-09). The steps of the validation corpus, from its export to the freeze,
+are steps of the entry under `validation-` names, and the unscored block names the corpus
+the cut was chosen on. That corpus has no test scoring, so a cell has four seeds: it is
+exploratory by the PRD's rule, and the entry says so.
+
 A configuration of another family is listed as not imported, with that as its reason.
 
 The grain of a root-cause entry is the targets table's (owner's ruling, 2026-12-05):
@@ -92,7 +117,7 @@ TEST = "test"
 EXPORT, PULL = "export", "pull"
 # By axis: the score command and the rank command, and how a score record names the hash of
 # its score file and of the prediction it scored.
-SCORE = {"case": "score-rca", "trace": "score-trace"}
+SCORE = {"case": "score-rca", "trace": "score-trace", "graph": "graph-axis"}
 RANK = {"case": "rank", "trace": "rank-trace"}
 SCORE_FILE_HASH = {"case": "score_rca_sha256", "trace": "score_trace_sha256"}
 PREDICTION_HASH = {"case": "ranking_sha256", "trace": "ranking_trace_sha256"}
@@ -107,13 +132,80 @@ CONTROL = "control/"
 SHARED_WITH_METHODS = (BIN_WIDTH, "select", "cap")
 AGGREGATION = "aggregation"  # a score record states one where a case has several rankings
 NOT_WRITTEN = "family not imported yet: "
-GRAPH_AXIS = f"{NOT_WRITTEN}the graph axis"
 TRACE_CASE = "arms that read traces"  # the family, at the case level
 TRACE_AXIS = "arms that read traces, per failed trace"  # the same roster entries, per trace
 NOT_HELD = (
     "its per-trace ranking is not among the held files: the earlier harness recorded the "
     "file's hash and not its size, so the file itself has to be held"
 )
+SERVICE_GRAPH = "the service graph"  # the family of CausalRCA's graph axis
+GRAPH = OBJECTS["graph"]
+GRAPH_FILE = "graph.json"  # each case's learned graph, tracked beside the case-level score
+GRAPH_FREEZE = "graph-freeze"  # the command that wrote a freeze of the graph axis
+# A scoring of the graph axis on the validation split: a step of the freeze that the test
+# scorings of its rung and series name, and no result (owner's ruling, 2026-12-05).
+VALIDATION_SCORING = (
+    "a validation scoring of the service graph: a step of the freeze its rung's test "
+    "scorings name, and no result (owner's ruling, 2026-12-05)"
+)
+# A reason that is no fault of the writer: such a score file is listed and not counted.
+NO_RESULT = (VALIDATION_SCORING,)
+# What a cell of the service graph says of its seeds: the PRD asks five of a published number.
+EXPLORATORY = (
+    "the cut was chosen on one of the rung's five corpora, which has no test scoring: the "
+    "cell has four seeds at most, fewer than the five a published number needs"
+)
+# What becomes of each field of a graph-axis score record's results: all of it is the score
+# file's, or a hash on the step.
+GRAPH_SCORE_UNSCORED = ()
+GRAPH_SCORE_ELSEWHERE = (
+    "arm",
+    "corpus_id",
+    "floor_topology",  # the score file's: a reference row, which the scorer computed
+    "mean_over_cases",  # the score file's
+    "rung",
+    "score_record_sha256",  # the link to the case-level score record, on the step
+    "score_service_sha256",  # the score file's hash
+    "series",
+    "split",
+    "stage",
+    "status",
+)
+# ... of the freeze file of the graph axis.
+GRAPH_FREEZE_UNSCORED = (
+    "at_grid_edge",
+    "grid",
+    "mean_f1_by_tau",
+    "schema",
+    "val_mean_f1",
+    "validation_corpus",
+)
+GRAPH_FREEZE_ELSEWHERE = (
+    "arm",
+    "rule",  # the cut's rule, in the freeze
+    "rung",
+    "series",
+    "tau",  # the cut's value, in the freeze
+    "val_read_sha256",  # the link to the validation scoring, on the step
+)
+# ... and of the freeze run's results: all of it is the freeze file's, or its hash.
+GRAPH_FREEZE_RUN_ELSEWHERE = (
+    "freeze",
+    "freeze_sha256",
+    "rung",
+    "series",
+    "stage",
+    "status",
+    "tau",
+    "val_mean_f1",
+)
+# How a step of the validation corpus's case-level entry is named in a service-graph entry.
+VALIDATION_STEPS = {
+    "export": "validation-export",
+    "test-read": "validation-read",
+    "score": "validation-case-level-score",
+}
+CASE_LEVEL_SCORE = "case-level-score"  # the step that wrote the graph file
 ARM_ROW = "arm"  # the mode of a row of a per-trace score file that is a reading of its arm
 # The reading whose row an earlier per-trace score record summarised (its random level and its
 # counts) where the record names no primary reading: the earlier scoring step of that time
@@ -366,7 +458,7 @@ def family_of(row, axis, item):
         return PUBLISHED if not item["settings"] and "trace" not in row else TRACE_CASE
     if axis == "trace":
         return TRACE_AXIS
-    raise writing.NotImported(GRAPH_AXIS)
+    return SERVICE_GRAPH
 
 
 def _target_row(what, scored, output, item):
@@ -499,6 +591,8 @@ def entry(importing, row, axis, item, score_file, by_cell):
     `(document, facts)`. `by_cell` holds the written type-level entries of the structure
     tree, `{a cell's path: (document, facts)}`, for an arm that reads a cell's model. Raises
     `NotImported`, with the reason, for a configuration that is not imported."""
+    if axis == "graph":
+        return _graph_entry(importing, row, item, score_file, by_cell)
     tree = importing.tree(TREE)
     reading = writing.Reading(importing.exported)
     folder = score_file.parent
@@ -805,16 +899,340 @@ def entry(importing, row, axis, item, score_file, by_cell):
         "wrote": {scored_object: wrote},
         "from_rerun": [],
         "not_ruled_to_differ": [],
+        # what an entry built on this one's read takes from it (the service graph)
+        "walk": {"reading": reading, "test": rank, "score": score_step, "spent": spent},
+    }
+    return document, facts
+
+
+def _on_the_tree(tree, stated, what):
+    """A tracked file a record names by its path in the earlier tree."""
+    path = Path(str(stated))
+    if path.is_absolute() or ".." in path.parts or not (tree / path).is_file():
+        raise writing.NotImported(f"{what}: {stated!r} is no tracked file of the earlier tree")
+    return tree / path
+
+
+def _case_level(importing, reading, corpus_folder, digest, by_cell, name, what):
+    """The case-level entry whose score record has the hash a graph-axis record states:
+    `(its score run, document, facts)`. It is the entry of the same roster entry, among the
+    written ones, in the folder that score record sits in."""
+    scored = _record(importing, reading, corpus_folder, SCORE["case"], digest, what)
+    cell = reading.path(scored.folder.parent)
+    if cell not in by_cell:
+        raise writing.NotImported(f"{what}: the case-level entry of {cell} is not written")
+    document, facts = by_cell[cell]
+    where = document["coordinates"]
+    if (where["scenario"], where["entry"]) != (SCENARIOS["case"], name) or "walk" not in facts:
+        raise writing.NotImported(f"{what}: {cell} is not a case-level entry of {name}")
+    return scored, document, facts
+
+
+def _chosen_cut(grid, mean_f1):
+    """The cut the freeze's rule picks: the largest mean F1, ties to the larger cut."""
+    scored = [(mean_f1[repr(float(value))], float(value)) for value in grid]
+    if any(found is None for found, _ in scored):
+        return None
+    best = max(found for found, _ in scored)
+    return max(value for found, value in scored if found == best)
+
+
+def _graph_entry(importing, row, item, score_file, by_cell):
+    """The format-0 entry of one test scoring of the service graph, built on the case-level
+    entry of its series: `(document, facts)`. `by_cell` holds the written entries, the
+    case-level ones of the root-cause tree among them. A validation scoring is not
+    imported, with that as its reason."""
+    tree = importing.tree(TREE)
+    reading = writing.Reading(importing.exported)
+    folder = score_file.parent
+    what = reading.path(score_file)
+    results, rung, variant, seed_folder = score_file.relative_to(tree).parts[:4]
+    corpus = f"{rung}/{variant}/{seed_folder}"
+    corpus_folder = tree / results / corpus
+    seed = int(seed_folder.removeprefix("seed="))
+
+    # the score step, and what it states of its file
+    score_step = reading.run(folder / writing.RUN)
+    if score_step.command != SCORE["graph"]:
+        raise writing.NotImported(f"{what}: its score record is of {score_step.command!r}")
+    scored = score_step.results
+    output = reading.json(score_file)
+    given = importing.by_class(TREE, score_step)
+    _carried(scored, GRAPH_SCORE_UNSCORED, GRAPH_SCORE_ELSEWHERE, f"{what}: its score record")
+    writing._agree(f"{what}: the corpus of its score record", scored["corpus_id"], corpus)
+    writing._agree(
+        f"{what}: the hash its score record states",
+        scored["score_service_sha256"],
+        _sha(score_file),
+    )
+    for field in ("mean_over_cases", "floor_topology", "split", "series", "rung", "arm"):
+        writing._agree(f"{what}: {field} in its score record", scored[field], output[field])
+    writing._agree(f"{what}: the arm's folder", scored["arm"].replace("/", "-"), row["arm"])
+    for name, value in sorted(row.get("names", {}).items()):
+        writing._agree(f"{what}: {name} of its score record", scored.get(name), value)
+    writing._agree(f"{what}: its seed", output["seed"], seed)
+    if item["is"] == targets.VALIDATION:
+        if (output["split"], output["freeze"]) != ("val", None):
+            raise writing.NotImported(f"{what}: listed as a validation scoring, and is none")
+        raise writing.NotImported(VALIDATION_SCORING)
+    writing._agree(f"{what}: its split", output["split"], TEST)
+
+    # the case-level entry of its series: the same rank run, and the step that wrote the graph
+    home_score, home, home_facts = _case_level(
+        importing,
+        reading,
+        corpus_folder,
+        scored["score_record_sha256"],
+        by_cell,
+        row["name"],
+        f"{what}: the case-level score record",
+    )
+    walk = home_facts["walk"]
+    graph = home_score.folder.parent / GRAPH_FILE
+    if not graph.is_file():
+        raise writing.NotImported(f"{what}: no {GRAPH_FILE} among the tag's tracked files")
+    stated_graph = home_score.results.get("graph_sha256")
+    writing._agree(f"{what}: the hash of the graph file", _sha(graph), stated_graph)
+    writing._agree(
+        f"{what}: its settings",
+        {k: v for k, v in home["conditions"]["settings"].items() if k != BIN_WIDTH},
+        item["settings"],
+    )
+
+    # the freeze file the score file names, by path and hash
+    named = output["freeze"]
+    if not isinstance(named, dict) or set(named) != {"path", "sha256", "tau"}:
+        raise writing.NotImported(f"{what}: a test scoring that names no freeze")
+    freeze_file = _on_the_tree(tree, named["path"], f"{what}: its freeze")
+    writing._agree(f"{what}: the hash of its freeze file", _sha(freeze_file), named["sha256"])
+    if not writing._names_file(given.get("freeze", {}).get("freeze"), named["path"]):
+        raise writing.NotImported(f"{what}: its score record names another freeze")
+    frozen = reading.json(freeze_file)
+    unscored_freeze = _carried(
+        frozen, GRAPH_FREEZE_UNSCORED, GRAPH_FREEZE_ELSEWHERE, f"{what}: its freeze file"
+    )
+    cut = writing._number(frozen["tau"])
+    for field in ("arm", "rung", "series"):
+        writing._agree(f"{what}: {field} of its freeze", frozen[field], scored[field])
+    writing._agree(f"{what}: the cut its score file states", named["tau"], frozen["tau"])
+    for stated_cuts, where in (
+        (output["taus"], "the cut it was scored at"),
+        (given.get("cut", {}).get("taus"), "the cut of its record"),
+    ):
+        if not isinstance(stated_cuts, list) or [writing._number(v) for v in stated_cuts] != [cut]:
+            raise writing.NotImported(f"{what}: {where} is {stated_cuts!r}, and its freeze's {cut}")
+    writing._agree(f"{what}: the cuts it holds", list(output["mean_over_cases"]), [repr(cut)])
+
+    # the corpus the cut was chosen on: the validation scoring the freeze file names by hash,
+    # and the freeze run, whose record states the hash of the freeze file
+    chosen_on = str(frozen["validation_corpus"])
+    if chosen_on == corpus or chosen_on.split("/")[:2] != [rung, variant]:
+        raise writing.NotImported(f"{what}: its cut was chosen on {chosen_on}")
+    val_folder = tree / results / chosen_on
+    val_scoring = _record(
+        importing,
+        reading,
+        val_folder,
+        SCORE["graph"],
+        frozen["val_read_sha256"],
+        f"{what}: the validation scoring",
+    )
+    importing.by_class(TREE, val_scoring)
+    val_scored = val_scoring.results
+    _carried(
+        val_scored, GRAPH_SCORE_UNSCORED, GRAPH_SCORE_ELSEWHERE, f"{what}: the validation record"
+    )
+    val_file = val_scoring.folder.parent / score_file.name
+    val_output = reading.json(val_file)
+    writing._agree(
+        f"{what}: the hash of the validation score",
+        _sha(val_file),
+        val_scored["score_service_sha256"],
+    )
+    for field, expected in (
+        ("corpus_id", chosen_on),
+        ("split", "val"),
+        ("series", scored["series"]),
+        ("arm", scored["arm"]),
+        ("freeze", None),
+        ("taus", frozen["grid"]),
+    ):
+        writing._agree(f"{what}: {field} of the validation scoring", val_output[field], expected)
+    writing._agree(
+        f"{what}: the validation numbers its freeze states",
+        frozen["mean_f1_by_tau"],
+        {key: found["f1"] for key, found in val_output["mean_over_cases"].items()},
+    )
+    writing._agree(
+        f"{what}: the cut its freeze's rule picks",
+        _chosen_cut(frozen["grid"], frozen["mean_f1_by_tau"]),
+        cut,
+    )
+    writing._agree(
+        f"{what}: the validation number of its cut",
+        frozen["val_mean_f1"],
+        frozen["mean_f1_by_tau"][repr(cut)],
+    )
+    _, val_home, val_facts = _case_level(
+        importing,
+        reading,
+        val_folder,
+        val_scored["score_record_sha256"],
+        by_cell,
+        row["name"],
+        f"{what}: the case-level score record of the validation corpus",
+    )
+    stated = named["sha256"]
+    found = [
+        record
+        for record, command, _ in importing.records(val_folder)
+        if command == GRAPH_FREEZE
+        and writing._json(record / indexing.RESULTS).get("freeze_sha256") == stated
+    ]
+    if len(found) != 1:
+        raise writing.NotImported(
+            f"{what}: {len(found)} {GRAPH_FREEZE} records of {chosen_on} state the hash of "
+            "its freeze file"
+        )
+    freeze_run = reading.run(found[0])
+    importing.by_class(TREE, freeze_run)
+    _carried(freeze_run.results, (), GRAPH_FREEZE_RUN_ELSEWHERE, f"{what}: its freeze run")
+    for field in ("rung", "series", "tau", "val_mean_f1"):
+        writing._agree(
+            f"{what}: {field} of its freeze run", freeze_run.results[field], frozen[field]
+        )
+    if not writing._names_file(freeze_run.results["freeze"], named["path"]):
+        raise writing.NotImported(f"{what}: its freeze run wrote another file")
+
+    # the steps: the validation corpus's, the freeze, then this corpus's own. The export and
+    # the test read are the case-level entry's, in its words
+    unknown = sorted({step["step"] for step in val_home["steps"]} - set(VALIDATION_STEPS))
+    if unknown:
+        raise writing.NotImported(
+            f"{what}: the case-level entry of {chosen_on} has the step(s) {unknown}, which a "
+            "service-graph entry has no name for"
+        )
+    steps = [
+        {**copy.deepcopy(step), "step": VALIDATION_STEPS[step["step"]]}
+        for step in val_home["steps"]
+    ]
+    steps += [
+        writing.step_of(
+            importing,
+            TREE,
+            "validation-scoring",
+            val_scoring,
+            {name: val_scored[name] for name in ("score_record_sha256", "score_service_sha256")},
+        ),
+        writing.step_of(
+            importing,
+            TREE,
+            "freeze",
+            freeze_run,
+            {"freeze_sha256": stated, "val_read_sha256": frozen["val_read_sha256"]},
+        ),
+    ]
+    for step in home["steps"]:
+        step = copy.deepcopy(step)
+        if step["step"] == "score":
+            step["step"] = CASE_LEVEL_SCORE
+        steps.append(step)
+    steps.append(
+        writing.step_of(
+            importing,
+            TREE,
+            "score",
+            score_step,
+            {name: scored[name] for name in ("score_record_sha256", "score_service_sha256")}
+            | {"freeze_sha256": stated},
+        )
+    )
+    steps.sort(key=lambda step: step["started"])  # stable: equal starts keep the order above
+    spent = [*val_facts["walk"]["spent"], val_scoring, freeze_run, *walk["spent"], score_step]
+    # the files this entry is built from: those of the two case-level entries but their
+    # score files, which are scores of another scenario
+    for other, other_facts in ((home, home_facts), (val_home, val_facts)):
+        dropped = other["scores"][CASE_LEVEL]["source"]["path"]
+        files = other_facts["walk"]["reading"].files
+        reading.files |= {path: digest for path, digest in files.items() if path != dropped}
+
+    document = {
+        "format": 0,
+        "coordinates": {**home["coordinates"], "scenario": SCENARIOS["graph"]},
+        "conditions": copy.deepcopy(home["conditions"]),
+        "conditions_digest": home["conditions_digest"],
+        "imported_from": {**home["imported_from"], "records": []},
+        "versions": copy.deepcopy(home["versions"]),
+        "freeze": {
+            "path": named["path"],
+            "commit": freeze_run.meta["git_commit"]["sha"],
+            "time": freeze_run.meta["finished"],
+            # the method's run was given no cut: the score step applied this one
+            "cut": {"rule": frozen["rule"], "value": cut, "applied_by": "score"},
+            "chosen": {},
+            "validation_settings": {},
+        },
+        "test_read_started": home["test_read_started"],
+        "budget": {
+            "planned": copy.deepcopy(home["budget"]["planned"]),
+            "actual": {
+                "amount": math.fsum(run.meta["wall_clock_s"] for run in spent),
+                "unit": "seconds",
+            },
+        },
+        "compute": copy.deepcopy(home["compute"]),
+        "steps": steps,
+        "predictions": {
+            GRAPH: {
+                "hash": canon.PREFIX + stated_graph,
+                "bytes": graph.stat().st_size,
+                "hashed": inventory.BY_THE_PREDECESSOR,
+            }
+        },
+        "scores": {
+            GRAPH: {"source": {"path": what, "sha256": reading.files[what]}, "output": output}
+        },
+        "unscored": {
+            "rank": copy.deepcopy(home["unscored"]["rank"]),
+            "export": copy.deepcopy(home["unscored"]["export"]),
+            "freeze": unscored_freeze,
+            # format 0's freeze has no field for a validation step on another corpus
+            "cut_chosen_on": {"corpus": chosen_on, "split": "val"},
+            "exploratory": EXPLORATORY,
+        },
+        "supersedes": None,
+    }
+    document["imported_from"]["records"] = reading.records()
+    facts = {
+        "cell": reading.path(folder),
+        "family": SERVICE_GRAPH,
+        "results": results,
+        "main_results": item["is"] == targets.TARGET,
+        "held": {GRAPH: graph},
+        "wrote": {GRAPH: reading.path(graph)},
+        "from_rerun": [],
+        "not_ruled_to_differ": [],
+        "walk": {"reading": reading, "test": walk["test"], "score": score_step, "spent": spent},
+        # the entry it shares its test read with: of which scenario; this scenario adds no
+        # setting to that entry's conditions
+        "shares": {"scenario": SCENARIOS["case"], "adds": []},
     }
     return document, facts
 
 
 # What a corpus folder must hold for a prediction to be scored again there: the labelled
-# cases, and per trace also the labels of each trace and the request view the scorer reads.
+# cases; per trace also the labels of each trace and the request view the scorer reads; for
+# a service graph the service view, its alphabet and the deployed services.
 TRUTH_READ = {
     CASE_LEVEL: ("labels/cases.json",),
     PER_TRACE: ("labels/cases.json", "labels/sequence-labels.parquet", "views"),
+    GRAPH: ("labels/cases.json", "instantiation.json", "graphs/alphabet.json")
+    + ("graphs/views/service.json",),
 }
+# The part of a service-graph score file that the graphs, scored again, give back. The rest
+# names the scoring (its corpus, its series, its freeze and cut) or is the deployment
+# topology's row, which the scorer computed with no prediction.
+GRAPH_SCORED = ("cases", "mean_over_cases", "n_cases", "n_cases_without_graph")
 
 
 def truth_held(corpus, scored_object):
@@ -829,8 +1247,11 @@ def landed_score(document, scored_object):
     """The part of an entry's landed score that its prediction, scored again, gives back.
     At the case level, all of it. Per trace, the rows that are readings of the arm: the
     file's other rows are no run of the arm (the scorer computed them with no prediction,
-    or from another entry's ranking)."""
+    or from another entry's ranking). Of a service graph, each case's numbers and their
+    mean over the cases at the cut (`GRAPH_SCORED`)."""
     output = document["scores"][scored_object]["output"]
+    if scored_object == GRAPH:
+        return {name: output[name] for name in GRAPH_SCORED}
     if scored_object != PER_TRACE:
         return output
     return {
@@ -842,7 +1263,12 @@ def call(document, scored_object, file):
     """`(the scoring program's call, its arguments)` that scores one landed prediction again:
     the benchmark's own ranking scorer, or the run-averaged one where the score record
     states an aggregation over a case's runs; per trace, the benchmark's per-trace scorer on
-    every reading of the ranking, with the bootstrap the entry's own row states."""
+    every reading of the ranking, with the bootstrap the entry's own row states; for a
+    service graph, the benchmark's service-graph scorer on each case's graph at the cut the
+    score file states."""
+    if scored_object == GRAPH:
+        output = document["scores"][scored_object]["output"]
+        return "score_service_graphs", {"prediction": Path(file).name, "cuts": output["taus"]}
     if scored_object == PER_TRACE:
         row = document["scores"][scored_object]["output"]["rows"][document["unscored"]["row"]]
         return "score_rca_trace", {

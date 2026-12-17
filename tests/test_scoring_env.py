@@ -109,7 +109,12 @@ def test_score_rca_output_is_the_benchmarks_with_provenance(scoring_pin, tmp_pat
     result = _score(scoring_pin, tmp_path, corpus, "a", RANKINGS, "score_rca")
     assert result["benchmark"] == {"version": scoring_pin.version, "commit": scoring_pin.commit}
     assert result["call"] == {"name": "score_rca", "args": ARGUMENTS}
-    assert sorted(result["program"]["files"]) == ["per_trace.py", "program.py", "run_averaged.py"]
+    assert sorted(result["program"]["files"]) == [
+        "per_trace.py",
+        "program.py",
+        "run_averaged.py",
+        "service_graph.py",
+    ]
     assert all(h.startswith("sha256:") for h in result["program"]["files"].values())
     assert set(result["environment"]) == {"python", "numpy"}
     output = result["output"]

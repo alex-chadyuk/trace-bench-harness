@@ -349,6 +349,39 @@ def test_an_imported_freeze_is_earlier_than_its_test_read():
         formats.read(document, "the entry")
 
 
+def test_a_cut_the_score_step_applied_is_frozen_before_that_score_step():
+    """Owner's ruling, 2026-12-09: where the method's run was given no cut and the earlier
+    score step applied one, the freeze is earlier than that score step, not than the test
+    read. The fixture's test read starts at 01:58:00 and its score step at 02:00:34."""
+    document = format_0()
+    document["freeze"]["time"] = "2026-10-10T01:59:00Z"  # after the test read started
+    with pytest.raises(EntryRefused, match="is not earlier than the start of the test read"):
+        formats.read(document, "the entry")
+    document["freeze"]["cut"]["applied_by"] = "score"
+    assert formats.read(document, "the entry").freeze["cut"]["applied_by"] == "score"
+    # the freeze must still be the earlier of the two
+    document["freeze"]["time"] = "2026-10-10T02:00:34Z"
+    with pytest.raises(
+        EntryRefused, match="not earlier than the start of the score step that applied its cut"
+    ):
+        formats.read(document, "the entry")
+    # one score step applied the cut: not none, and not two
+    document["freeze"]["time"] = "2026-10-10T01:59:00Z"
+    document["steps"].append(dict(document["steps"][1]))
+    with pytest.raises(EntryRefused, match="has 2 steps named 'score'"):
+        formats.read(document, "the entry")
+    document["steps"] = document["steps"][:1]
+    with pytest.raises(EntryRefused, match="has 0 steps named 'score'"):
+        formats.read(document, "the entry")
+
+
+def test_a_cut_says_who_applied_it_in_one_word_or_not_at_all():
+    document = format_0()
+    document["freeze"]["cut"]["applied_by"] = "test-read"
+    with pytest.raises(EntryRefused, match="the entry.freeze"):
+        formats.read(document, "the entry")
+
+
 def test_an_imported_entry_supersedes_nothing_and_is_adapter_version_0():
     document = format_0()
     document["supersedes"] = canon.content_hash(b"x")

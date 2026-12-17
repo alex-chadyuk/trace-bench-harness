@@ -71,14 +71,18 @@ _FOLDER = re.compile(r"[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)*")
 
 
 def load(root, name):
-    """The targets table of the import called `name`, as `{"entries": [...]}`. Refused if an
-    entry or a configuration holds a field that is not one, names nothing, or is named
-    twice; or if an axis of an entry does not hold exactly one target."""
+    """The targets table of the import called `name`, as `{"entries": [...]}`, which is an
+    empty list for a table that names no entry. Refused if an entry or a configuration
+    holds a field that is not one, names nothing, or is named twice; or if an axis of an
+    entry does not hold exactly one target."""
     where = Path(root) / IMPORTS / name / FILE
     if not where.is_file():
         raise ImportRefused(f"{where} does not exist")
     with open(where, "rb") as handle:
         table = tomllib.load(handle)
+    # a table with no entry is that of an import with no root-cause result: `check` then
+    # refuses the first landed score file it finds
+    table.setdefault("entries", [])
     if set(table) != {"entries"} or not isinstance(table["entries"], list):
         raise ImportRefused(f"{where} holds one list, 'entries'")
     names, folders = set(), set()
@@ -200,7 +204,7 @@ def check(table, classification, tree):
         for file in found[key]:
             record = file.parent / RANK / RUN
             if not (record / indexing.ARGUMENTS).is_file():
-                continue  # a graph-axis scoring: scored from another configuration's ranking
+                continue  # a service-graph scoring: its rank run is its series' case-level one
             settings, naming = _stated(classification, record)
             what = f"{file.relative_to(tree).as_posix()}: its rank record"
             for name, value in sorted(settings.items()):

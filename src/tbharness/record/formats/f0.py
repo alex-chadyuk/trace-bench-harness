@@ -9,6 +9,13 @@ An imported step for which no replica was recorded says so (`no replica named`) 
 refused. With no content link between freeze and test read, the order is checked on the two
 times the earlier harness recorded: the freeze's must be the earlier (acceptance scenario 11).
 
+One kind of imported freeze is ordered against scoring instead (owner's ruling, 2026-12-09).
+Where the method's run was given no cut and the earlier score step applied one, the cut
+says so (`applied_by: score`), and the freeze must be earlier than the start of that score
+step: the earlier harness chose such a cut on another corpus and froze it after the
+method had run on the test corpus and before any test corpus was scored with it. The entry
+then has exactly one step named `score`.
+
 An imported result for which the earlier harness froze nothing states `freeze: null` (owner's
 ruling, 2026-12-05): a method that chose nothing on validation, run at values its code fixed.
 The start of its test read is recorded as for any test read. This is format 0's alone: a
@@ -38,6 +45,7 @@ FORMAT = 0
 SCHEMA_FILE = Path(__file__).with_name("schema-0.json")
 SCHEMA_FILES = (SCHEMA_FILE,)
 SCHEMA = schema.load(SCHEMA_FILE)
+CUT_AT_SCORING = "score"  # the step that applied a cut the method's run was not given
 
 
 def check(document, what):
@@ -56,13 +64,31 @@ def check(document, what):
                 f"(replica:<name>), nor that it ran off the cloud ({manifest.OFF_CLOUD!r}), nor "
                 f"that the earlier harness named none ({manifest.NO_REPLICA_NAMED!r})"
             )
-    freeze, started = document["freeze"], document["test_read_started"]
-    if freeze is not None and not freeze["time"] < started:
-        raise EntryRefused(
-            f"{what}.freeze.time ({freeze['time']}) is not earlier than the start of the test "
-            f"read ({started})"
-        )
+    freeze = document["freeze"]
+    if freeze is not None:
+        before, named = freeze_precedes(document, what)
+        if not freeze["time"] < before:
+            raise EntryRefused(
+                f"{what}.freeze.time ({freeze['time']}) is not earlier than the start of "
+                f"{named} ({before})"
+            )
     return document
+
+
+def freeze_precedes(document, what):
+    """What an imported entry's freeze must be earlier than: `(a time, what starts then)`.
+    The start of the test read; or, for a cut the score step applied, the start of that
+    score step, of which the entry must have exactly one (owner's ruling, 2026-12-09)."""
+    cut = document["freeze"]["cut"]
+    if cut is None or cut.get("applied_by") != CUT_AT_SCORING:
+        return document["test_read_started"], "the test read"
+    starts = [step["started"] for step in document["steps"] if step["step"] == CUT_AT_SCORING]
+    if len(starts) != 1:
+        raise EntryRefused(
+            f"{what}.freeze.cut was applied by the score step, and the entry has {len(starts)} "
+            f"steps named {CUT_AT_SCORING!r}"
+        )
+    return starts[0], "the score step that applied its cut"
 
 
 def read(document, what):
