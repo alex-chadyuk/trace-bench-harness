@@ -505,3 +505,26 @@ entry at other conditions, in the record and in no comparison table. No result s
 first truth rule is imported, so `rule` stays not carried: the import writes a score only if its \
 file states `forced-ok-counterfactual`. With one reference cell left, `reference_cell` names \
 what a floor was laid over and is no setting; the entry states that cell's read as a step."""
+
+# --- ruled on 2026-12-17: the readings of a sample graph, and which of them are migrated -----
+[[review]]
+arguments = ["reading"]
+found = """The earlier harness names three readings of a sample graph: `hop1` (the services \
+upstream of a failed position), `hop0` (the same, with the failed position's own service) and \
+`source` (the failed positions with no failed parent). At the case level each reading of an arm \
+has a ranking and a score file of its own: of the 735 case-level score files, 180 are under \
+`hop1`, 180 under `hop0` and 180 under `source`, with the pre-fault subtraction in 75 of each. \
+Per trace one run of an arm scored every reading into one file: all 125 per-trace score files \
+of the seven arms hold the arm's rows under `hop1` and `hop0` and two rows the scorer computed \
+under each of those two readings with no run of the arm, and 95 of them hold the arm's row \
+under `source`."""
+ruled = """2026-12-17: the readings are called by what they read. `hop0` is `upstream-closure` \
+here and `hop1` is `upstream-only`; `source` keeps its name. A sample-graph arm is two roster \
+entries, `rca/<arm>` at `upstream-closure` and `rca/<arm>/source` at `source`, each with a \
+target of its own; with the pre-fault subtraction each is the same roster entry at other \
+conditions. Per trace the second entry's row is in the score file of the first, and its \
+configuration says so. `upstream-only` is not migrated: its case-level score files are listed \
+as not imported, and its rows are taken out of the carried per-trace scores by name. This \
+replaces, for these arms, the part of the ruling of 2026-12-05 that gave an arm one roster \
+entry with `hop0` as its one target. `reading` stays a setting; `rootcause-targets.toml` \
+states the renames and the roster."""

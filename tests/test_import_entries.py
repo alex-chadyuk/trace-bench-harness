@@ -1023,15 +1023,98 @@ class Earlier:
             )
         return wrote
 
-    def dry_run(self, name, rescore=None):
+    def rootcause_tables(self):
+        """The earlier harness's root-cause tables of the fixture, written from its landed
+        score files as the earlier report commands wrote them: a case-level table with a
+        pooled row for every landed configuration, of every reading, and a row for each
+        service graph; and a per-trace table with a pooled row for every row of the score
+        files, whatever computed it. Each row's pooled table is a file of the folder, and
+        the folder's run record names every file with its hash. The pooling is the
+        stand-in the dry run of the fixture is given (`pooled_again`). A summary holds
+        registered hypotheses too, which nothing reads."""
+        tree = self.folder / ROOTCAUSE
+        more = {"bootstrap_b": 2000, "bootstrap_seed": 0}
+        case, graph, trace = {}, {}, {}
+        for score in sorted((tree / "results").rglob("score-rca.json")):
+            if not (score.parent / "rank" / "run" / "results.json").is_file():
+                continue  # a stray score file, which stops the import itself
+            seed = int(score.relative_to(tree).parts[3].removeprefix("seed="))
+            ranked = json.loads((score.parent / "rank" / "run" / "results.json").read_text())
+            scored = json.loads((score.parent / "run" / "results.json").read_text())
+            key = (ranked["arm"], ranked.get("reading"), ranked.get("subtract"))
+            case.setdefault(key, {})[seed] = (
+                json.loads(score.read_text()),
+                "aggregation" in scored,
+            )
+        for score in sorted((tree / "results").rglob("score-service.json")):
+            found = json.loads(score.read_text())
+            if found["split"] == "test":
+                graph.setdefault((found["arm"], found["series"]), {})[found["seed"]] = found
+        for score in sorted((tree / "results").rglob("score-trace.json")):
+            seed = int(score.relative_to(tree).parts[3].removeprefix("seed="))
+            for name, row in json.loads(score.read_text())["rows"].items():
+                trace.setdefault(name, {})[seed] = row
+
+        def write(folder, command, summary, pooled):
+            _write(folder / "summary.json", summary)
+            for name, table in pooled.items():
+                _write(folder / name, table)
+            self._run(
+                folder,
+                command,
+                {**more, "output_folder": f"tables/{folder.name}", "results_dir": "results"}
+                | {"arms": [], "rungs": ["xs"], "seeds": list(SEEDS)},
+                {"stage": command, "hypotheses": {"H1": "registered"}}
+                | {"files": {name: _sha(folder / name) for name in ["summary.json", *pooled]}},
+                _meta(command, 50),
+            )
+
+        rows, graph_rows, pooled = [], [], {}
+        for number, ((arm, reading, subtract), by_seed) in enumerate(sorted(case.items(), key=str)):
+            call = "pool_run_averaged" if by_seed[0][1] else "pool_rca"
+            scores = {"row": [by_seed[seed][0] for seed in sorted(by_seed)]}
+            table = pooled_again("0.3.0", "rootcause-case", call, scores, more)["row"]
+            row = {"arm": arm, "rung": "xs", "n_empty_rankings": 0, **table}
+            row |= {"reading": reading, "subtract": subtract} if reading else {}
+            rows.append(row)
+            pooled[f"pooled-xs-{number}.json"] = table
+        for (arm, series), by_seed in sorted(graph.items()):
+            scores = {"row": [by_seed[seed] for seed in sorted(by_seed)]}
+            table = pooled_again(
+                "0.3.0", "rootcause-servicegraph", "pool_service_graphs", scores, {}
+            )
+            row = {"arm": arm, "rung": "xs", "series": series, "seeds": sorted(by_seed)}
+            graph_rows.append(row | table["row"] | {"floor_topology": {"f1": 1.0}})
+        if rows:
+            summary = {
+                "rows": rows,
+                "graph_rows": graph_rows,
+                "hypotheses": {"H1": {"verdict": "x"}},
+            }
+            write(tree / "tables" / "rca-x", "report", summary, pooled)
+        rows, pooled = [], {}
+        for number, (name, by_seed) in enumerate(sorted(trace.items())):
+            scores = {"row": [by_seed[seed] for seed in sorted(by_seed)]}
+            table = pooled_again("0.3.0", "rootcause-trace", "pool_rca_trace", scores, more)["row"]
+            rows.append({"row": name, "rung": "xs", "n_seeds": len(by_seed), **table})
+            pooled[f"pooled-xs-{number}.json"] = table
+        if rows:
+            summary = {"rows": rows, "hypotheses": {"H2": {"verdict": "x"}}}
+            write(tree / "tables" / "rca-trace-x", "report-trace", summary, pooled)
+
+    def dry_run(self, name, rescore=None, pool=None):
         staging = self.tmp / f"staging-{name}"
         staging.mkdir()
+        # the earlier root-cause tables, from the tag as it stands at the first dry run
+        if not (self.folder / ROOTCAUSE / "tables").exists():
+            self.rootcause_tables()
         return dryrun.run(
             self.importing(),
             self.tmp / f"out-{name}",
             FolderStore(staging),
             NOW,
             rescore or landed_again,
+            pool or pooled_again,
         )
 
 
@@ -1041,6 +1124,29 @@ def landed_again(document, scored_object, file):
     if document["coordinates"]["seed"] == 4:
         return None
     return json.loads(json.dumps(rootcause.landed_score(document, scored_object)))
+
+
+def pooled_again(benchmark, scenario, call, groups, more):
+    """A pooling that stands in for the scoring program's calls: of the form of an earlier
+    pooled table (the fields a table row states), and a function of the scores given, in
+    their order."""
+    pooled = {}
+    for name, scores in groups.items():
+        of = hashlib.sha256(json.dumps(scores, sort_keys=True).encode()).hexdigest()
+        if call == "pool_service_graphs":
+            cases = sum(score["n_cases"] for score in scores)
+            pooled[name] = {"tau": scores[0]["taus"][0], "n_cases": cases, "mean": {"of": of}}
+            continue
+        pooled[name] = {
+            "metrics": {"of": of, "n_scores": len(scores)},
+            "bootstrap": {"b": more["bootstrap_b"], "seed": more["bootstrap_seed"]},
+            "random": scores[0]["random"],
+        }
+        if call == "pool_run_averaged":
+            pooled[name]["aggregation"] = "over a case's runs"
+        if call == "pool_rca_trace":
+            pooled[name] |= {"mode": scores[0]["mode"], "counts": scores[0]["counts"]}
+    return pooled
 
 
 @pytest.fixture
@@ -1070,7 +1176,9 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "re-runs",
         "re-scoring",
         "shared reads",
+        "shared scores",
         "table parity",
+        "table parity of root cause",
         "table parity per sequence",
         "timing",
         "two reads",
@@ -1297,7 +1405,12 @@ def test_a_file_a_manifest_names_and_nobody_holds_is_listed_to_fetch(earlier):
     for file in kept.iterdir():
         FolderStore(staging).put(file)
     report = dryrun.run(
-        earlier.importing(), earlier.tmp / "out-b", FolderStore(staging), NOW, landed_again
+        earlier.importing(),
+        earlier.tmp / "out-b",
+        FolderStore(staging),
+        NOW,
+        landed_again,
+        pooled_again,
     )
     assert set(_counts(report).values()) == {0} and report["passes"] is True
     assert report["checks"]["cut parity"]["of"] == 10
@@ -1500,7 +1613,12 @@ def test_the_dry_run_writes_to_a_new_folder_and_the_same_bytes_twice(earlier):
     assert first == second and len(first) == 17
     with pytest.raises(ImportRefused, match="already exists"):
         dryrun.run(
-            earlier.importing(), earlier.tmp / "out-a", FolderStore(earlier.tmp), NOW, landed_again
+            earlier.importing(),
+            earlier.tmp / "out-a",
+            FolderStore(earlier.tmp),
+            NOW,
+            landed_again,
+            pooled_again,
         )
 
 

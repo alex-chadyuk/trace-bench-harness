@@ -4,9 +4,14 @@
 # owner ruled on 2026-12-05 (`classification.toml`, the last ruled item; the account is
 # `docs/import-root-cause.md`): each roster entry has one target configuration per axis,
 # which is its benchmarking conditions at version 0; every other landed configuration of the
-# arm is the same roster entry at other conditions, in the record and in no comparison
-# table. The roster is the earlier registry's arms, not their readings, and CausalRCA is two
-# entries, one per latency series.
+# entry is the same roster entry at other conditions, in the record and in no comparison
+# table. CausalRCA is two entries, one per latency series.
+#
+# The owner ruled again on 2026-12-17: a sample-graph arm is two roster entries, one for each
+# of two readings of its sample graph, `rca/<arm>` (`upstream-closure`) and
+# `rca/<arm>/source` (`source`); and the third reading, `upstream-only`, is not migrated.
+# Each of the two has its own target; its ranking with the pre-fault subtraction is the same
+# entry at other conditions, as before.
 #
 # This table states it, arm by arm, and `tbh import targets` checks it against the tag: every
 # landed score file of the root-cause tree sits in a folder this table names; every folder
@@ -25,12 +30,25 @@
 #   graph     its configurations on the graph axis              (score-service.json)
 #
 # A configuration is `{ folder, is, settings }`: the folder of its score file under the arm's
-# folder (`.` is the arm's folder itself); `target`, `other`, or `validation` for a scoring on
-# the validation split, which is a step of a freeze and no result; and its settings, of the
-# four root-cause arguments that are settings (`reading`, `subtract`, `select`, `cap`). A
-# published arm takes none of them. Where an earlier record is silent on a setting, the
-# table's value is the reading of the earlier source that the ruling rests on: the first two
-# sample-graph arms landed before the arguments existed, on `hop1`.
+# folder (`.` is the arm's folder itself); what it is; and its settings, of the four
+# root-cause arguments that are settings (`reading`, `subtract`, `select`, `cap`). It is the
+# entry's `target`; an `other` configuration of the same entry; a `validation` scoring, which
+# is a step of a freeze and no result; or `not-migrated`, a landed configuration no entry is
+# written for. A published arm takes none of the settings. Where an earlier record is silent
+# on a setting, the table's value is the reading of the earlier source that the ruling rests
+# on: the first two sample-graph arms landed before the arguments existed, on the reading
+# that is not migrated.
+#
+# Per failed trace, one run of an arm ranked every trace under every reading and one score
+# file holds the readings as rows. The `source` entry's per-trace configuration is therefore
+# a row of the file of its arm's first entry, and says so: `shares` names that entry.
+
+# The readings the earlier harness named otherwise: its name = the name here. A setting of
+# this table states the name here; a record's value, a folder of the tag and a row of an
+# earlier score file state the earlier name.
+[readings]
+hop0 = "upstream-closure"
+hop1 = "upstream-only"
 
 # --- published arms, and the rule control: the one landed configuration ----------------------
 [[entries]]
@@ -112,18 +130,25 @@ grain = "request"
 case = [{ folder = ".", is = "target", settings = { select = "window", cap = 500 } }]
 trace = [{ folder = "trace", is = "target", settings = { select = "post-nonok", cap = 0 } }]
 
-# --- the first two sample-graph arms: landed on hop1, the target is hop0 -------------------------
+# --- the first two sample-graph arms: landed on upstream-only, which is not migrated --------
 [[entries]]
 name = "rca/trace"
 arm = "rca-trace"
 grain = "request"
 case = [
-    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
-    { folder = ".", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
-    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "window", cap = 500 } },
+    { folder = ".", is = "not-migrated", settings = { reading = "upstream-only", subtract = "none", select = "window", cap = 500 } },
 ]
 trace = [
-    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+    { folder = "trace", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+[[entries]]
+name = "rca/trace/source"
+arm = "rca-trace"
+grain = "request"
+case = [
+    { folder = "source", is = "target", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
 ]
 
 [[entries]]
@@ -131,29 +156,46 @@ name = "rca/trace-core"
 arm = "rca-trace-core"
 grain = "request"
 case = [
-    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
-    { folder = ".", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
-    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "window", cap = 500 } },
+    { folder = ".", is = "not-migrated", settings = { reading = "upstream-only", subtract = "none", select = "window", cap = 500 } },
 ]
 trace = [
-    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+    { folder = "trace", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "post-nonok", cap = 0 } },
 ]
 
-# --- the five context arms: three readings, each with and without the pre-fault subtraction ------
+[[entries]]
+name = "rca/trace-core/source"
+arm = "rca-trace-core"
+grain = "request"
+case = [
+    { folder = "source", is = "target", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
+]
+
+# --- the five context arms: each reading with and without the pre-fault subtraction ----------
 [[entries]]
 name = "rca/trace-ig-overwrite"
 arm = "rca-trace-ig-overwrite"
 grain = "request"
 case = [
-    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
-    { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
-    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
-    { folder = "hop0-subpre", is = "other", settings = { reading = "hop0", subtract = "pre", select = "window", cap = 500 } },
-    { folder = "hop1-subpre", is = "other", settings = { reading = "hop1", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop0", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0-subpre", is = "other", settings = { reading = "upstream-closure", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop1", is = "not-migrated", settings = { reading = "upstream-only", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop1-subpre", is = "not-migrated", settings = { reading = "upstream-only", subtract = "pre", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+[[entries]]
+name = "rca/trace-ig-overwrite/source"
+arm = "rca-trace-ig-overwrite"
+grain = "request"
+case = [
+    { folder = "source", is = "target", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
     { folder = "source-subpre", is = "other", settings = { reading = "source", subtract = "pre", select = "window", cap = 500 } },
 ]
 trace = [
-    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+    { folder = "trace", is = "target", shares = "rca/trace-ig-overwrite", settings = { reading = "source", subtract = "none", select = "post-nonok", cap = 0 } },
 ]
 
 [[entries]]
@@ -161,15 +203,25 @@ name = "rca/trace-cmi-overwrite"
 arm = "rca-trace-cmi-overwrite"
 grain = "request"
 case = [
-    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
-    { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
-    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
-    { folder = "hop0-subpre", is = "other", settings = { reading = "hop0", subtract = "pre", select = "window", cap = 500 } },
-    { folder = "hop1-subpre", is = "other", settings = { reading = "hop1", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop0", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0-subpre", is = "other", settings = { reading = "upstream-closure", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop1", is = "not-migrated", settings = { reading = "upstream-only", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop1-subpre", is = "not-migrated", settings = { reading = "upstream-only", subtract = "pre", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+[[entries]]
+name = "rca/trace-cmi-overwrite/source"
+arm = "rca-trace-cmi-overwrite"
+grain = "request"
+case = [
+    { folder = "source", is = "target", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
     { folder = "source-subpre", is = "other", settings = { reading = "source", subtract = "pre", select = "window", cap = 500 } },
 ]
 trace = [
-    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+    { folder = "trace", is = "target", shares = "rca/trace-cmi-overwrite", settings = { reading = "source", subtract = "none", select = "post-nonok", cap = 0 } },
 ]
 
 [[entries]]
@@ -177,15 +229,25 @@ name = "rca/trace-ig-keep"
 arm = "rca-trace-ig-keep"
 grain = "request"
 case = [
-    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
-    { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
-    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
-    { folder = "hop0-subpre", is = "other", settings = { reading = "hop0", subtract = "pre", select = "window", cap = 500 } },
-    { folder = "hop1-subpre", is = "other", settings = { reading = "hop1", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop0", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0-subpre", is = "other", settings = { reading = "upstream-closure", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop1", is = "not-migrated", settings = { reading = "upstream-only", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop1-subpre", is = "not-migrated", settings = { reading = "upstream-only", subtract = "pre", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+[[entries]]
+name = "rca/trace-ig-keep/source"
+arm = "rca-trace-ig-keep"
+grain = "request"
+case = [
+    { folder = "source", is = "target", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
     { folder = "source-subpre", is = "other", settings = { reading = "source", subtract = "pre", select = "window", cap = 500 } },
 ]
 trace = [
-    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+    { folder = "trace", is = "target", shares = "rca/trace-ig-keep", settings = { reading = "source", subtract = "none", select = "post-nonok", cap = 0 } },
 ]
 
 [[entries]]
@@ -193,15 +255,25 @@ name = "rca/trace-cmi-keep"
 arm = "rca-trace-cmi-keep"
 grain = "request"
 case = [
-    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
-    { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
-    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
-    { folder = "hop0-subpre", is = "other", settings = { reading = "hop0", subtract = "pre", select = "window", cap = 500 } },
-    { folder = "hop1-subpre", is = "other", settings = { reading = "hop1", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop0", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0-subpre", is = "other", settings = { reading = "upstream-closure", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop1", is = "not-migrated", settings = { reading = "upstream-only", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop1-subpre", is = "not-migrated", settings = { reading = "upstream-only", subtract = "pre", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+[[entries]]
+name = "rca/trace-cmi-keep/source"
+arm = "rca-trace-cmi-keep"
+grain = "request"
+case = [
+    { folder = "source", is = "target", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
     { folder = "source-subpre", is = "other", settings = { reading = "source", subtract = "pre", select = "window", cap = 500 } },
 ]
 trace = [
-    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+    { folder = "trace", is = "target", shares = "rca/trace-cmi-keep", settings = { reading = "source", subtract = "none", select = "post-nonok", cap = 0 } },
 ]
 
 [[entries]]
@@ -209,13 +281,23 @@ name = "rca/trace-atomic-cmi-keep"
 arm = "rca-trace-atomic-cmi-keep"
 grain = "request"
 case = [
-    { folder = "hop0", is = "target", settings = { reading = "hop0", subtract = "none", select = "window", cap = 500 } },
-    { folder = "hop1", is = "other", settings = { reading = "hop1", subtract = "none", select = "window", cap = 500 } },
-    { folder = "source", is = "other", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
-    { folder = "hop0-subpre", is = "other", settings = { reading = "hop0", subtract = "pre", select = "window", cap = 500 } },
-    { folder = "hop1-subpre", is = "other", settings = { reading = "hop1", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop0", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop0-subpre", is = "other", settings = { reading = "upstream-closure", subtract = "pre", select = "window", cap = 500 } },
+    { folder = "hop1", is = "not-migrated", settings = { reading = "upstream-only", subtract = "none", select = "window", cap = 500 } },
+    { folder = "hop1-subpre", is = "not-migrated", settings = { reading = "upstream-only", subtract = "pre", select = "window", cap = 500 } },
+]
+trace = [
+    { folder = "trace", is = "target", settings = { reading = "upstream-closure", subtract = "none", select = "post-nonok", cap = 0 } },
+]
+
+[[entries]]
+name = "rca/trace-atomic-cmi-keep/source"
+arm = "rca-trace-atomic-cmi-keep"
+grain = "request"
+case = [
+    { folder = "source", is = "target", settings = { reading = "source", subtract = "none", select = "window", cap = 500 } },
     { folder = "source-subpre", is = "other", settings = { reading = "source", subtract = "pre", select = "window", cap = 500 } },
 ]
 trace = [
-    { folder = "trace", is = "target", settings = { reading = "hop0", subtract = "none", select = "post-nonok", cap = 0 } },
+    { folder = "trace", is = "target", shares = "rca/trace-atomic-cmi-keep", settings = { reading = "source", subtract = "none", select = "post-nonok", cap = 0 } },
 ]

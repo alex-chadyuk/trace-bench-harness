@@ -406,8 +406,10 @@ carry. An entry carries its score file except for the fields the import names as
 each is listed by name, with the reason, in the entry's unscored block (`deprecated`), and the
 entry still states the hash of the file as it landed (owner's ruling, 2026-12-08, in place of
 "a score file is carried whole"). Four are named, all of *first-caller-parent*: the three
-`_landed` counts of `truth_counts`, and `n_links_lost` (owner's ruling, 2026-12-09). The check
-`deprecated fields` of the *dry run* counts an entry that holds one.
+`_landed` counts of `truth_counts`, and `n_links_lost` (owner's ruling, 2026-12-09). Since the
+owner's ruling of 2026-12-17 the rows of a per-trace score under the reading *upstream-only*
+are named too: that reading is *not migrated*. The check `deprecated fields` of the *dry run*
+counts an entry that holds one.
 
 **description** (this harness). What `tbh describe` writes from a plan: for each numbered
 host, the environments to build, the inputs to fetch and its steps in order, with every method
@@ -471,8 +473,9 @@ names for a trace is exactly the root-cause service.
 
 **exploratory** (this harness). A result with fewer than five landed seeds. It is labelled so
 and never enters a published table. The imported cells of `rootcause-servicegraph` have four:
-the corpus their cut was chosen on has no test scoring. The dry run reports every cell of the
-main results with fewer than five.
+the corpus their cut was chosen on has no test scoring. An exploratory cell declares no
+benchmarking conditions, so it has no row in a comparison table (owner's ruling, 2026-12-17).
+The dry run reports every cell of the main results with fewer than five.
 
 **export** (earlier harness). The step that turns a corpus into root-cause case directories
 with the benchmark's exporter. It reads the labels for the two window times and passes on
@@ -630,10 +633,12 @@ re-scored.
 k items a method ranks for a trace, k = 1, 3. Written `s@k` over the trace's services and
 `p@k` over its positions.
 
-**hop0, hop1** (method: TRACE). Two readings of the upstream-closure rule. `hop1` credits the
-services upstream of a failed position; `hop0` also credits the failed position's own service.
-`hop0` is the target reading; a `hop1` number is imported, says that it is `hop1` wherever it
-appears, and is never an entry's headline number (owner's ruling, 2026-12-09).
+**hop0, hop1** (method: TRACE). The earlier harness's names of two readings of the *upstream
+closure* rule. `hop1` credits the services upstream of a failed position; `hop0` also credits
+the failed position's own service. This harness calls them *upstream-closure* (`hop0`) and
+*upstream-only* (`hop1`) (owner's ruling, 2026-12-17). The earlier names remain where the
+earlier harness wrote them: a folder of its tag, a row of a carried score file, a field of a
+carried record. The targets table states both names of each.
 
 **host** (this harness). One machine. For a given corpus a host either runs methods or holds
 truth, never both, in neither order.
@@ -691,10 +696,11 @@ token of one sequence. `max_lag` bounds the lags that enter the type-level resul
 and `discover`) or that are per-sequence candidates (in the per-sequence commands).
 
 **landed arms** (earlier harness). The two root-cause arms of TRACE landed first, `rca/trace`
-and `rca/trace-core`. Their unsuffixed row is the `hop1` reading, and their per-trace score
-records, which name no primary reading, summarise the `hop1` row. In this harness their
-entries' number is the `hop0` row, and each per-trace entry names the row its score record
-summarised (`score_record_row`).
+and `rca/trace-core`. Their unsuffixed row is the `hop1` reading (*upstream-only* here), which
+is *not migrated*, and their per-trace score records, which name no primary reading, summarise
+the `hop1` row. In this harness an entry's number is the row of its own reading, and each
+per-trace entry names the row its score record summarised (`score_record_row`), which for
+these two arms is a row the entry does not carry.
 
 **landing** (this harness). Writing a proposed entry into the record (`tbh land`): it is
 checked against its format, its prediction files are fetched from staging and hashed again,
@@ -804,6 +810,12 @@ beyond what the read kept; under *forced-ok-counterfactual* the earlier code wri
 range of token ids, as released, or `real`, over real tokens only. Fixed by a cell's path, not
 chosen. A floor has `none`.
 
+**not migrated** (this harness). Of a landed configuration of the earlier harness: named in
+the targets table, so that the table still covers every landed score file, and written as no
+entry. The configurations under the reading *upstream-only* are (owner's ruling, 2026-12-17):
+their score files are listed as not imported with that reason, and the rows of that reading
+are taken out of a carried per-trace score as *deprecated fields*.
+
 **not run** (this harness). How a point is recorded when its method process was stopped at a
 cap or failed: every score is the reason, and no prediction file is held.
 
@@ -875,10 +887,11 @@ so the import reads it among the held files. The prediction of an entry of `root
 **per-trace score file** (earlier harness). `score-trace.json`: what `score-trace` writes for
 one arm on one corpus, as rows. The arm's readings (`<arm>/hop0`, ...), and beside them rows
 that are no run of the arm: the *reference rows* and the `broadcast/<arm>` rows. An entry of
-`rootcause-trace` carries the file, and names the row of its target reading as its number
-(`row`, in its unscored block). The block also names the arm's rows under its other readings
-(`other_readings`), which are no entry's number, and the row the landed score record
-summarised (`score_record_row`).
+`rootcause-trace` carries the file, but for the rows under the reading that is *not migrated*,
+and names the row of its own reading as its number (`row`, in its unscored block). The block
+also names the row of the arm's other migrated reading (`other_readings`), which is the number
+of the arm's other roster entry (a *shared score*), and the row the landed score record
+summarised (`score_record_row`). A row keeps the name the earlier harness gave it.
 
 **phase** (method: TRACE). Which stretch of a case is probed: `post`, the fault window, or
 `pre`, the stretch before the injection. A `pre` ranking is not a result; it is what a
@@ -904,7 +917,9 @@ of the five seeds concatenated, with a bootstrap of its own. It is made from the
 files by the benchmark's own pooling, or by the lab's counterpart for a method that ranks each
 case several times. This harness's root-cause scoring program makes one again from scores,
 with no truth read: the calls `pool_rca`, `pool_run_averaged` and `pool_rca_trace`, and
-`pool_service_graphs` for the mean of a service graph's numbers over every case.
+`pool_service_graphs` for the mean of a service graph's numbers over every case. The dry run's
+`table parity of root cause` makes each row again so, and ties a pooled file to its row by
+content.
 
 **port** (earlier harness). A standard suite's implementation of a published root-cause
 method, run in place of the authors' own code.
@@ -1002,9 +1017,11 @@ token pair occurs at all in the sample a read probed. No cut can recall more.
 starts, of the configuration the runtime reports with what the harness asked for.
 
 **reading** (method: TRACE). How a trace's cut sample graph credits services with a failure:
-`hop1`, `hop0` or `source`. Each reading is scored separately and was a row of its own in the
-earlier harness. In this harness a reading is a setting, and `hop0` is the *target
-configuration* of every arm that has readings.
+*upstream-closure*, *upstream-only* or *source* (the earlier harness's `hop0`, `hop1` and
+`source`). Each reading is scored separately and was a row of its own in the earlier harness.
+In this harness a reading is a setting, and an arm that has readings is two roster entries:
+`rca/<arm>` at `upstream-closure` and `rca/<arm>/source` at `source`. `upstream-only` is not
+migrated.
 
 **readout** (method: CausalNET). Which of CausalNET's outputs is taken as the score:
 `shipped`, the probability its code saves, or `gated`, the paper's formula over the trained
@@ -1172,8 +1189,9 @@ trained on: `latency-50` (the median) or `latency-95` (the 95th percentile). Eac
 its own, and in this harness a roster entry of its own.
 
 **series (result)** (earlier harness). A sub-row of a root-cause arm with a folder and a score
-of its own: a reading of TRACE (`hop0`, `hop1`, `source`, each also as `-subpre`), or the
-latency series CausalRCA was trained on.
+of its own: a reading of TRACE (`hop0`, `hop1`, `source`, each also as `-subpre`; the first
+two are *upstream-closure* and *upstream-only* here), or the latency series CausalRCA was
+trained on.
 
 **service** (benchmark). A component of the simulated system that exposes endpoints: the BFF,
 a backend or an external.
@@ -1196,6 +1214,13 @@ case-level entry. An entry is in exactly one scenario, so each of the two entrie
 read in full, and they are tied by the read as it was recorded (the path of its run record and
 the hash of that file). The dry run's check `shared reads` holds it.
 
+**shared score** (this harness). A score file that is the score of two roster entries. Per
+failed trace, one run of an arm that reads TRACE's sample graph scored every reading into one
+file, so the arm's two roster entries (`rca/<arm>`, `rca/<arm>/source`) carry the same score
+and the same prediction, and each names its own row. The targets table says whose file it is
+and which entry shares it (`shares`); the dry run's check `shared scores` holds the two to it,
+and `closure` passes a score file in two entries only where it does.
+
 **SHD** (benchmark). Structural Hamming distance: false positives plus false negatives over
 the universe.
 
@@ -1214,7 +1239,8 @@ environment.
 edge of any kind in either direction counts as an adjacency.
 
 **source (reading)** (method: TRACE). The reading in which only a failed position with no
-failed parent in the sample graph credits its service.
+failed parent in the sample graph credits its service. It is the reading of the roster entry
+`rca/<arm>/source`.
 
 **span** (benchmark). One element of a sequence: an attempt of an operation, with its outcome,
 its start and end times and its parent.
@@ -1289,13 +1315,18 @@ values; in the earlier harness, a validation run over a grid and the command of 
 **table parity** (this harness). A check of the import's dry run: the imported entries give
 back every number of the earlier harness's own tables, bit for bit. A table is found by its
 own run record, which names the result folder it was written from, and an entry is compared
-with every table that holds its row.
+with every table that holds its row. The earlier root-cause tables hold *pooled tables*, so
+their check is of another form (`table parity of root cause`): a row is made again from the
+scores the entries of its seeds carry, matched to them by what the row states, and its pooled
+file is tied to it by content.
 
 **target configuration** (this harness). For a root-cause roster entry on one axis, the one
 landed configuration of the earlier harness that is the entry's benchmarking conditions at
-version 0 (owner's ruling, 2026-12-05). An arm's other landed configurations are the same
-roster entry at other conditions: in the record and in no comparison table. For the arms that
-read TRACE's sample graph it is the `hop0` reading with no subtraction.
+version 0 (owner's ruling, 2026-12-05). An entry's other landed configurations are the same
+roster entry at other conditions: in the record and in no comparison table. An arm that reads
+TRACE's sample graph is two roster entries (owner's ruling, 2026-12-17), each with a target of
+its own: the reading *upstream-closure* with no subtraction for `rca/<arm>`, and *source* with
+no subtraction for `rca/<arm>/source`.
 
 **tau** (earlier harness). The threshold of the frozen cut, applied strictly: an edge is kept
 when its score is above it. This harness says *cut*.
@@ -1415,6 +1446,14 @@ table.
 **upstream closure** (method: TRACE). From a failed position of a trace, every position
 reachable by following parents in the sample graph. The rule that credits the services found
 there.
+
+**upstream-closure** (method: TRACE). The reading that credits the services upstream of a
+failed position and that position's own service: the *upstream closure* with its starting
+point. The earlier harness's `hop0`. It is the reading of the roster entry `rca/<arm>`.
+
+**upstream-only** (method: TRACE). The reading that credits the services upstream of a failed
+position and not that position's own. The earlier harness's `hop1`. It is *not migrated*
+(owner's ruling, 2026-12-17): no entry is at it, and no carried score holds a row of it.
 
 ## V
 

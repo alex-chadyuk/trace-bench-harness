@@ -46,8 +46,8 @@ def test_a_published_arms_entries_are_written_and_every_count_is_zero(earlier):
     earlier.rootcause()
     report = earlier.dry_run("a")
     assert _counts(report) == dict.fromkeys(report["checks"], 0)
-    # one check is not built for this family, and the dry run says so and does not pass
-    assert report["not_run_yet"] == [dryrun.ROOT_CAUSE_TABLES] and report["passes"] is False
+    # every check is built for this family: its table holds no row that waits
+    assert report["not_run_yet"] == [] and report["passes"] is True
     assert (report["cells"], report["configurations"], report["entries"]) == (11, 5, 15)
     assert report["score_files"] == {
         "in the tag": 31,
@@ -302,8 +302,13 @@ def test_a_file_that_is_not_what_a_record_states_is_not_walked(earlier, file, ch
     with pytest.raises(entries.NotImported, match=fault):
         _entry(earlier, seed=2)
     report = earlier.dry_run("a")
-    # counted, and its score file listed as not imported with the reason
-    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {"not walked": 1}
+    # counted, and its score file listed as not imported with the reason. The earlier table's
+    # row of the arm then has four entries for its five seeds: the row is counted, and its
+    # pooled file, which nothing gives back
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {
+        "not walked": 1,
+        "table parity of root cause": 2,
+    }
     assert report["entries"] == 14
     assert fault in report["checks"]["not walked"]["examples"][0]
     listed = json.loads((earlier.tmp / "out-a" / dryrun.NOT_IMPORTED).read_text())["not_imported"]
