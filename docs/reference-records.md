@@ -137,7 +137,11 @@ On 2026-12-18, each as proposed here on 2026-12-17.
 6. **A reference record is superseded, never edited,** as an entry is. A later record for
    the same corpus names the one it replaces by content hash in `supersedes`.
 
-**Still open:** the PRD and the plan have no word for a reference record (Non-Negotiable
-2's *built-in* form, Output 2's comparison tables, the plan's record layout D2). The
-owner asked for the exact wording, each as the current sentence and its replacement, and
-approves it before either file is edited.
+**Still open: the word for a reference record in the PRD and the plan.** This page said on
+2026-12-17 that the PRD's *built-in* form still named a reference row as an adapter and
+that its comparison tables had no reference block. That was out of date: the PRD has said
+since 2026-12-07 that a reference row has no adapter and is no roster entry, and that
+every root-cause table has a reference block. What neither it nor the plan names is the
+record: where a reference row is written, in what form, and that a table reads it from
+there. The owner asked for the exact wording, each as the current sentence and its
+replacement, and approves it before either file is edited.
