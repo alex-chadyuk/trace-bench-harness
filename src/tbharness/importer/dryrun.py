@@ -7,7 +7,8 @@ entry is listed in `not-imported.json` with its reason. Then the checks run, and
 a count that must be zero:
 
     closure          a landed score file of the tag that is in no entry and not listed, or in
-                     more than one place
+                     more than one place. A per-trace score file that holds the rows of two
+                     roster entries of one arm is in both, as `shared scores` holds them to
     not walked       a cell of a family that is written whose records could not be followed
     landing          an entry the record's landing refused
     timing           an entry whose freeze is not earlier than the start of its test read;
@@ -37,6 +38,14 @@ a count that must be zero:
                      counterfactual truth rule that the per-sequence entries do not give
                      back: a seed's value, its cut, or the five-seed summary, compared bit
                      for bit; and a per-sequence entry whose row no such table holds
+    table parity of root cause
+                     a number or a file of the earlier harness's root-cause tables that the
+                     entries do not give back (`pooled`). A row there is one pooled table
+                     over the cases of a rung's corpora; it is made again from the scores
+                     the entries of its seeds carry, in the scoring environment, and
+                     compared bit for bit, and its pooled table must be a file of the
+                     table's folder, by content. A row is matched to entries by what it
+                     states. A group of entries that no table reads is reported, not counted
     re-scoring       a held prediction file that, scored again by the benchmark's scorer in
                      the scoring environment, does not give the landed score exactly; it is
                      asked only where the corpus's truth is held. A per-trace ranking gives
@@ -45,7 +54,8 @@ a count that must be zero:
                      a roster entry in a block of a table (a rung, variant and grain of the
                      main results) whose imported entries are not at one set of conditions,
                      or whose first declaration the record refused. A control declares
-                     conditions like any roster entry
+                     conditions like any roster entry. A cell with fewer than five seeds
+                     is exploratory and declares none (owner's ruling, 2026-12-17)
     shared reads     an entry that shares its test read with an entry of another scenario
                      (a per-sequence result and its cell's type-level result) and does not
                      have exactly one such entry: of that scenario, of its roster entry,
@@ -59,7 +69,17 @@ a count that must be zero:
                      block that compares that rule's truth with the counterfactual replay's.
                      A score file is carried but for the fields the import names as
                      deprecated, each listed in the entry's unscored block (the check
-                     was approved as built by the owner on 2026-12-09)
+                     was approved as built by the owner on 2026-12-09). Since the owner's
+                     ruling of 2026-12-17 also a root-cause entry at the reading that is
+                     not migrated (`upstream-only`), or one whose carried per-trace score
+                     holds a row of that reading
+    shared scores    an entry whose score file is another roster entry's too (per failed
+                     trace, the `source` entry of a sample-graph arm and the arm's first
+                     entry: one run scored every reading into one file) and that does not
+                     have exactly one such entry: of the roster entry the targets table
+                     names, at its coordinates, carrying the same score and the same
+                     prediction, stating every step in the same words, at conditions that
+                     differ in the reading alone, and naming another row of the file
     controls beside methods
                      a control (a baseline that ranks, shown in a reference block beside
                      the methods' block) whose declared benchmarking conditions are not
@@ -78,7 +98,7 @@ a count that must be zero:
 No entry is proposed, and nothing is written under the repository's `record/`, before every
 count is zero.
 
-Four things are reported and are not checks. One is how many entries hold, in their freeze,
+Five things are reported and are not checks. One is how many entries hold, in their freeze,
 a setting whose value at the validation read was another one than the test read's, by
 setting: the earlier harness chose a cut on a smaller sample than its test read used, from
 the second rung up, and the classification lists the settings that may differ so. Another is
@@ -89,15 +109,20 @@ which one states `bin_width_s`, `select` or `cap` and the other does not: the pr
 the other takes no such argument, so there is nothing to compare, and the pair is shown.
 The fourth is every cell of the main results (a roster entry at a rung, variant and grain of
 a scenario) that the import gives fewer than five seeds: such a cell is exploratory by the
-PRD's rule, and has no number in a comparison table. The service graph's cells have four,
-since the corpus their cut was chosen on has no test scoring.
+PRD's rule, declares no benchmarking conditions and has no row in a comparison table
+(owner's ruling, 2026-12-17). The service graph's cells have four, since the corpus their
+cut was chosen on has no test scoring. The fifth is what the root-cause table parity
+found beside its count: how many rows and pooled files the entries gave back, how many are
+of the reading that is not migrated, how many wait for the reference records, and the
+groups of entries that no earlier table reads.
 
 The import sets each roster entry's first benchmarking conditions (PRD, External Surfaces):
 the conditions of its imported main results, one declaration per entry and block, written
 through the record's own door (`record.declared`) under `--out`. Results of a study family
 declare none. A control declares its own, at most one set per entry and block as for any
 entry (owner's ruling, 2026-12-06); its row is kept out of the methods' block by the kind of
-entry it is.
+entry it is. A cell with fewer than five seeds is exploratory and declares none (owner's
+ruling, 2026-12-17): its entries are imported and it is reported, with its count of seeds.
 
 A file a manifest names and the staging store does not hold is listed in `to-fetch.json`,
 with the hash and size the manifest states and the place its test read ran, so that it can
@@ -118,7 +143,7 @@ from ..scenarios import base
 from ..scenarios import structure_population as structure
 from . import entries as writing
 from . import index as indexing
-from . import inventory, reruns, rootcause, sequence
+from . import inventory, pooled, reruns, rootcause, sequence
 from .source import ImportRefused
 
 NOT_IMPORTED = "not-imported.json"
@@ -129,8 +154,8 @@ SAVED_PREDICTIONS = "saved predictions"
 STATED_BY_ONE = "a setting that a control or a method of its block states and the other does not"
 FEWER_SEEDS = "cells of the main results with fewer than five seeds, which are exploratory"
 PUBLISHED_SEEDS = 5  # what the PRD asks of a number in a comparison table
-# A check that is not built for a family that is written: the dry run does not pass with one.
-ROOT_CAUSE_TABLES = "table parity of the root-cause entries"
+# What is not checked yet of a family that is written: the dry run does not pass with it.
+REFERENCE_ROWS = pooled.REFERENCE_ROWS
 SEQUENCE_TABLE_COMMAND = "floorseqtable"  # wrote the earlier per-sequence tables
 TABLES = "tables"
 TABLE_COMMAND = "report"  # the earlier harness's command that wrote a comparison table
@@ -415,7 +440,7 @@ def _build(importing):
         try:
             document, facts = rootcause.entry(importing, row, axis, item, file, by_cell)
         except writing.NotImported as reason:
-            reasons[file.parent.relative_to(importing.exported).as_posix()] = str(reason)
+            reasons[rootcause.cell_of(importing, row, item, file)] = str(reason)
             continue
         written.append((document, facts))
         by_cell[facts["cell"]] = (document, facts)
@@ -470,6 +495,7 @@ def rescoring_differences(written, rescore):
                 continue
             compared.append(f"{facts['cell']}: {scored_object}")
             landed = rootcause.landed_score(document, scored_object)
+            output = rootcause.scored_again(document, scored_object, output)
             if canon.canonical(output) != canon.canonical(landed):
                 differing.append(f"{facts['cell']}: {scored_object}")
     return differing, compared
@@ -577,25 +603,39 @@ def _stage(document, facts, staging, faults, to_fetch):
             )
 
 
+def _block(document):
+    """The block of a table an entry of the main results stands in."""
+    where = document["coordinates"]
+    return declared.Block(
+        where["scenario"],
+        where["benchmark"],
+        where["rung"],
+        where["variant"],
+        document["conditions"]["grain"],
+        where["entry"],
+    )
+
+
+def exploratory_blocks(written):
+    """The cells of the main results with fewer than five seeds, over the written entries
+    `[(document, facts)]`: `{the cell's block: its count of seeds}`. Every written entry
+    counts, landed or not, so that a file missing from the staging store does not make a
+    cell exploratory."""
+    seeds = {}
+    for document, facts in written:
+        if facts["main_results"]:
+            seeds.setdefault(_block(document), set()).add(document["coordinates"]["seed"])
+    return {block: len(found) for block, found in seeds.items() if len(found) < PUBLISHED_SEEDS}
+
+
 def fewer_seeds(written):
     """The cells of the main results with fewer than five seeds, each named with its count,
     over the written entries `[(document, facts)]`."""
-    cells = {}
-    for document, facts in written:
-        if not facts["main_results"]:
-            continue
-        where = document["coordinates"]
-        key = (
-            where["scenario"],
-            f"{where['rung']}/{where['variant']}",
-            f"{where['entry']}/{document['conditions']['grain']}",
-        )
-        cells.setdefault(key, set()).add(where["seed"])
-    return [
-        f"{scenario}: {corpora}: {cell}: {len(seeds)} seeds"
-        for (scenario, corpora, cell), seeds in sorted(cells.items())
-        if len(seeds) < PUBLISHED_SEEDS
-    ]
+    return sorted(
+        f"{block.scenario}: {block.rung}/{block.variant}: {block.entry}/{block.grain}: "
+        f"{count} seeds"
+        for block, count in exploratory_blocks(written).items()
+    )
 
 
 def _saved(written):
@@ -609,6 +649,8 @@ def _saved(written):
         "by_rung": {},
     }
     for document, facts in written:
+        if "shares_score" in facts:
+            continue  # its prediction is the file of the entry it shares its score with
         rung = found["by_rung"].setdefault(
             document["coordinates"]["rung"], {"files": 0, "bytes": 0, "bytes_compressed": 0}
         )
@@ -624,9 +666,10 @@ def _saved(written):
     return found
 
 
-def run(importing, out, staging, now, rescore):
+def run(importing, out, staging, now, rescore, pool):
     """Write the whole import under the new folder `out` and check it. Returns the report.
-    `rescore` scores a held prediction file again (see `rescoring_differences`)."""
+    `rescore` scores a held prediction file again (see `rescoring_differences`), and `pool`
+    pools carried scores as the earlier root-cause tables did (see `pooled.differences`)."""
     out = Path(out)
     if out.exists():
         raise ImportRefused(f"{out} already exists; a dry run writes to a new folder")
@@ -676,9 +719,16 @@ def run(importing, out, staging, now, rescore):
             unaccounted.append(path)
         else:
             listed.setdefault(reason, []).append(path)
-    twice = [path for path, cells in sources.items() if len(cells) > 1]
+    # a score file is in one entry, or in the two that `shared scores` bears out
+    faults, sharing, shared = rootcause.shared_score_faults(written)
+    twice = [
+        path
+        for path, cells in sources.items()
+        if len(cells) > 1 and shared.get(path) != sorted(cells)
+    ]
     stray = [path for path in sources if path not in scores]
     check("closure", unaccounted + twice + stray, len(scores))
+    check("shared scores", faults, sharing)
 
     check(
         "timing",
@@ -720,19 +770,13 @@ def run(importing, out, staging, now, rescore):
         len(groups),
     )
     # the first benchmarking conditions: one declaration per roster entry and block
+    # a cell with fewer than five seeds is exploratory and declares none
     blocks, undeclared, declarations, declared_conditions = {}, [], [], {}
+    too_few_seeds = exploratory_blocks(written)
     for _, document, facts in landed:
-        if not facts["main_results"]:
+        if not facts["main_results"] or _block(document) in too_few_seeds:
             continue
-        where = document["coordinates"]
-        block = declared.Block(
-            where["scenario"],
-            where["benchmark"],
-            where["rung"],
-            where["variant"],
-            document["conditions"]["grain"],
-            where["entry"],
-        )
+        block = _block(document)
         blocks.setdefault(block, {})[document["conditions_digest"]] = document["conditions"]
     declared_by = {
         "import": {
@@ -790,7 +834,7 @@ def run(importing, out, staging, now, rescore):
         if (differs := cut_differs(document, facts["held"])) is not None
     ]
     check("cut parity", [cell for cell, differs in compared if differs], len(compared))
-    # the earlier tables of the structure tree; the root-cause tables are not read yet
+    # the earlier tables of the structure tree
     of_structure = [
         (document, facts)
         for document, facts in written
@@ -798,10 +842,12 @@ def run(importing, out, staging, now, rescore):
     ]
     differing, numbers = table_differences(importing, of_structure)
     check("table parity", differing, numbers)
-    scenarios = {document["coordinates"]["scenario"] for document, _ in written}
-    not_run_yet = [ROOT_CAUSE_TABLES] if scenarios & set(rootcause.SCENARIOS.values()) else []
     differing, numbers = sequence_table_differences(importing, written)
     check("table parity per sequence", differing, numbers)
+    # the earlier root-cause tables: pooled tables, made again from the entries' scores
+    differing, numbers, root_cause_tables, waiting = pooled.differences(importing, written, pool)
+    check(pooled.CHECK, differing, numbers)
+    not_run_yet = [REFERENCE_ROWS] if waiting else []
     # a landed cell is the structure tree's; a landed configuration the root-cause tree's;
     # a per-sequence score is a file of its own under a cell
     of_root_cause = f"{importing.source.trees[rootcause.TREE]}/"
@@ -812,7 +858,12 @@ def run(importing, out, staging, now, rescore):
     configurations += sum(cell.startswith(of_root_cause) for cell in cell_reasons)
     faults, shared = sequence.shared_read_faults(written)
     check("shared reads", faults, shared)
-    check("deprecated fields", sequence.deprecated_faults(written), len(written))
+    check(
+        "deprecated fields",
+        sequence.deprecated_faults(written)
+        + rootcause.not_migrated_faults(written, importing.targets_table),
+        len(written),
+    )
     differing, rescored = rescoring_differences(written, rescore)
     check("re-scoring", differing, len(rescored))
     not_shown, files = rerun_files_not_shown(written, dict(compared), rescored, differing)
@@ -861,6 +912,7 @@ def run(importing, out, staging, now, rescore):
             SAVED_PREDICTIONS: _saved(written),
             STATED_BY_ONE: {"pairs": len(stated_by_one), "examples": stated_by_one[:EXAMPLES]},
             FEWER_SEEDS: {"cells": len(exploratory), "examples": exploratory[:EXAMPLES]},
+            pooled.REPORTED: root_cause_tables,
         },
         "not_run_yet": not_run_yet,
         "passes": all(c["count"] == 0 for c in checks.values()) and not not_run_yet,

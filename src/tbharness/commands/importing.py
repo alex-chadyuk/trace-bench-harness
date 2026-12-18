@@ -1,5 +1,6 @@
 """`tbh import`: the import of the earlier harness's landed results."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -73,6 +74,7 @@ def _rescorer(args):
     view. A corpus fetched for one scenario holds a part of the
     other's folders, so the file is asked for and not its folder."""
     work = args.out / "rescored"
+    scored = {}  # a prediction that two entries hold is scored once
 
     def rescore(document, scored_object, file):
         where = document["coordinates"]
@@ -87,6 +89,10 @@ def _rescorer(args):
             name, arguments = structure.call(
                 scored_object, file.name, document["conditions"]["grain"]
             )
+        once = (str(truth), where["scenario"], name, json.dumps(arguments, sort_keys=True))
+        once += (str(file),)
+        if once in scored:
+            return json.loads(scored[once])
         folder = work / file.parent.name / where["rung"] / f"seed={where['seed']}"
         folder.mkdir(parents=True, exist_ok=True)
         given = folder / f"{file.stem}.args.json"
@@ -101,9 +107,48 @@ def _rescorer(args):
             given,
             folder / f"{file.stem}.score.json",
         )
+        scored[once] = json.dumps(result["output"])
         return result["output"]
 
     return rescore
+
+
+def _pooler(args):
+    """Pools groups of carried scores as the earlier root-cause tables did, by a call of
+    the scenario's scoring program in its scoring environment. Each score is written to a
+    file named by its hash, the call is given the groups as lists of those names, and no
+    truth: the folder it is told to read truth from is empty."""
+    work = args.out / "pooled"
+    calls = []
+
+    def pool(benchmark, scenario, name, groups, more):
+        for folder in ("scores", "no-truth"):
+            (work / folder).mkdir(parents=True, exist_ok=True)
+        named = {}
+        for group, scores in groups.items():
+            named[group] = []
+            for score in scores:
+                data = json.dumps(score, sort_keys=True).encode()
+                file = hashlib.sha256(data).hexdigest() + ".json"
+                if not (work / "scores" / file).exists():
+                    (work / "scores" / file).write_bytes(data)
+                named[group].append(file)
+        calls.append(name)
+        given = work / f"call-{len(calls)}.args.json"
+        given.write_text(json.dumps({"groups": named, **more}, sort_keys=True), encoding="utf-8")
+        result = call.score(
+            args.root,
+            pins.pin(args.root, benchmark),
+            scenario,
+            name,
+            work / "scores",
+            work / "no-truth",
+            given,
+            work / f"call-{len(calls)}.pooled.json",
+        )
+        return result["output"]
+
+    return pool
 
 
 def _run_dry_run(args):
@@ -124,7 +169,7 @@ def _run_dry_run(args):
         staging = objectstore.ObjectArea(args.staging, args.out / "staged")
     else:
         staging = local.FolderStore(Path(args.staging))
-    report = dryrun.run(importing, args.out, staging, args.now, _rescorer(args))
+    report = dryrun.run(importing, args.out, staging, args.now, _rescorer(args), _pooler(args))
     print(
         f"{report['cells']} landed cells, {report['per_sequence_scores']} per-sequence scores "
         f"under the scenario's truth rule and {report['configurations']} landed root-cause "
@@ -222,7 +267,8 @@ def register(commands):
             "own landing, with not-imported.json and report.json beside them, and prints one "
             "count per check. Every count must be zero before an entry is proposed; the "
             "exit status is 1 until then. Nothing is written into the repository. Held "
-            "prediction files are scored again where --truth holds their corpus, so the "
+            "prediction files are scored again where --truth holds their corpus, and the "
+            "earlier root-cause tables are pooled again from the entries' scores, so the "
             "host that runs this holds truth and has built the scoring environment of each "
             "scenario."
         ),

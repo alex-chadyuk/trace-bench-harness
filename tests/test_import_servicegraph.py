@@ -202,7 +202,8 @@ def test_the_service_graph_entries_are_written_and_every_count_is_zero(earlier):
     service_graph(earlier)
     report = earlier.dry_run("a")
     assert _counts(report) == dict.fromkeys(report["checks"], 0)
-    assert report["not_run_yet"] == [dryrun.ROOT_CAUSE_TABLES]
+    # the deployment topology's row beside the graph's waits for the reference records
+    assert report["not_run_yet"] == [dryrun.REFERENCE_ROWS] and report["passes"] is False
     # five at the case level, four test scorings and one validation scoring
     assert report["configurations"] == 10 and report["entries"] == 10 + 5 + 4
     assert report["checks"]["not walked"]["of"] == 10 + 5 + 4
@@ -215,12 +216,14 @@ def test_the_service_graph_entries_are_written_and_every_count_is_zero(earlier):
     # the validation scoring is listed, with its reason, and is no fault
     listed = json.loads((out / dryrun.NOT_IMPORTED).read_text())["not_imported"]
     assert (rootcause.VALIDATION_SCORING, 1) in [(i["reason"], i["count"]) for i in listed]
-    # the entry's first benchmarking conditions are those of its case-level entry
+    # a cell of four seeds is exploratory: it declares no benchmarking conditions, so it
+    # has no row in a comparison table, and the dry run says so (owner's ruling,
+    # 2026-12-17). Its case-level entry, with five seeds, declares its own
     block = declared.Block("rootcause-servicegraph", "0.3.0", "xs", "latent", "time-series", ENTRY)
-    _, stated = declared.current(out, block)
+    assert declared.current(out, block) is None
     other = declared.Block("rootcause-case", "0.3.0", "xs", "latent", "time-series", ENTRY)
-    assert stated["conditions"] == declared.current(out, other)[1]["conditions"]
-    # a cell of four seeds is exploratory, and the dry run says so
+    assert declared.current(out, other)[1]["conditions"]["grain"] == "time-series"
+    assert not (out / "record" / "_declared" / "rootcause-servicegraph").exists()
     assert report["reported"][dryrun.FEWER_SEEDS] == {
         "cells": 1,
         "examples": [f"rootcause-servicegraph: xs/latent: {ENTRY}/time-series: 4 seeds"],
