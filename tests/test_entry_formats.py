@@ -188,7 +188,59 @@ def test_the_recorded_times_are_kept_and_not_compared(one):
     """For a result this harness ran the link by content is the check: a freeze whose recorded
     time is later than the test read's start is not refused (two hosts, two clocks)."""
     one["freeze"]["time"] = "2026-12-01T23:59:59Z"
+    _restate_the_freeze(one)
     assert formats.read(one, "the entry").freeze["time"] == "2026-12-01T23:59:59Z"
+
+
+def _restate_the_freeze(document):
+    """Make the freeze step and the step that scores test name the entry's freeze as it
+    stands: a freeze is named by its content."""
+    data = canon.canonical(document["freeze"])
+    named = {"hash": canon.content_hash(data), "bytes": len(data)}
+    document["steps"][2]["wrote"][1].update(named)
+    document["steps"][4]["read"][1].update(named)
+
+
+def test_an_entry_that_chose_only_its_cut_is_scored_from_its_freeze(one):
+    """Scenario 11, the second link (owner's ruling of 2026-12-09; the PRD's sentence was
+    authorised on 2026-12-17). Where only the cut is chosen the freeze is ordered against
+    test scoring: the step that scored test names the freeze by content hash, and the
+    freeze names nothing of the test read."""
+    assert one["freeze"]["cut"] is not None and one["freeze"]["chosen_settings"]["chosen"] == {}
+    formats.read(one, "the entry")
+    # a freeze that is not the one the scoring step names
+    other = copy.deepcopy(one)
+    other["freeze"]["cut"]["value"] = 0.5
+    with pytest.raises(EntryRefused, match="an entry that chose only its cut is scored from"):
+        formats.read(other, "the entry")
+    # a scoring step that names no freeze at all
+    other = copy.deepcopy(one)
+    other["steps"][4]["read"].pop(1)
+    other["steps"][2]["wrote"].pop(1)
+    with pytest.raises(EntryRefused, match="names the freeze by no hash"):
+        formats.read(other, "the entry")
+    # a freeze that was chosen on something no step wrote as a validation prediction: here,
+    # on the ranking the test read wrote
+    other = copy.deepcopy(one)
+    other["freeze"]["chosen_on"]["predictions"] = [other["steps"][3]["wrote"][0]["hash"]]
+    _restate_the_freeze(other)
+    with pytest.raises(EntryRefused, match="a freeze names nothing of the test read"):
+        formats.read(other, "the entry")
+    # the order of the two steps in the chain is not what is held: the test read may come
+    # before the freeze, as it does on the hosts
+    moved = copy.deepcopy(one)
+    settings = moved["steps"][2]["wrote"][0]
+    own = {**moved["steps"][0], "step": "chosen-settings", "read": [], "wrote": [settings]}
+    moved["steps"][3]["read"][1]["from_step"] = "chosen-settings"
+    moved["steps"] = [
+        moved["steps"][0],
+        own,
+        moved["steps"][3],
+        moved["steps"][1],
+        moved["steps"][2],
+        moved["steps"][4],
+    ]
+    formats.read(moved, "the entry")
 
 
 def test_a_test_read_carries_a_freeze_and_a_validation_read_none(one):

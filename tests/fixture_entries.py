@@ -115,10 +115,26 @@ def format_1(staging_root, coordinates=None, entry_conditions=None, f1=0.25, sup
     }
 
     views = _file("views", b"the method-readable views")
-    val_scores = _file("scores:val", b"validation scores")
+    val_scores = _file("validation:type-level-ranking", b"validation scores")
     sweep = _file("sweep-table", b"the validation sweep table")
     settings_file = _file("chosen-settings", canon.canonical(chosen_settings))
-    freeze_file = _file("freeze", b"the freeze")
+    # the entry chose only its cut: its freeze names validation alone, and the step that
+    # scores test names the freeze by its hash
+    frozen = {
+        "chosen_settings": chosen_settings,
+        "chosen_settings_hash": settings_file["hash"],
+        "cut": {"rule": "arg-max directed F1, strict score > tau", "value": 0.0},
+        "chosen_on": {
+            "sweep_table": sweep["hash"],
+            "predictions": [val_scores["hash"]],
+            "scores": [sweep["hash"]],
+        },
+        "harness_commit": "1" * 40,
+        "scorer_commit": "0" * 40,
+        "plan_hash": PLAN_HASH,
+        "time": "2026-12-01T10:08:30Z",
+    }
+    freeze_file = _file("freeze", canon.canonical(frozen))
     ranking_file = {
         "role": "prediction:type-level-ranking",
         "hash": staged["ranking.json"][0],
@@ -145,7 +161,7 @@ def format_1(staging_root, coordinates=None, entry_conditions=None, f1=0.25, sup
         _step(
             "val-score",
             "truth",
-            [_read("scores:val", "val-predict", val_scores)],
+            [_read("validation:type-level-ranking", "val-predict", val_scores)],
             [sweep],
             "2026-12-01T10:06:00Z",
             "2026-12-01T10:07:00Z",
@@ -193,20 +209,7 @@ def format_1(staging_root, coordinates=None, entry_conditions=None, f1=0.25, sup
             "corpus_manifest_hash": canon.content_hash(b"the corpus manifest"),
         },
         "plan": {"path": "plans/2026-12-01-floors.toml", "hash": PLAN_HASH},
-        "freeze": {
-            "chosen_settings": chosen_settings,
-            "chosen_settings_hash": settings_file["hash"],
-            "cut": {"rule": "arg-max directed F1, strict score > tau", "value": 0.0},
-            "chosen_on": {
-                "sweep_table": sweep["hash"],
-                "predictions": [val_scores["hash"]],
-                "scores": [sweep["hash"]],
-            },
-            "harness_commit": "1" * 40,
-            "scorer_commit": "0" * 40,
-            "plan_hash": PLAN_HASH,
-            "time": "2026-12-01T10:08:30Z",
-        },
+        "freeze": frozen,
         "test_read_started": "2026-12-01T10:10:00Z",
         "budget": {
             "planned": {"amount": 1.0, "unit": "hours"},

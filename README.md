@@ -106,8 +106,10 @@ A result is planned before it is run: a dated plan under `plans/` states what wi
 the rule for every choice made on validation. `tbh describe` turns a plan into what each host
 of the run must provide and do, numbered and never named; `tbh job exec` carries out one
 host's part; the hosts pass files through a transfer store by content hash; and the truth
-host writes the proposed entry. `docs/chain.md` follows a result from its plan to its
-landing.
+host writes the proposed entry. Where a setting is chosen on validation the method host
+waits for it before it reads test; where only the cut is chosen it waits for nothing, and
+the freeze is written before test is scored. `docs/chain.md` follows a result from its plan
+to its landing.
 
 ```
 tbh plan resolve --root . --plan plans/<plan>.toml

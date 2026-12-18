@@ -97,13 +97,59 @@ def test_it_states_every_command_setting_cap_and_input_and_names_no_location(doc
         {"corpus": "someone/bench:instances/xs/latent/seed=1", "tier": "prior"},
     ]
     assert {item["tier"] for item in truth["inputs"]} == {"truth"}
-    wait = _step(document, 1, "wait")
-    assert (wait["area"], wait["longest_minutes"], wait["poll_seconds"]) == ("to-method", 1, 1)
+    # every point of this plan chooses only its cut: its method host waits for nothing
+    assert not [s for s in method["steps"] if s["kind"] == "wait"]
 
     text = canon.canonical_text(document)
     assert "://" not in text and "replica" not in text and "/Users/" not in text
     assert describe.run_id(document) == describe.run_id(json.loads(text))
     assert describe.run_id(document).startswith("run-")
+
+
+def test_an_entry_that_chooses_only_its_cut_reads_test_without_waiting(document, tmp_path):
+    """Owner's ruling of 2026-12-09, built on the owner's word of 2026-12-17: where the plan
+    sweeps no setting and states a rule for the cut, nothing chosen reaches the method
+    process, so the freeze is ordered against test scoring. The method host writes the
+    chosen settings itself and reads test; the truth host publishes nothing to it."""
+    method, truth = document["hosts"]
+    assert {point["freeze_before"] for point in document["points"].values()} == {"test-scoring"}
+    kinds = [step["kind"] for step in method["steps"]]
+    assert kinds.count("write-chosen-settings") == 3 and "wait" not in kinds
+    for point in document["points"]:
+        own = [s["name"] for s in method["steps"] if s["point"] == point]
+        assert own == [
+            "val-predict",
+            "send-validation",
+            "chosen-settings",
+            "test-read",
+            "send-test",
+        ]
+        sent = next(s for s in method["steps"] if s["step"] == f"{point}/send-test")
+        assert sent["of"] == ["chosen-settings", "test-read"]
+    frozen = [s for s in truth["steps"] if s["kind"] == "freeze"]
+    assert len(frozen) == 3 and {s["publishes"] for s in frozen} == {None}
+    # on the truth host the freeze of every point still precedes the scoring of its test
+    names = [s["step"] for s in truth["steps"]]
+    for point in document["points"]:
+        assert names.index(f"{point}/freeze") < names.index(f"{point}/test-score")
+
+    # an entry that sweeps a setting waits for the truth host, as before
+    root, path = checkout(tmp_path / "swept", plan_entry(sweep={"max_len": [2, 64]}))
+    swept = describe.describe(root, plans.resolve(root, plans.load(root, path)))
+    (point,) = swept["points"].values()
+    assert point["freeze_before"] == "test-read"
+    wait = _step(swept, 1, "wait")
+    assert (wait["area"], wait["longest_minutes"], wait["poll_seconds"]) == ("to-method", 1, 1)
+    assert not [s for s in swept["hosts"][0]["steps"] if s["kind"] == "write-chosen-settings"]
+    (frozen,) = [s for s in swept["hosts"][1]["steps"] if s["kind"] == "freeze"]
+    assert frozen["publishes"] == f"{frozen['point']}/chosen-settings"
+
+    # and so does every entry of a plan that requires committed freezes, this kind included
+    root, path = checkout(tmp_path / "committed", plan_entry(), committed="true")
+    committed = describe.describe(root, plans.resolve(root, plans.load(root, path)))
+    (point,) = committed["points"].values()
+    assert point["freeze_before"] == "test-read" and point["sweep"] == {}
+    assert [s["kind"] for s in committed["hosts"][2]["steps"]][0] == "wait"
 
 
 def test_every_method_command_states_the_seed_of_the_corpus_it_reads(document):

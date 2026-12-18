@@ -26,8 +26,9 @@ from fixture_chain import (
 )
 from fixture_corpus import CORPUS
 
-from tbharness import canon, cli, describe, freeze, job, launch, manifest
+from tbharness import canon, cli, describe, freeze, job, launch, manifest, scenarios
 from tbharness import plan as plans
+from tbharness.bench import call as bench_call
 from tbharness.corpus.fetch import TruthRefused
 from tbharness.isolate import build
 from tbharness.isolate.docker import Exit
@@ -102,12 +103,55 @@ def _outcomes(report):
     return {step["step"].rsplit("/", 1)[-1]: step["outcome"] for step in report["steps"]}
 
 
-def test_route_a_runs_end_to_end_and_its_entry_passes_the_chain_check_and_lands(lab):
-    one = lab()
+SWEPT = {"max_len": [2, 64]}  # a setting swept on validation: the chosen settings cross
+
+
+def test_a_swept_setting_makes_the_method_host_wait_for_its_chosen_settings(lab):
+    """Route A where a setting is chosen: the method host reads validation and waits; the
+    truth host scores, freezes and publishes the chosen settings; the method host reads
+    test with them. The freeze is ordered against the test read."""
+    one = lab(plan_entry(sweep=SWEPT))
     one.describe()
     first, second, third, fourth = one.run_both()
     assert first["ended"] == job.WAITING and "wait-chosen-settings" in _outcomes(first)
-    assert second["ended"] == job.WAITING and _outcomes(second)["freeze"].startswith("frozen")
+    assert second["ended"] == job.WAITING and _outcomes(second)["freeze"] == (
+        "frozen, and the chosen settings published"
+    )
+    assert third["ended"] == job.COMPLETE
+    assert _outcomes(third)["val-predict-0"].startswith("skipped")
+    assert fourth["ended"] == job.COMPLETE
+    entry, staging = one.entry()
+    steps = entry["steps"]
+    assert [(step["step"], step["side"]) for step in steps] == [
+        ("val-predict-0", "method"),
+        ("val-predict-1", "method"),
+        ("val-score", "truth"),
+        ("freeze", "truth"),
+        ("test-read", "method"),
+        ("test-score", "truth"),
+    ]
+    frozen = entry["freeze"]
+    assert sorted(frozen["chosen_settings"]["chosen"]) == ["max_len"]
+    given = [item for item in steps[4]["read"] if item["role"] == "chosen-settings"]
+    assert [(i["from_step"], i["hash"]) for i in given] == [
+        ("freeze", frozen["chosen_settings_hash"])
+    ]
+    assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)[1]
+
+
+def test_an_entry_that_chooses_only_its_cut_runs_straight_through_and_lands(lab):
+    """The floors of the first day sweep nothing: the one thing chosen on validation is
+    the cut, which the score step applies. The method host reads validation and test
+    without waiting, and the truth host writes the freeze before it scores test (owner's
+    ruling of 2026-12-09, built on the owner's word of 2026-12-17)."""
+    one = lab()
+    one.describe()
+    first, second, third, fourth = one.run_both()
+    assert first["ended"] == job.COMPLETE and "wait-chosen-settings" not in _outcomes(first)
+    assert _outcomes(first)["chosen-settings"] == "done"
+    assert second["ended"] == job.COMPLETE and _outcomes(second)["freeze"] == "frozen"
+    # nothing crossed to the method host
+    assert _objects(one, rendezvous.TO_METHOD) == []
     assert third["ended"] == job.COMPLETE and _outcomes(third)["val-predict"].startswith("skipped")
     assert fourth["ended"] == job.COMPLETE
 
@@ -115,16 +159,21 @@ def test_route_a_runs_end_to_end_and_its_entry_passes_the_chain_check_and_lands(
     steps = entry["steps"]
     assert [step["step"] for step in steps] == [
         "val-predict",
+        "chosen-settings",
         "val-score",
         "freeze",
         "test-read",
         "test-score",
     ]
-    assert [step["side"] for step in steps] == ["method", "truth", "truth", "method", "truth"]
+    sides = [step["side"] for step in steps]
+    assert sides == ["method", "method", "truth", "truth", "method", "truth"]
     manifest.check_steps(steps, "steps")
-    method, truth = {s["host"]["id"] for s in steps[::3]}, {s["host"]["id"] for s in steps[1::3]}
-    assert len(method) == 1 and len(truth | {steps[2]["host"]["id"]}) == 1 and method != truth
-    assert steps[0]["host"]["place"] == METHOD_PLACE and steps[1]["host"]["place"] == TRUTH_PLACE
+    method = {s["host"]["id"] for s in steps if s["side"] == "method"}
+    truth = {s["host"]["id"] for s in steps if s["side"] == "truth"}
+    assert len(method) == 1 and len(truth) == 1 and method != truth
+    assert steps[0]["host"]["place"] == METHOD_PLACE and steps[2]["host"]["place"] == TRUTH_PLACE
+    assert steps[1]["isolation"] is None
+    assert steps[1]["program"]["name"] == "tbharness:write-chosen-settings"
     assert not any(step["host"]["holds_truth"] for step in steps if step["side"] == "method")
     assert not any(step["host"]["ran_method"] for step in steps if step["side"] == "truth")
 
@@ -133,11 +182,20 @@ def test_route_a_runs_end_to_end_and_its_entry_passes_the_chain_check_and_lands(
     frozen = entry["freeze"]
     assert frozen["cut"] == {"rule": "strictly-above", "value": 0.4}
     assert frozen["chosen_settings"]["chosen"] == {}
-    given = [item for item in steps[3]["read"] if item["role"] == "chosen-settings"]
+    # the first link: the test read names the chosen settings the method host wrote, and
+    # the freeze, written later on the truth host, names the same settings by their hash
+    given = [item for item in steps[4]["read"] if item["role"] == "chosen-settings"]
     assert [(i["from_step"], i["hash"]) for i in given] == [
-        ("freeze", frozen["chosen_settings_hash"])
+        ("chosen-settings", frozen["chosen_settings_hash"])
     ]
-    assert entry["test_read_started"] == steps[3]["started"]
+    # the second link: the step that scored test names the freeze by its content hash, and
+    # the freeze was chosen on the validation read alone
+    named = [item for item in steps[5]["read"] if item["role"] == "freeze"]
+    assert [(i["from_step"], i["hash"]) for i in named] == [("freeze", canon.hash_of(frozen))]
+    assert frozen["chosen_on"]["predictions"] == [
+        w["hash"] for w in steps[0]["wrote"] if w["role"].startswith("validation:")
+    ]
+    assert entry["test_read_started"] == steps[4]["started"]
     assert entry["scores"]["type-level"]["output"]["directed"]["f1"] == 0.5
     assert sorted(entry["predictions"]) == ["type-level", "type-level-ranking"]
 
@@ -260,7 +318,7 @@ def _objects(one, area):
 
 
 def test_a_tampered_chosen_settings_file_is_refused_by_its_hash(lab):
-    one = lab()
+    one = lab(plan_entry(sweep=SWEPT))
     one.describe()
     one.run("m", 1, METHOD_PLACE)
     one.run("s", 2, TRUTH_PLACE)
@@ -271,7 +329,7 @@ def test_a_tampered_chosen_settings_file_is_refused_by_its_hash(lab):
     with pytest.raises(rendezvous.RendezvousRefused, match="chosen-settings.json: the file"):
         one.run("m", 1, METHOD_PLACE)
     m, _, _ = one.host("m")
-    assert len(m.runtime.ran) == 1  # validation only: no test read was started
+    assert len(m.runtime.ran) == 2  # the two validation reads: no test read was started
 
 
 def test_a_file_that_does_not_match_its_manifests_hash_refuses_the_step_that_reads_it(lab):
@@ -293,25 +351,25 @@ def test_a_wait_that_passes_its_cap_ends_cleanly_and_the_run_resumes_on_another_
     """A method host that is alone waits out its cap and ends without a fault. A second
     method host, with marks of its own and nothing of the first's on its disk, is given the
     same number and reads test: the split form, from the store alone."""
-    one = lab()
+    one = lab(plan_entry(sweep=SWEPT))
     one.describe()
     waited = one.run("m", 1, METHOD_PLACE)
     assert waited["ended"] == job.WAITING
     assert _outcomes(waited)["wait-chosen-settings"].startswith("ended: nothing was announced")
     m, _, _ = one.host("m")
-    assert m.clock() >= 60 and len(m.runtime.ran) == 1
+    assert m.clock() >= 60 and len(m.runtime.ran) == 2
     one.run("s", 2, TRUTH_PLACE)
 
     resumed = one.run("m2", 1, "replica:method-2")
     assert resumed["ended"] == job.COMPLETE
-    assert _outcomes(resumed)["val-predict"] == "skipped: its outputs were sent on before"
+    assert _outcomes(resumed)["val-predict-0"] == "skipped: its outputs were sent on before"
     assert _outcomes(resumed)["send-validation"] == "sent before"
     m2, _, _ = one.host("m2")
     assert len(m2.runtime.ran) == 1 and "test" in m2.runtime.ran[0]
     assert one.run("s", 2, TRUTH_PLACE)["ended"] == job.COMPLETE
     entry, _ = one.entry()
     places = [step["host"]["place"] for step in entry["steps"] if step["side"] == "method"]
-    assert places == [METHOD_PLACE, "replica:method-2"]
+    assert places == [METHOD_PLACE, METHOD_PLACE, "replica:method-2"]
     f1.check(_receipted(entry), "the entry")
 
 
@@ -324,13 +382,27 @@ def _receipted(entry):
 
 
 def test_a_plan_that_splits_its_method_work_describes_three_hosts(lab):
-    one = lab(method_hosts="split")
+    one = lab(plan_entry(sweep=SWEPT), method_hosts="split")
     document = one.describe()
     assert [host["side"] for host in document["hosts"]] == ["method", "truth", "method"]
     kinds = [[step["kind"] for step in host["steps"]] for host in document["hosts"]]
-    assert kinds[0] == ["predict", "send"] and kinds[2] == ["wait", "predict", "send"]
+    assert kinds[0] == ["predict", "predict", "send"] and kinds[2] == ["wait", "predict", "send"]
     assert one.run("m", 1, METHOD_PLACE)["ended"] == job.COMPLETE  # it waits for nobody
     one.run("s", 2, TRUTH_PLACE)
+    assert one.run("m3", 3, "replica:method-3")["ended"] == job.COMPLETE
+    assert one.run("s", 2, TRUTH_PLACE)["ended"] == job.COMPLETE
+    assert one.entry()[0]["scores"]["type-level"]["output"]["directed"]["f1"] == 0.5
+
+
+def test_a_split_plan_of_an_entry_that_chooses_only_its_cut_makes_no_host_wait_for_truth(lab):
+    """The third host writes the chosen settings itself and reads test, before the truth
+    host has done anything."""
+    one = lab(method_hosts="split")
+    document = one.describe()
+    kinds = [[step["kind"] for step in host["steps"]] for host in document["hosts"]]
+    assert kinds[0] == ["predict", "send"]
+    assert kinds[2] == ["write-chosen-settings", "predict", "send"]
+    assert one.run("m", 1, METHOD_PLACE)["ended"] == job.COMPLETE
     assert one.run("m3", 3, "replica:method-3")["ended"] == job.COMPLETE
     assert one.run("s", 2, TRUTH_PLACE)["ended"] == job.COMPLETE
     assert one.entry()[0]["scores"]["type-level"]["output"]["directed"]["f1"] == 0.5
@@ -351,8 +423,10 @@ def test_a_test_read_stopped_at_a_cap_is_recorded_as_not_run_with_its_reason(lab
     m, _, _ = one.host("m")
     m.runtime.fail = _stopped_on("test")
     reports = one.run_both()
-    assert _outcomes(reports[2])["test-read"] == "not run: test-read was stopped at its time cap"
-    assert _outcomes(reports[3])["test-score"].startswith("recorded as not run")
+    assert _outcomes(reports[0])["test-read"] == "not run: test-read was stopped at its time cap"
+    # the truth host still scores validation and writes the freeze
+    assert _outcomes(reports[1])["freeze"] == "frozen"
+    assert _outcomes(reports[1])["test-score"].startswith("recorded as not run")
     entry, staging = one.entry()
     assert entry["coordinates"]["split"] == "test"
     assert entry["scores"] == {
@@ -399,6 +473,147 @@ def test_a_validation_read_that_fails_is_recorded_as_not_run_and_no_test_is_read
     assert len(m.runtime.ran) == 1
 
 
+def test_test_is_not_scored_before_its_freeze_is_written(lab):
+    """Where only the cut is chosen the test read reaches the truth host before any freeze
+    exists. The step that scores test reads the cut from the freeze and from nothing else:
+    asked before the freeze is written, it refuses."""
+    one = lab()
+    document = one.describe()
+    assert one.run("m", 1, METHOD_PLACE)["ended"] == job.COMPLETE
+    made, work, cache = one.host("s")
+    carrying = job._Run(document, 2, one.location, TRUTH_PLACE, work, cache, made)
+    (score,) = [s for s in carrying.part["steps"] if s["kind"] == describe.SCORE_TEST]
+    with pytest.raises(job.JobRefused, match="no freeze has been written for it"):
+        carrying.score_test(score)
+    assert made.bench.calls == [] and one.collect()[0] == {score["point"]: None}
+    # in the order the description gives, it is written first
+    assert one.run("s", 2, TRUTH_PLACE)["ended"] == job.COMPLETE
+    assert one.entry()[0]["freeze"]["cut"]["value"] == 0.4
+
+
+def _unscorable_validation(bench):
+    """A scoring environment that fails on every prediction of a validation read."""
+    scoring = bench.score
+
+    def score(root, pin, scenario, call, predictions, truth, arguments, out):
+        if "candidate-" in str(predictions):
+            raise bench_call.ScoringFailed("the scoring program failed: exit status 1")
+        return scoring(root, pin, scenario, call, predictions, truth, arguments, out)
+
+    bench.score = score
+
+
+def test_a_validation_that_cannot_be_scored_after_the_test_read_leaves_the_point_not_run(lab):
+    """Owner's ruling, 2026-12-17. The validation read and the test read both end well, and
+    validation then cannot be scored: no freeze can be written, and the truth host never
+    scores test. The point is not run at split `val`, with the reason; its entry states the
+    test read as a step; the unscored test prediction is not kept."""
+    one = lab()
+    one.describe()
+    s, _, _ = one.host("s")
+    _unscorable_validation(s.bench)
+    assert one.run("m", 1, METHOD_PLACE)["ended"] == job.COMPLETE
+    report = one.run("s", 2, TRUTH_PLACE)
+    assert report["ended"] == job.COMPLETE
+    reason = "validation could not be scored: the scoring program failed on its prediction"
+    assert _outcomes(report)["val-score"] == reason
+    assert _outcomes(report)["freeze"].startswith("skipped: validation could not be scored")
+    assert _outcomes(report)["test-score"] == f"recorded as not run: {reason}"
+    assert s.bench.calls == []  # test was never scored
+
+    entry, staging = one.entry()
+    assert entry["coordinates"]["split"] == "val"
+    assert entry["freeze"] is None and entry["test_read_started"] is None
+    assert entry["scores"] == {
+        name: {"not_run": reason} for name in ("type-level", "type-level-ranking")
+    }
+    assert all(
+        p == {"held": False, "reason": f"not run: {reason}"} for p in entry["predictions"].values()
+    )
+    # the record shows that test was read once at these coordinates, and never scored
+    steps = entry["steps"]
+    assert [(step["step"], step["side"]) for step in steps] == [
+        ("val-predict", "method"),
+        ("chosen-settings", "method"),
+        ("test-read", "method"),
+        ("not-run", "truth"),
+    ]
+    received = {item["from_step"]: item for item in steps[3]["read"]}
+    assert sorted(received) == ["test-read", "val-predict"]
+    assert received["test-read"]["hash"] in {w["hash"] for w in steps[2]["wrote"]}
+    # the unscored test prediction is not kept: the results area holds the entry and locks
+    kept = [
+        json.loads(p.read_bytes()) for p in _objects(one, rendezvous.RESULTS) if p.suffix == ".json"
+    ]
+    assert not any("directed" in document for document in kept)
+    _, landed = store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)
+    assert landed and store.problems(one.root) == []
+    # a later read at those coordinates is a re-run that a plan declares
+    resolved = plans.resolve(one.root, plans.load(one.root, one.plan_path))
+    assert [point.label for point in resolved.points] == [plans.REUSE]
+    assert all(r["ended"] == job.COMPLETE for r in one.run_both())
+
+
+def test_a_validation_prediction_that_is_no_input_of_the_scorer_is_such_a_validation(
+    lab, monkeypatch
+):
+    """The other way a validation cannot be scored: its prediction is not in the scorer's
+    input shape. A refusal of anything else still stops the host."""
+    one = lab()
+    one.describe()
+    assert one.run("m", 1, METHOD_PLACE)["ended"] == job.COMPLETE
+    scenario = scenarios.of("structure-population")
+    check = scenario.check
+
+    def refusing(document, what):
+        if what.endswith("/val-predict"):
+            raise scenarios.ScenarioRefused(f"{what}.directed is not a list of edges")
+        return check(document, what)
+
+    monkeypatch.setattr(scenario, "check", refusing)
+    report = one.run("s", 2, TRUTH_PLACE)
+    reason = "validation could not be scored: its prediction is not in the scorer's input shape"
+    assert _outcomes(report)["val-score"] == reason
+    entry, _ = one.entry()
+    assert entry["coordinates"]["split"] == "val"
+    assert {score["not_run"] for score in entry["scores"].values()} == {reason}
+    # what the scenario said is the host's to see, and is in no entry
+    s_made, s_work, _ = one.host("s")
+    (note,) = s_work.rglob(job.UNSCORED_FILE)
+    assert "is not a list of edges" in json.loads(note.read_text())["fault"]
+    assert "is not a list of edges" not in json.dumps(entry)
+
+
+def test_a_validation_of_a_swept_entry_that_cannot_be_scored_still_stops_the_truth_host(lab):
+    """No test read was made: the method host waits, and the fault is the operator's to
+    look at, as before."""
+    one = lab(plan_entry(sweep=SWEPT))
+    one.describe()
+    s, _, _ = one.host("s")
+    _unscorable_validation(s.bench)
+    one.run("m", 1, METHOD_PLACE)
+    with pytest.raises(bench_call.ScoringFailed):
+        one.run("s", 2, TRUTH_PLACE)
+    m, _, _ = one.host("m")
+    assert len(m.runtime.ran) == 2 and one.collect()[0] == {
+        next(iter(one.document["points"])): None
+    }
+
+
+def test_a_plan_that_requires_committed_freezes_keeps_the_order_against_the_test_read(lab):
+    """Owner's ruling, 2026-12-17: such a plan keeps today's order for every entry, one that
+    chooses only its cut included. Its test read waits for the chosen settings."""
+    one = lab(committed="true")
+    document = one.describe()
+    (point,) = document["points"].values()
+    assert point["sweep"] == {} and point["freeze_before"] == "test-read"
+    kinds = [[step["kind"] for step in host["steps"]] for host in document["hosts"]]
+    assert kinds[0] == ["predict", "send"] and kinds[2] == ["wait", "predict", "send"]
+    one.run("m", 1, METHOD_PLACE)
+    third = one.run("m3", 3, "replica:method-3")
+    assert third["ended"] == job.WAITING  # nothing is read before the truth host has frozen
+
+
 def test_route_b_nothing_is_chosen_and_the_method_host_writes_the_freeze(lab):
     one = lab()
     add_graph_adapter(one.root)
@@ -439,7 +654,7 @@ def test_a_swept_setting_of_an_entry_that_emits_a_graph_is_chosen_on_validation(
 
 def test_at_run_time_a_truth_host_runs_no_method_and_a_method_host_is_given_no_truth(lab):
     """The second and third refusals, met by a host that is given the wrong number."""
-    one = lab()
+    one = lab(plan_entry(sweep=SWEPT))
     one.describe()
     one.run("m", 1, METHOD_PLACE)
     one.run("s", 2, TRUTH_PLACE)

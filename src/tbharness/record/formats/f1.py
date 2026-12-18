@@ -7,6 +7,11 @@ field list, an entry of this format is refused unless:
 - its freeze names its chosen settings by a content hash that is the hash of the chosen
   settings embedded in the entry, and the hash the test read's manifest names (acceptance
   scenario 11); the two recorded times are kept and not compared;
+- where it chose only its cut (its freeze holds a cut and no chosen value), there is a
+  second link, from the test scoring to the freeze: its last step names the freeze by
+  content hash, and the freeze names nothing of the test read (every prediction it was
+  chosen on is one a step wrote as a validation prediction). Such an entry's freeze is
+  ordered against test scoring, not against the test read (scenario 11);
 - every prediction file it holds and every score it carries was written by one of its steps,
   under the same content hash, and its last step is a truth-side step that wrote its scores
   (scenario 34: the chain runs from the first step to the scores).
@@ -44,7 +49,9 @@ SCHEMA["types"] = {
     "manifest": {"fields": manifest.SCHEMA["entry"]},
 }
 CHOSEN_SETTINGS_ROLE = "chosen-settings"
+FREEZE_ROLE = "freeze"
 PREDICTION_ROLE = "prediction:{object}"
+VALIDATION_ROLE = "validation:"  # how a role of a validation prediction begins
 SCORE_ROLE = "score:{object}"
 
 
@@ -85,6 +92,31 @@ def _check_freeze(document, what):
             raise EntryRefused(
                 f"{what}.steps: a step read chosen settings {found}, but the freeze names "
                 f"{freeze['chosen_settings_hash']}"
+            )
+    if freeze["cut"] is not None and not settings["chosen"]:
+        _check_cut_only(document, what)
+
+
+def _check_cut_only(document, what):
+    """The second link of an entry that chose only its cut: from the test scoring to the
+    freeze, and from the freeze to validation alone."""
+    freeze, steps = document["freeze"], document["steps"]
+    last, expected = steps[-1], canon.hash_of(freeze)
+    named = [item["hash"] for item in last["read"] if item["role"] == FREEZE_ROLE]
+    if named != [expected]:
+        raise EntryRefused(
+            f"{what}.steps: the last step ({last['step']}) names the freeze "
+            f"{named or 'by no hash'}, and the entry's freeze hashes to {expected}; an entry "
+            "that chose only its cut is scored from its freeze"
+        )
+    on_validation = {
+        w["hash"] for step in steps for w in step["wrote"] if w["role"].startswith(VALIDATION_ROLE)
+    }
+    for found in freeze["chosen_on"]["predictions"]:
+        if found not in on_validation:
+            raise EntryRefused(
+                f"{what}.freeze.chosen_on names the prediction {found}, which no step wrote "
+                "as a validation prediction; a freeze names nothing of the test read"
             )
 
 

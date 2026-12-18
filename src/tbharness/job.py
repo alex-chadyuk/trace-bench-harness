@@ -9,6 +9,8 @@ store. It carries out its steps in the order the description lists them (`descri
     method host   predict       fetch the method tier; build the inputs folder; launch the
                                 adapter's program in its container (`launch`)
                   freeze        where nothing is chosen: write the empty chosen settings
+                  write-chosen-settings   where only the cut is chosen: write the chosen
+                                settings, which are empty, and read test without a wait
                   send          put what the steps wrote in the store's from-method area and
                                 announce it
                   wait          for the chosen settings, which arrive by content hash
@@ -18,7 +20,8 @@ store. It carries out its steps in the order the description lists them (`descri
                                 list and score each, in the scoring environment
                   freeze        apply the plan's rule; write the chosen settings and the
                                 freeze; publish the chosen settings to the method host
-                  score-test    cut at the frozen value; score; write the proposed entry
+                  score-test    cut at the frozen value, read from the freeze; score; write
+                                the proposed entry. Refused before the freeze is written
 
 Every step that is not a method process leaves a manifest too, and the manifests of one point
 form the chain an entry carries. A file one step wrote and another reads is hashed again where
@@ -27,6 +30,12 @@ it is read, and refused on a mismatch, naming it (acceptance scenario 34).
 A method process that is stopped at a cap, or fails, leaves no result. The point is then
 recorded as "not run", with the reason, by the truth host, and its remaining steps are skipped
 on both hosts.
+
+Where only the cut is chosen, the method host reads test before the truth host has scored
+validation. If validation then cannot be scored (its prediction is not in the scorer's input
+shape, or the scorer fails on it), no freeze can be written and test is never scored: the
+point is recorded as not run at split `val`, with the reason; its entry states the test read
+as a step; and the unscored test prediction is not kept (owner's ruling, 2026-12-17).
 
 A run resumes from the store. A crossing that has been announced is done, whoever announced
 it, so a host that is started again, or a fresh one given the same number, skips what was sent
@@ -75,6 +84,7 @@ from .transfer.rendezvous import FROM_METHOD, RESULTS, TO_METHOD
 
 HARNESS = manifest.HARNESS
 NOT_RUN_FILE = "NOT-RUN.json"
+UNSCORED_FILE = "VALIDATION-UNSCORED.json"  # a truth host's note: validation was not scorable
 NOT_RUN_STEP = "not-run"
 SENDS_FILE = "sends.json"
 COMPLETE, WAITING = "complete", "waiting for another host"
@@ -84,6 +94,15 @@ GIB = 1024**3
 
 class JobRefused(Refusal):
     """A host cannot carry out a step of its description as it stands."""
+
+
+class _Unscorable(Exception):
+    """A validation prediction that cannot be scored: `why`, in words an entry may hold, and
+    the fault as it was raised, which is the host's to see."""
+
+    def __init__(self, why, fault):
+        super().__init__(why)
+        self.why, self.fault = why, fault
 
 
 class Bench:
@@ -325,11 +344,14 @@ class _Run:
         """The chosen settings a test read is given: `(values, the manifest's read item)`.
         Checked again here, whoever wrote them: for this point, and every value on the plan's
         list."""
-        source = (
-            self.folder(name, describe.FREEZE_STEP)
-            if point["route"] == "B"
-            else self.folder(name, "given")
-        ) / "chosen-settings.json"
+        # who wrote them: the method host's freeze where nothing is chosen, its own step
+        # where only the cut is, and else the truth host's freeze
+        wrote, folder = describe.FREEZE_STEP, "given"
+        if point["route"] == "B":
+            folder = describe.FREEZE_STEP
+        elif point["freeze_before"] == describe.BEFORE_TEST_SCORING:
+            wrote = folder = describe.CHOSEN_STEP
+        source = self.folder(name, folder) / "chosen-settings.json"
         if not source.is_file():
             raise JobRefused(f"{name}: the test read has not been given its chosen settings")
         expected = freeze.chosen_settings(
@@ -342,7 +364,7 @@ class _Run:
         chosen = freeze.check_chosen(_read_json(source), expected, point["sweep"])
         if point["require_committed_freeze"]:
             freeze.require_committed(self.host.root, _read_json(source))
-        return chosen, _file(f1.CHOSEN_SETTINGS_ROLE, source, describe.FREEZE_STEP)
+        return chosen, _file(f1.CHOSEN_SETTINGS_ROLE, source, wrote)
 
     def predict(self, step):
         settled = self._settled(step)
@@ -491,6 +513,53 @@ class _Run:
             ("manifest", "manifest.json", _write(folder / "manifest.json", document)),
             ("chosen-settings", "chosen-settings.json", settings_file),
             ("freeze", "freeze.json", freeze_file),
+            ("lock", "lock.txt", lock),
+        ]
+        _write(
+            folder / SENDS_FILE, [[what, file_name, str(path)] for what, file_name, path in sends]
+        )
+        return "done"
+
+    def write_chosen_settings(self, step):
+        """Where only the cut is chosen, on the method host: the chosen settings are empty
+        and follow from the plan alone, so the host writes them itself and reads test
+        without waiting. The truth host's freeze names the same settings by their hash."""
+        settled = self._settled(step)
+        if settled:
+            return settled
+        name, point = step["point"], self.points[step["point"]]
+        folder = self.folder(name, step["name"])
+        if (folder / SENDS_FILE).is_file():
+            return "done before"
+        if point["sweep"] or point["require_committed_freeze"]:
+            raise JobRefused(
+                f"{step['step']}: the point sweeps a setting or its plan requires committed "
+                "freezes; its chosen settings come from the truth host"
+            )
+        folder = self._fresh(folder)
+        started, clock = self.host.now(), self.host.clock()
+        chosen = freeze.chosen_settings(
+            point["coordinates"],
+            point["conditions_digest"],
+            self.document["plan"]["hash"],
+            point["adapter"],
+            {},
+        )
+        settings_file = _write(folder / "chosen-settings.json", chosen)
+        environment, lock = self.lock(core_lock())
+        document = self.harness_manifest(
+            describe.WRITE_CHOSEN,
+            step["name"],
+            point["corpus"],
+            environment,
+            [],
+            [_file(f1.CHOSEN_SETTINGS_ROLE, settings_file, False)],
+            started,
+            clock,
+        )
+        sends = [
+            ("manifest", "manifest.json", _write(folder / "manifest.json", document)),
+            ("chosen-settings", "chosen-settings.json", settings_file),
             ("lock", "lock.txt", lock),
         ]
         _write(
@@ -658,14 +727,16 @@ class _Run:
             Path(work) / f"{scored_object}.score.json",
         )
 
-    def _publish_not_run(self, name, split, failed, earlier, frozen):
-        """Record a point that a method process left without a result. The entry holds no
-        score and no prediction; its last step is this host's note of why."""
+    def _publish_not_run(self, name, split, failed, earlier, frozen, received=()):
+        """Record a point that was left without a result: by a method process, or by a
+        validation that could not be scored. The entry holds no score and no prediction;
+        its last step is this host's note of why. `received` names the files of earlier
+        steps that this host was sent and did not score."""
         point = self.points[name]
         started, clock = self.host.now(), self.host.clock()
         reason = failed["reason"]
         environment, _ = self.lock(core_lock())
-        read = []
+        read = list(received)
         if frozen is not None:
             kept = _wrote(earlier[-1], "freeze", "the freeze")
             read.append({**kept, "from_step": earlier[-1]["step"]})
@@ -694,6 +765,49 @@ class _Run:
         failed = self._received_not_run(name, describe.VALIDATION)
         if failed:
             return self._publish_not_run(name, "val", failed, [], None)
+        if not self._freeze_precedes_the_test_read(point):
+            # the method host reads test without waiting for this host: a validation that
+            # cannot be scored is then no refusal of the run, but a point that is not run
+            if self._unscored(name) is not None:
+                return "skipped: validation could not be scored"
+            try:
+                return self._score_validation(step)
+            except _Unscorable as found:
+                _write(
+                    self.base / name / UNSCORED_FILE,
+                    {
+                        "step": step["name"],
+                        "reason": f"validation could not be scored: {found.why}",
+                        "started": self.host.now(),
+                        "fault": str(found.fault),
+                    },
+                )
+                return f"validation could not be scored: {found.why}"
+        return self._score_validation(step)
+
+    @staticmethod
+    def _freeze_precedes_the_test_read(point):
+        return point["freeze_before"] == describe.BEFORE_TEST_READ
+
+    def _unscored(self, point):
+        """This host's note that a point's validation could not be scored, or None."""
+        marker = self.base / point / UNSCORED_FILE
+        return _read_json(marker) if marker.is_file() else None
+
+    def _scorable(self, point, why, call):
+        """What `call` returns. A prediction the scenario refuses as no input of the scorer,
+        or one the scoring program fails on, stops the host where the freeze precedes the
+        test read, as any refusal does; where the test read was made already it is a
+        validation that cannot be scored."""
+        try:
+            return call()
+        except (scenarios.ScenarioRefused, bench_call.ScoringFailed) as fault:
+            if self._freeze_precedes_the_test_read(point):
+                raise
+            raise _Unscorable(why, fault) from fault
+
+    def _score_validation(self, step):
+        name, point = step["point"], self.points[step["point"]]
         folder = self._fresh(self.folder(name, step["name"]))
         started, clock = self.host.now(), self.host.clock()
         select, emits = point["select"], point["emits"]
@@ -706,7 +820,13 @@ class _Run:
             role = scenario_base.role(written[1], "val")
             source, item = self._written_file(document, received, role, written[0])
             read.append({**item, "from_step": candidate["step"]})
-            prediction = self.scenario.check(_read_json(source), f"{name}/{candidate['step']}")
+            prediction = self._scorable(
+                point,
+                "its prediction is not in the scorer's input shape",
+                lambda source=source, candidate=candidate: self.scenario.check(
+                    _read_json(source), f"{name}/{candidate['step']}"
+                ),
+            )
             scored_once = None
             for cut_index, value in enumerate(values):
                 work = folder / f"candidate-{index}" / f"cut-{cut_index}"
@@ -718,7 +838,13 @@ class _Run:
                         self.scenario.cut(prediction, value),
                     )
                 if select["object"] in derived or scored_once is None:
-                    scored_once = self._score(name, select["object"], work / "predictions", work)
+                    scored_once = self._scorable(
+                        point,
+                        "the scoring program failed on its prediction",
+                        lambda work=work: self._score(
+                            name, select["object"], work / "predictions", work
+                        ),
+                    )
                 scored_file = work / "predictions" / self.scenario.file_of(select["object"])
                 rows.append(
                     {
@@ -762,6 +888,8 @@ class _Run:
             return "skipped: the point's result is in"
         if self.announced(RESULTS, f"{name}/{describe.FROZEN}") is None:
             scored = self.folder(name, describe.VAL_SCORE)
+            if self._unscored(name) is not None:
+                return "skipped: validation could not be scored, and no freeze can be written"
             if not (scored / "manifest.json").is_file():
                 if self._received_not_run(name, describe.VALIDATION):
                     return "skipped: the point is recorded as not run"
@@ -831,6 +959,10 @@ class _Run:
                 self.store.put(RESULTS, path)
                 items.append(rendezvous.item(what, file_name, path))
             self.store.announce(RESULTS, self.key(f"{name}/{describe.FROZEN}"), items)
+        if step["publishes"] is None:
+            # only the cut was chosen: the method host wrote the same chosen settings itself,
+            # and nothing crosses to it
+            return "frozen"
         # The chosen settings cross last, and from the results area's copy, so that a host
         # started again after the freeze was kept publishes exactly what was kept.
         kept = self._frozen(name)
@@ -921,9 +1053,11 @@ class _Run:
             self.store.put(RESULTS, path)
         self.store.announce(RESULTS, self.key(f"{name}/{describe.RESULT}"), items)
 
-    def _earlier_steps(self, name):
+    def _earlier_steps(self, name, test_read_ran):
         """The manifests of everything before the test read, in order, with the freeze:
-        `(steps, the freeze, the freeze's file)`."""
+        `(steps, the freeze, the freeze's file)`. Where only the cut is chosen the method
+        host wrote the chosen settings in a step of its own, which is a step of the result
+        only if the test read that names them ran."""
         point = self.points[name]
         if point["route"] == "B":
             document, folder = self._received_step(name, describe.TEST, describe.FREEZE_STEP)
@@ -934,6 +1068,9 @@ class _Run:
             self._received_step(name, describe.VALIDATION, candidate["step"])[0]
             for candidate in point["candidates"]
         ]
+        if test_read_ran and not self._freeze_precedes_the_test_read(point):
+            # the method host's own step, which wrote the chosen settings its test read names
+            steps.append(self._received_step(name, describe.TEST, describe.CHOSEN_STEP)[0])
         kept = self._frozen(name)
         for step_name in (describe.VAL_SCORE, describe.FREEZE_STEP):
             steps.append(
@@ -950,7 +1087,12 @@ class _Run:
         if self._result_is_in(name):
             return "skipped: the point's result is in"
         failed = self._received_not_run(name, describe.TEST)
-        earlier, frozen, freeze_file = self._earlier_steps(name)
+        unscored = self._unscored(name)
+        if unscored is not None:
+            return self._publish_unscored(name, unscored, failed)
+        # test is scored from a freeze that is written, and from nothing else: this refuses
+        # a point that has none
+        earlier, frozen, freeze_file = self._earlier_steps(name, not failed)
         if failed:
             return self._publish_not_run(name, "test", failed, earlier, frozen)
         folder = self._fresh(self.folder(name, step["name"]))
@@ -1029,6 +1171,32 @@ class _Run:
         self._publish_result(name, entry, named)
         return "scored, and the proposed entry kept"
 
+    def _publish_unscored(self, name, unscored, test_failed):
+        """Record a point whose validation could not be scored after its test read was
+        made: not run at split `val`, with the reason. The entry states the validation
+        reads and, where it ran, the test read as steps, so that the record shows that test
+        was read once at these coordinates and never scored. The test prediction is named
+        by its hash in this host's note and is not kept."""
+        point = self.points[name]
+        emits = point["emits"]
+        file_name, written = next(iter(self.scenario.outputs(emits).items()))
+        steps, received = [], []
+        for candidate in point["candidates"]:
+            document, folder = self._received_step(name, describe.VALIDATION, candidate["step"])
+            role = scenario_base.role(written, "val")
+            _, item = self._written_file(document, folder, role, file_name)
+            steps.append(document)
+            received.append({**item, "from_step": candidate["step"]})
+        if not test_failed:
+            steps.append(self._received_step(name, describe.TEST, describe.CHOSEN_STEP)[0])
+            read_step, folder = self._received_step(name, describe.TEST, describe.TEST_READ)
+            role = scenario_base.role(written, "test")
+            _, item = self._written_file(read_step, folder, role, file_name)
+            steps.append(read_step)
+            received.append({**item, "from_step": describe.TEST_READ})
+        failed = {key: unscored[key] for key in ("step", "reason", "started")}
+        return self._publish_not_run(name, "val", failed, steps, None, received)
+
     # --- the host's steps, in order ---------------------------------------------------------
 
     def step(self, step):
@@ -1043,6 +1211,8 @@ class _Run:
             )
         if kind == describe.FREEZE:
             return self.freeze_without_a_choice(step) if method else self.freeze_the_choice(step)
+        if kind == describe.WRITE_CHOSEN:
+            return self.write_chosen_settings(step)
         if kind == describe.FETCH_TRUTH:
             return self.fetch_truth(step)
         if kind == describe.SCORE_VALIDATION:
