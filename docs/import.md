@@ -650,7 +650,8 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `places` | an entry that holds a local path, a device or a host name |
 | `cut parity` | an entry whose saved ranking, cut at the imported cut by this harness, is not its saved prediction. An entry the algorithm cut by its own rule has no cut value and is passed over |
 | `table parity` | a number of the earlier harness's tables that the entries do not give back, bit for bit: a seed's value, or the five-seed mean, spread or a quantile this harness computes. Also an entry that no table holds a row of |
-| `table parity of root cause` | a number or a file of the earlier root-cause tables that the entries do not give back. A row there is one pooled table over the cases of a rung's corpora: it is made again from the scores the entries of its seeds carry, by the scoring program's pooling calls in the scoring environment, and compared bit for bit; its pooled table must be a file of the table's folder, by content; and every file the table's record names must have the hash it states. A row is matched to entries by what it states. A group of entries that no table reads is reported, not counted ([root cause](import-root-cause.md), *The check of the earlier root-cause tables*) |
+| `table parity of root cause` | a number or a file of the earlier root-cause tables that the entries and the reference records do not give back. A row there is one pooled table over the cases of a rung's corpora: it is made again from the scores the entries of its seeds carry, or, for a row that is no run of an arm, from the reference records of its seeds' corpora at the context length of the arm the earlier report read it beside, by the scoring program's pooling calls in the scoring environment, and compared bit for bit; a per-trace row's whole-number counts are the sums over its seeds' rows; its pooled table must be a file of the table's folder, by content, and every pooled file of a folder must be given back so; and every file the table's record names must have the hash it states. A row is matched to entries by what it states. A group of entries that no table reads is reported, not counted ([root cause](import-root-cause.md), *The check of the earlier root-cause tables*) |
+| `reference rows` | a row of a carried per-trace score that is no reading of its arm, no broadcast row and no reference row the import's table names; a reference row a score file of its scenario does not hold; a row of another mode or reading than the table gives it; two copies of a row on one corpus that differ at one context length, or at two in a field that does not follow the window; a broadcast row whose ranking is not the case-level prediction of the roster entry it names; a reference record its reader refuses or a second writing does not reproduce ([reference records](reference-records.md)) |
 | `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly. A per-trace ranking gives back the rows of its arm's readings, and those are compared with the same rows of its landed score file, but for the rows the entry lists as taken out; a service graph gives back each case's numbers and their mean at the cut |
 | `inventory` | a prediction file that a tracked manifest of the earlier harness names and that is not in the staging store under the hash the manifest states, or a held file that is not the content its manifest names |
 | `re-runs` | a prediction file of a read that was made again which this dry run did not show to be the landed result's: scored again here it gives the landed score exactly, and its entry's ranking, cut at the imported cut, is its prediction |
@@ -837,6 +838,24 @@ and the service view of rungs xs, s and m, and no structure truth.
 It took under 14 minutes. Not scored again anywhere on that day: the structure entries
 (no structure truth on the laptop), and the per-trace rankings of rungs s, m, l and xl.
 
+**The whole import on the laptop, 2026-12-18, with the reference records.** The same
+folders, on the branch that builds the reference records. Every count above is unchanged,
+and:
+
+- `reference rows` 0 of 2,135: 2,070 landed copies of a reference row or a broadcast row
+  examined, and 65 records written, read back by their reader and reproduced by a second
+  writing. 25 records of `rootcause-case`, 25 of `rootcause-trace` and 15 of
+  `rootcause-servicegraph`, under `record/_reference/` of the dry run's output folder.
+- `table parity of root cause` 0 of 1,674 (it was 0 of 1,334): the 144 rows that waited
+  are made again, 122 per-trace rows and the 14 topology rows from the reference records
+  and 22 per-trace rows of the reading that is not migrated from what was taken out of the
+  carried scores; 492 pooled files are given back by content, and 140 of that reading.
+- The dry run names one thing as not run yet, and does not pass: no scoring call computes
+  a reference row again from truth. `re-runs` is still 40 of 40, for want of structure
+  truth.
+
+It took 14 minutes.
+
 ## Choices approved as built
 
 Two pull requests of the import each ended with a list of choices the build had made and
@@ -950,6 +969,42 @@ them among the cells with fewer than five seeds. Built so since that day.
     the reference rows) are left for the reference records. Until those are built, the
     dry run keeps a line for them under `not run yet` and does not pass.
 
+The owner approved these on 2026-12-18, each as built.
+
+**The readings, the shared score and the table check** (the list of the pull request that
+built the rulings of 2026-12-17):
+
+17. Where the rename stops. This harness says `upstream-closure` and `upstream-only`
+    wherever it names a reading itself. What the earlier harness wrote keeps its words: a
+    folder of the tag, a row of a carried score file (`<arm>/hop0`), the scorer's own
+    field `hop0`, a carried record's `readings` and `primary_reading`, the rows the
+    scoring call gives when it scores a version-0 ranking again, and the registry's
+    one-line note on an arm.
+18. The 30 per-trace entries of `rca/trace` and `rca/trace-core` keep `score_record_row:
+    <arm>/hop1` beside `row: <arm>/hop0`. It is a true statement of which row the landed
+    score record summarised, although that row is taken out of the carried score and
+    listed as deprecated.
+19. The form of a shared score, in all three parts: `shares` declared in the targets
+    table; a sharing entry stating every step of its arm's first entry, with their time
+    counted whole in each; and the check `shared scores` as the only ground on which
+    `closure` passes a score file in two entries.
+20. What "not migrated" means. No entry carries a result of `upstream-only`. The check
+    `table parity of root cause` may read the landed score files of that reading, and the
+    rows taken out of a carried per-trace score, only to account for the earlier tables'
+    rows and pooled files by content; they are reported under their own heading and never
+    as an entry's numbers.
+21. A row of an earlier root-cause table is given exactly one pooled file of its content
+    that no other row has been given, since the earlier report wrote one file a row. A row
+    left with no unclaimed file, and a case-level pooled file that no row gives back, are
+    faults.
+22. In the import a cell is exploratory where its written entries give fewer than five
+    seeds, counted whether or not they land, so that a file missing from a staging store
+    never makes a cell exploratory. The rule holds in every scenario, not the service
+    graph alone.
+23. The dry run's count of root-cause configurations is of roster entries'
+    configurations, one for each pair of a roster entry and a landed score file: 1,010
+    over the tag's 915 score files, since 95 per-trace files are two roster entries'.
+
 ## Not built yet
 
 The five scenarios the owner ruled on 2026-12-06 in place of two are named since
@@ -958,6 +1013,9 @@ under one of the five names, and every family of entries is written: the service
 CausalRCA (`rootcause-servicegraph`) since 2026-12-09, the arms that read traces at the
 case level since 2026-12-07 and per failed trace since 2026-12-08 ([root
 cause](import-root-cause.md)). The comparison with the earlier root-cause tables is built
-since 2026-12-17. Not built: the reference records, for which the dry run names the rows
-that wait and does not pass. No entry is proposed, and nothing is written under `record/`,
-before every family is written and every check passes on a host that holds every file.
+since 2026-12-17, and the reference records since 2026-12-18 ([reference
+records](reference-records.md)): the dry run writes them and makes the earlier tables'
+rows that are no run of an arm again from them. Not built: a scoring call that computes a
+reference row again from truth, which the dry run names as not run yet, so that it does
+not pass. No entry and no reference record is proposed, and nothing is written under
+`record/`, before every check passes on a host that holds every file.

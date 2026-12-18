@@ -80,9 +80,23 @@ labels every point of the plan, one per rung, variant, grain and seed of each en
 |---|---|
 | `run` | Nothing has landed at its coordinates |
 | `reuse` | A result of the plan's adapter version has landed. It is not run again |
-| `rerun` | A result has landed and the plan declares the re-run. The new result supersedes it |
+| `rerun` | A result has landed and the plan declares the re-run. Each entry the re-run writes supersedes the current entry of its own split folder |
 | `needs-declared-rerun` | A result of another adapter version has landed and the plan declares nothing. The point is not run; the plan's other points are |
 | `refuse` | A result of a later adapter version has landed |
+
+What has landed at a point is its *state*: its current `test` entry where there is one,
+and its current `val` entry otherwise. Split `val` holds only a point that stopped before a
+freeze could be written, so an entry there is always a record of a point not run. A
+re-run's entry supersedes the current entry of the split folder it lands in, at `val` as at
+`test`, and no link is made from one split folder to the other. So a declared re-run of a
+point not run at `val`:
+
+- that ends well lands a `test` entry that supersedes nothing, and the not-run entry stays
+  the current entry of the `val` folder; the point's state is the `test` entry from then on;
+- that fails at validation again lands a `val` entry that supersedes the earlier one.
+
+A declared re-run of a scored point that fails at validation adds a `val` entry beside it,
+and the point's state stays its scored `test` entry.
 
 A plan is refused as a whole, naming the fault, if it leaves a declared setting of the
 adapter neither fixed nor swept; if it states no rule for the cut of an entry that emits
@@ -207,7 +221,8 @@ is written into `record/` for a pull request.
 ## Choices approved as built
 
 The pull request that built the chain ended with a list of choices the build had made. The
-owner approved the first two on 2026-12-09, as built.
+owner approved the first two on 2026-12-09, as built, and those of the cut-only order and
+of a validation read on 2026-12-18.
 
 1. **A step is a method process or the harness's own.** A step of a format-1 result is
    either a method process, named `<adapter>:<roster entry>` and stating its isolation, or
@@ -219,6 +234,26 @@ owner approved the first two on 2026-12-09, as built.
    prediction held and the truth host's note as its last step. A validation failure lands
    at split `val` and a test failure at `test` with its freeze. One failed candidate makes
    the whole point not run, and only a later plan that declares the re-run supersedes it.
+
+Approved on 2026-12-18, as built (the list of the pull request that built the cut-only
+order, and the wording of the PRD's sentences for it: Non-Negotiable 8, Behavior steps 3,
+5 and 7, acceptance scenario 11):
+
+3. **Landing asks the second link of every entry that chose only its cut** (a freeze with
+   a cut and no chosen value), whatever plan ran it, and of no other kind.
+4. **"Validation cannot be scored"** means, for an entry that chooses only its cut, a
+   prediction the scenario refuses as no input of the scorer, or a scoring call that
+   raises `ScoringFailed`. Every other fault still stops the host.
+5. **The reason a not-run entry holds is one of the fixed sentences.** What the scorer or
+   the scenario said stays in the truth host's note file and reaches no entry.
+6. **A not-run entry whose validation could not be scored after the test read is at split
+   `val`,** and the test read shows in its steps. It was approved as stating no
+   `test_read_started`; the owner ruled the same day that `test_read_started` follows the
+   test read, so such an entry now states when that read started ([the
+   record](record.md), *Choices approved as built*).
+7. **There are no validation entries.** A validation read is a step of its point's test
+   entry, in both formats. Split `val` holds only a point that stopped before a freeze
+   could be written. The plan's "validation and test entries" is read that way.
 
 ## An entry that chooses only its cut
 
@@ -263,7 +298,8 @@ read.
   The validation read and the test read both end well and validation then cannot be scored
   (its prediction is not in the scorer's input shape, or the scoring program fails on it),
   so that no freeze can be written: the truth host never scores test. The point is not
-  run at split `val`, with the reason. Its entry states the test read as a step, so that
+  run at split `val`, with the reason. Its entry states the test read as a step, and when
+  that read started (`test_read_started` follows the test read, not the split), so that
   the record shows that test was read once at these coordinates and was never scored, and
   the truth host's note names the test prediction it was sent by hash. The unscored test
   prediction is not kept, staged or published. A later read at those coordinates is a
@@ -278,7 +314,10 @@ read.
 - Files an adapter declares to be fetched before it runs.
 - A share of the corpus, for a study of the amount of data.
 - Root-cause ranking, whose method reads case folders that an export step builds.
-- Validation entries. A result's validation steps are part of its test entry's chain.
+- Keeping what a freeze names. The sweep table stays in the transfer store's results
+  area, the validation predictions in its from-method area, and the validation score
+  documents on the truth host's disk; none reaches the record. How they are kept is
+  [proposed](validation-artefacts.md) and waits for the owner.
 
 ## Checking the chain
 

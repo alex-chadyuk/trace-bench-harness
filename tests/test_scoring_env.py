@@ -227,6 +227,22 @@ def test_pooled_service_graphs_are_the_mean_over_every_case(scoring_pin, tmp_pat
         _pool(scoring_pin, tmp_path, "h", "pool_service_graphs", {"g": [score([0.5]), other]})
 
 
+def test_a_pooled_topology_row_is_each_corpuss_row_once_for_each_of_its_cases(
+    scoring_pin, tmp_path
+):
+    """Beside a service graph's pooled row the earlier report put the deployment topology's:
+    the mean, over every case, of the row of the case's corpus."""
+
+    def held(n_cases, value):
+        row = {"precision": value, "recall": value, "f1": value, "auroc": 1.0, "more": "kept out"}
+        return {"n_cases": n_cases, "row": row}
+
+    pooled = _pool(scoring_pin, tmp_path, "t", "pool_topology", {"g": [held(3, 1.0), held(1, 0.0)]})
+    assert pooled["g"] == {"precision": 0.75, "recall": 0.75, "f1": 0.75, "auroc": 1.0}
+    with pytest.raises(call.ScoringFailed, match="hold no case to take a mean over"):
+        _pool(scoring_pin, tmp_path, "u", "pool_topology", {"g": [held(0, 1.0)]})
+
+
 def test_a_pooling_call_refuses_a_group_that_is_no_list_of_files(scoring_pin, tmp_path):
     with pytest.raises(call.ScoringFailed, match="group 'g' is not a list of file names"):
         _pool(scoring_pin, tmp_path, "e", "pool_rca", {"g": []}, **BOOTSTRAP)

@@ -251,14 +251,15 @@ class Reading:
 
 class Import:
     """One import: its source, its classification, the runs that were made again, the
-    root-cause roster with its targets, the exported tag, and the folder that holds
+    root-cause roster with its targets, its reference rows, the exported tag, and the folder that holds
     prediction files of the earlier harness's runs, laid out as its work folders were."""
 
-    def __init__(self, source, table, rerun_table, targets_table, exported, held):
+    def __init__(self, source, table, rerun_table, targets_table, reference_table, exported, held):
         self.source = source
         self.table = table
         self.rerun_table = rerun_table
         self.targets_table = targets_table
+        self.reference_table = reference_table
         self._results = {}
         self.exported = Path(exported)
         self.held = Path(held)

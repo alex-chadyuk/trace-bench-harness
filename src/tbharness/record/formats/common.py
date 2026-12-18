@@ -17,14 +17,3 @@ def check_address(document, what):
             f"have the digest {found}"
         )
     return coordinates
-
-
-def check_split(document, what):
-    """A test read carries a freeze and the time it started; a validation read carries
-    neither."""
-    is_test = document["coordinates"]["split"] == "test"
-    for field in ("freeze", "test_read_started"):
-        if is_test and document[field] is None:
-            raise EntryRefused(f"{what}.{field} is missing: a test read records it")
-        if not is_test and document[field] is not None:
-            raise EntryRefused(f"{what}.{field} is given for a validation read")

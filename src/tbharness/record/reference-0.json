@@ -1,0 +1,24 @@
+{
+ "format": 0,
+ "types": {
+  "corpus": {"fields": {"rung": "str", "variant": "str", "seed": "int"}},
+  "imported_from": {"fields": {"repository": "str", "commit": "str"}},
+  "copy": {"fields": {"path": "str", "sha256": "hex64", "context": "str"}},
+  "bootstrap": {"fields": {"b": "int", "seed": "int", "level": "number"}},
+  "computed_alone": {"fields": {"mode": "str"}},
+  "computed_on_a_selection": {"fields": {"mode": "str", "select": "str", "cap": "int", "bootstrap": {"ref": "bootstrap"}}},
+  "row": {"fields": {"name": "str", "reading": {"one_of": ["null", "str"]}, "landed_as": "str", "computed": {"one_of": [{"ref": "computed_alone"}, {"ref": "computed_on_a_selection"}]}, "by_context": {"map": "object"}, "copies": {"list": {"ref": "copy"}}}},
+  "broadcast": {"fields": {"entry": "str", "ranking": "hash", "landed_as": "str", "by_context": {"map": "object"}, "copies": {"list": {"ref": "copy"}}}}
+ },
+ "entry": {
+  "format": {"const": 0},
+  "scenario": "str",
+  "benchmark": "str",
+  "corpus": {"ref": "corpus"},
+  "scored_object": "str",
+  "imported_from": {"ref": "imported_from"},
+  "rows": {"list": {"ref": "row"}},
+  "broadcast": {"list": {"ref": "broadcast"}},
+  "supersedes": {"one_of": ["null", "hash"]}
+ }
+}

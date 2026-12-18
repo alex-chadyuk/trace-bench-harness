@@ -30,7 +30,7 @@ tbh = "tbharness.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-tbharness = ["*.json", "record/formats/*.json"]
+tbharness = ["*.json", "record/*.json", "record/formats/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

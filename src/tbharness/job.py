@@ -727,11 +727,14 @@ class _Run:
             Path(work) / f"{scored_object}.score.json",
         )
 
-    def _publish_not_run(self, name, split, failed, earlier, frozen, received=()):
+    def _publish_not_run(
+        self, name, split, failed, earlier, frozen, test_read_started, received=()
+    ):
         """Record a point that was left without a result: by a method process, or by a
         validation that could not be scored. The entry holds no score and no prediction;
-        its last step is this host's note of why. `received` names the files of earlier
-        steps that this host was sent and did not score."""
+        its last step is this host's note of why. `test_read_started` is the start of the
+        point's test read, where one was made or tried, and None otherwise. `received`
+        names the files of earlier steps that this host was sent and did not score."""
         point = self.points[name]
         started, clock = self.host.now(), self.host.clock()
         reason = failed["reason"]
@@ -748,7 +751,7 @@ class _Run:
             name,
             split,
             frozen,
-            failed["started"] if split == "test" else None,
+            test_read_started,
             [*earlier, note],
             {scored: {"held": False, "reason": f"not run: {reason}"} for scored in objects},
             {scored: {"not_run": reason} for scored in objects},
@@ -764,7 +767,7 @@ class _Run:
             return "skipped: the point is frozen"
         failed = self._received_not_run(name, describe.VALIDATION)
         if failed:
-            return self._publish_not_run(name, "val", failed, [], None)
+            return self._publish_not_run(name, "val", failed, [], None, None)
         if not self._freeze_precedes_the_test_read(point):
             # the method host reads test without waiting for this host: a validation that
             # cannot be scored is then no refusal of the run, but a point that is not run
@@ -1029,7 +1032,7 @@ class _Run:
             "steps": steps,
             "predictions": predictions,
             "scores": scores,
-            "supersedes": point["supersedes"] if split == "test" else None,
+            "supersedes": point["supersedes"][split],
         }
 
     def _publish_result(self, name, entry, prediction_files):
@@ -1094,7 +1097,7 @@ class _Run:
         # a point that has none
         earlier, frozen, freeze_file = self._earlier_steps(name, not failed)
         if failed:
-            return self._publish_not_run(name, "test", failed, earlier, frozen)
+            return self._publish_not_run(name, "test", failed, earlier, frozen, failed["started"])
         folder = self._fresh(self.folder(name, step["name"]))
         started, clock = self.host.now(), self.host.clock()
         read_step, received = self._received_step(name, describe.TEST, describe.TEST_READ)
@@ -1180,7 +1183,7 @@ class _Run:
         point = self.points[name]
         emits = point["emits"]
         file_name, written = next(iter(self.scenario.outputs(emits).items()))
-        steps, received = [], []
+        steps, received, test_read_started = [], [], None
         for candidate in point["candidates"]:
             document, folder = self._received_step(name, describe.VALIDATION, candidate["step"])
             role = scenario_base.role(written, "val")
@@ -1194,8 +1197,9 @@ class _Run:
             _, item = self._written_file(read_step, folder, role, file_name)
             steps.append(read_step)
             received.append({**item, "from_step": describe.TEST_READ})
+            test_read_started = read_step["started"]
         failed = {key: unscored[key] for key in ("step", "reason", "started")}
-        return self._publish_not_run(name, "val", failed, steps, None, received)
+        return self._publish_not_run(name, "val", failed, steps, None, test_read_started, received)
 
     # --- the host's steps, in order ---------------------------------------------------------
 

@@ -20,7 +20,7 @@ from pathlib import Path
 from .. import canon, coords, declare, envlock, hygiene
 from ..errors import Refusal
 from ..transfer import store as transfer
-from . import formats
+from . import formats, reference
 from .schema import EntryRefused
 
 RERUN_DECLARED = "declared"
@@ -184,7 +184,9 @@ def land(root, document, staging, rerun, now):
     coordinates, a second successor of one entry, or a re-run that the plan does not declare.
 
     `rerun` says whether the plan declares a re-run at these coordinates (`RERUN_DECLARED` or
-    `RERUN_NOT_DECLARED`). Until plans are read by the harness, the caller states it."""
+    `RERUN_NOT_DECLARED`). The caller states it: `tbh job collect` prints it from the
+    description's label, and landing does not read the plan (the standing arrangement,
+    owner's ruling of 2026-12-18)."""
     if rerun not in (RERUN_DECLARED, RERUN_NOT_DECLARED):
         raise LandingRefused(
             f"rerun is {rerun!r}, not {RERUN_DECLARED!r} or {RERUN_NOT_DECLARED!r}"
@@ -278,7 +280,7 @@ def problems(root):
             chain(entries, coordinates.named(digest))
         except LandingRefused as fault:
             found.append(str(fault))
-    return found
+    return found + reference.problems(root)
 
 
 def _git(root, *arguments):
@@ -302,34 +304,44 @@ def edited_since(root, base):
     ]
 
 
+REFERENCE_FORMAT = reference.PREFIX.rstrip("-")  # how the reference record's format is named
+
+
 def schema_files(root):
-    """`{format number: [its schema files, relative to the checkout]}` for this checkout."""
+    """`{format: [its schema files, relative to the checkout]}` for this checkout: every
+    entry format by its number, and the reference record's (`r0`)."""
     checkout = Path(root).resolve()
-    return {
+    found = {
         number: [str(Path(path).resolve().relative_to(checkout)) for path in reader.SCHEMA_FILES]
         for number, reader in formats.readers().items()
     }
+    found[REFERENCE_FORMAT] = [str(reference.SCHEMA_FILE.resolve().relative_to(checkout))]
+    return found
 
 
 def changed_schemas_since(root, base, schemas):
     """Every schema file that a change alters although entries of its format had landed at the
-    commit `base`. A format's schema is free to change only until its first entry lands.
-    `schemas` is `schema_files(root)`."""
+    commit `base`, or reference records of the reference format. A format's schema is free
+    to change only until the first thing written in it lands. `schemas` is
+    `schema_files(root)`."""
     landed = set()
     listed = _git(root, "ls-tree", "-r", "--name-only", "-z", base, "--", str(coords.RECORD))
     for name in filter(None, listed.split("\0")):
         parts = Path(name).parts
         if len(parts) == 10 and not parts[1].startswith(_OTHER_FOLDERS_PREFIX):
             landed.add(json.loads(_git(root, "show", f"{base}:{name}")).get("format"))
+        elif parts[1] == reference.FOLDER.name and name.endswith(".json"):
+            landed.add(REFERENCE_FORMAT)
     found = []
-    for number in sorted(set(schemas) & landed):
+    for number in sorted(set(schemas) & landed, key=str):
         for relative in schemas[number]:
             changed = subprocess.run(
                 ["git", "diff", "--quiet", base, "--", relative], cwd=root, check=False
             ).returncode
             if changed:
+                what = "reference records" if number == REFERENCE_FORMAT else "entries"
                 found.append(
-                    f"{relative}: changed since {base[:16]}, where entries of format {number} "
+                    f"{relative}: changed since {base[:16]}, where {what} of format {number} "
                     "had already landed"
                 )
     return found

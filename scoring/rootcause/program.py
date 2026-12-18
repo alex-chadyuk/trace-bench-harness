@@ -225,6 +225,13 @@ def pool_service_graphs(predictions, truth, arguments):
 
 
 # call name -> (function, the arguments its --args file holds)
+def pool_topology(predictions, truth, arguments):
+    from service_graph import pool_reference
+
+    groups = grouped_scores(predictions, arguments)
+    return {name: pool_reference(results) for name, results in groups.items()}
+
+
 _RANKING_ARGUMENTS = ("prediction", "keys", "bootstrap_b", "bootstrap_seed")
 _POOL_ARGUMENTS = ("groups", "bootstrap_b", "bootstrap_seed")
 
@@ -244,6 +251,7 @@ CALLS = {
     "pool_run_averaged": (pool_run_averaged, _POOL_ARGUMENTS),
     "pool_rca_trace": (pool_rca_trace, _POOL_ARGUMENTS),
     "pool_service_graphs": (pool_service_graphs, ("groups",)),
+    "pool_topology": (pool_topology, ("groups",)),
     "method_readable_files": (method_readable_files, ()),
 }
 
