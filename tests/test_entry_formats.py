@@ -243,9 +243,84 @@ def test_an_entry_that_chose_only_its_cut_is_scored_from_its_freeze(one):
     formats.read(moved, "the entry")
 
 
-def test_a_test_read_carries_a_freeze_and_a_validation_read_none(one):
+def test_a_test_entry_carries_a_freeze_and_a_validation_entry_none(one):
+    kept = one["freeze"]
     one["freeze"] = None
-    with pytest.raises(EntryRefused, match="the entry.freeze is missing: a test read records it"):
+    with pytest.raises(EntryRefused, match="the entry.freeze is missing: a test entry records it"):
+        formats.read(one, "the entry")
+    one["freeze"] = kept
+    one["coordinates"]["split"] = kept["chosen_settings"]["coordinates"]["split"] = "val"
+    with pytest.raises(EntryRefused, match="the entry.freeze is given at split val"):
+        formats.read(one, "the entry")
+
+
+def _not_run(one, split, keep):
+    """The fixture entry as a point not run at `split`, keeping the steps named and
+    closing with the truth host's note, which names what it was sent of each kept step."""
+    read = [
+        item
+        for step in one["steps"]
+        for item in step["read"]
+        if item["from_step"] in keep and item["role"] != "chosen-settings"
+    ]
+    read = [item for item in read if item["from_step"] == keep[-1] or item["role"] != "sweep-table"]
+    note = {**one["steps"][-1], "step": "not-run", "read": read, "wrote": []}
+    one["steps"] = [step for step in one["steps"] if step["step"] in keep] + [note]
+    one["coordinates"]["split"] = split
+    one["scores"] = {name: {"not_run": "it did not run"} for name in one["scores"]}
+    one["predictions"] = {name: {"held": False, "reason": "not run"} for name in one["scores"]}
+    if split == "val":
+        one["freeze"] = None
+    return one
+
+
+def test_the_start_of_the_test_read_follows_the_test_read_not_the_split(one):
+    """Owner's ruling, 2026-12-18. An entry states `test_read_started` wherever one of its
+    steps is a test read, at split `val` as at `test`, and it is that step's start."""
+    started = one["steps"][3]["started"]
+    assert one["steps"][3]["step"] == "test-read" and one["test_read_started"] == started
+    one["test_read_started"] = "2026-12-01T10:10:01Z"
+    with pytest.raises(EntryRefused, match=r"the entry's test read \(test-read\) started at"):
+        formats.read(one, "the entry")
+    one["test_read_started"] = None
+    with pytest.raises(EntryRefused, match="the entry.test_read_started is missing: the entry's"):
+        formats.read(one, "the entry")
+
+
+def test_a_point_not_run_at_val_states_the_start_of_a_test_read_it_holds(one):
+    """A validation that could not be scored after the test read was made: not run at `val`,
+    no freeze, the test read a step, and its start stated."""
+    started = one["test_read_started"]
+    _not_run(one, "val", ("val-predict", "test-read"))
+    one["steps"][1]["read"] = one["steps"][1]["read"][:1]  # it read no chosen settings here
+    assert formats.read(one, "the entry").test_read_started == started
+    one["test_read_started"] = None
+    with pytest.raises(EntryRefused, match="an entry with a test read records that"):
+        formats.read(one, "the entry")
+
+
+def test_a_point_not_run_at_val_with_no_test_read_states_no_start(one):
+    _not_run(one, "val", ())
+    with pytest.raises(EntryRefused, match="test_read_started is given, and no step of the entry"):
+        formats.read(one, "the entry")
+    one["test_read_started"] = None
+    assert formats.read(one, "the entry").test_read_started is None
+
+
+def test_a_test_entry_whose_test_read_left_no_result_states_when_it_started(one):
+    """Not run at `test`: the test read is the process that failed, so no step is one, and
+    the entry states the start of that process."""
+    _not_run(one, "test", ("val-predict", "val-score", "freeze"))
+    assert formats.read(one, "the entry").test_read_started == "2026-12-01T10:10:00Z"
+    one["test_read_started"] = None
+    with pytest.raises(EntryRefused, match="test_read_started is missing: a test entry records"):
+        formats.read(one, "the entry")
+
+
+def test_a_points_test_is_read_once(one):
+    again = {**one["steps"][3], "step": "test-read-again"}
+    one["steps"].insert(4, again)
+    with pytest.raises(EntryRefused, match=r"2 steps read test \(test-read, test-read-again\)"):
         formats.read(one, "the entry")
 
 
@@ -271,10 +346,16 @@ def test_a_score_the_last_step_did_not_write_is_refused(one):
         formats.read(one, "the entry")
 
 
-def test_a_scored_object_may_be_recorded_as_not_run_with_its_reason(one):
+def test_an_entry_is_wholly_scored_or_wholly_not_run(one):
+    """Owner's ruling, 2026-12-18, narrowing the choice of 2026-12-02 that one scored object
+    of an entry might be recorded as not run beside others that were scored."""
     one["scores"]["type-level-ranking"] = {"not_run": "the ranking was not scored"}
-    entry = formats.read(one, "the entry")
-    assert entry.scores["type-level-ranking"] == {"not_run": "the ranking was not scored"}
+    with pytest.raises(
+        EntryRefused,
+        match="scores.type-level-ranking says that it was not run, and the entry.scores."
+        "type-level is scored: an entry is wholly scored or wholly not run",
+    ):
+        formats.read(one, "the entry")
     one["scores"] = {name: {"not_run": "nothing ran"} for name in one["scores"]}
     with pytest.raises(EntryRefused, match="predictions.type-level is held, and every score says"):
         formats.read(one, "the entry")
