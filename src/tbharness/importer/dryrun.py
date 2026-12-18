@@ -137,13 +137,13 @@ from pathlib import Path
 
 from .. import canon, conditions, coords, summary
 from ..errors import Refusal
-from ..record import declared, store
+from ..record import declared, reference, store
 from ..record.formats import f0
 from ..scenarios import base
 from ..scenarios import structure_population as structure
 from . import entries as writing
 from . import index as indexing
-from . import inventory, pooled, reruns, rootcause, sequence
+from . import inventory, pooled, referencerows, reruns, rootcause, sequence
 from .source import ImportRefused
 
 NOT_IMPORTED = "not-imported.json"
@@ -155,7 +155,16 @@ STATED_BY_ONE = "a setting that a control or a method of its block states and th
 FEWER_SEEDS = "cells of the main results with fewer than five seeds, which are exploratory"
 PUBLISHED_SEEDS = 5  # what the PRD asks of a number in a comparison table
 # What is not checked yet of a family that is written: the dry run does not pass with it.
-REFERENCE_ROWS = pooled.REFERENCE_ROWS
+REFERENCE_RECORDS = "the reference records"
+# What the dry run says is not run yet: no call of a scoring program computes a reference
+# row from truth, so a recorded row is a landed copy that nothing has computed again. (The
+# case-level `random` block is the exception: every case-level ranking, scored again, gives
+# it back with its own numbers.)
+REFERENCE_RESCORING = (
+    "re-scoring of the reference rows where truth is held (the per-trace rows of the "
+    "call-tree floor and the two expectations, the broadcast rows, and the deployment "
+    "topology's row of the service graph): no scoring call computes them yet"
+)
 SEQUENCE_TABLE_COMMAND = "floorseqtable"  # wrote the earlier per-sequence tables
 TABLES = "tables"
 TABLE_COMMAND = "report"  # the earlier harness's command that wrote a comparison table
@@ -844,10 +853,35 @@ def run(importing, out, staging, now, rescore, pool):
     check("table parity", differing, numbers)
     differing, numbers = sequence_table_differences(importing, written)
     check("table parity per sequence", differing, numbers)
-    # the earlier root-cause tables: pooled tables, made again from the entries' scores
-    differing, numbers, root_cause_tables, waiting = pooled.differences(importing, written, pool)
+    # the reference records: one per corpus and scenario, from the scores the entries carry
+    # and from the validation scorings of the service graph, which are no entry
+    validation_scorings = listed.get(rootcause.VALIDATION_SCORING, [])
+    records, faults, examined, reference_counts = referencerows.build(
+        importing, importing.reference_table, written, validation_scorings
+    )
+    again = referencerows.build(importing, importing.reference_table, written, validation_scorings)
+    second = {reference.named(record): canon.canonical(record) for record in again[0]}
+    reference_files = []
+    for record in records:
+        what = reference.named(record)
+        try:
+            reference_files.append(reference.land(out, record)[0].as_posix())
+        except Refusal as fault:
+            faults.append(f"{what}: {fault}")
+            continue
+        if second.get(what) != canon.canonical(record):
+            faults.append(f"{what}: a second writing does not give the same record")
+    faults += reference.problems(out)
+    check(referencerows.CHECK, faults, examined + len(records))
+    reference_counts["records written"] = len(reference_files)
+    # the earlier root-cause tables: pooled tables, made again from the entries' scores and
+    # from the reference records
+    differing, numbers, root_cause_tables = pooled.differences(
+        importing, written, pool, referencerows.by_corpus(records)
+    )
     check(pooled.CHECK, differing, numbers)
-    not_run_yet = [REFERENCE_ROWS] if waiting else []
+    waits = any(record["scenario"] != rootcause.SCENARIOS["case"] for record in records)
+    not_run_yet = [REFERENCE_RESCORING] if waits else []
     # a landed cell is the structure tree's; a landed configuration the root-cause tree's;
     # a per-sequence score is a file of its own under a cell
     of_root_cause = f"{importing.source.trees[rootcause.TREE]}/"
@@ -913,6 +947,7 @@ def run(importing, out, staging, now, rescore, pool):
             STATED_BY_ONE: {"pairs": len(stated_by_one), "examples": stated_by_one[:EXAMPLES]},
             FEWER_SEEDS: {"cells": len(exploratory), "examples": exploratory[:EXAMPLES]},
             pooled.REPORTED: root_cause_tables,
+            REFERENCE_RECORDS: reference_counts,
         },
         "not_run_yet": not_run_yet,
         "passes": all(c["count"] == 0 for c in checks.values()) and not not_run_yet,

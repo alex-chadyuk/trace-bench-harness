@@ -10,7 +10,8 @@ directed precision, recall and F1 of the pairs whose score is above the cut; the
 of each over the cases, which is the corpus's number.
 
 The deployment topology, which a score file of the earlier harness holds beside those, is
-scored with no prediction and is not computed here.
+scored with no prediction and is not computed here. `pool_reference` is how the earlier
+report put several corpora's rows of it beside a pooled row: the mean over every case.
 
 No metric is defined in this file: every number is the benchmark's, or a mean of them.
 """
@@ -91,3 +92,14 @@ def pool_scores(results):
         "n_cases": len(cases),
         "mean": {key: sum(case[key] for case in cases) / len(cases) for key in (*METRICS, "auroc")},
     }
+
+
+def pool_reference(results):
+    """One row, over the cases of several corpora, of a number the scorer computed once a
+    corpus with no prediction: each corpus's row counted once for each of its cases, and
+    the mean of each number over them, as the earlier report took it. A result is
+    `{"n_cases": the corpus's cases, "row": its row}`."""
+    rows = [result["row"] for result in results for _ in range(result["n_cases"])]
+    if not rows:
+        raise SystemExit("the corpora hold no case to take a mean over")
+    return {key: sum(row[key] for row in rows) / len(rows) for key in (*METRICS, "auroc")}

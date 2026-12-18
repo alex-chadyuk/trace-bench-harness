@@ -512,7 +512,11 @@ same day.
   before anything lands.
 - The PRD's comparison tables (Output 2) have no reference block beside the headline block.
 
-Accepted, and not built yet. A reference record's path names its scenario, and the five
+Accepted on 2026-12-06, and built on 2026-12-18 in the form the owner approved that day
+([reference records](reference-records.md)). Of the four points above, the PRD has said
+since 2026-12-07 that a reference row has no adapter and that every root-cause table has a
+reference block; the record's own place in the PRD and in the plan's layout is proposed
+and not yet approved. A reference record's path names its scenario, and the five
 names are ruled since 2026-12-07 ([five scenarios](five-scenarios.md)): the record is kept
 by scenario. The per-trace score files are carried in the
 per-trace entries of the seven arms either way.
@@ -1013,9 +1017,9 @@ its hash. An entry carries its score file, so a row can be made again from the e
 its seeds, with no truth and no prediction.
 
 **Where it runs.** The pooling has to run under the interpreter the landed numbers were
-made with, so it is four calls of the root-cause scoring program (`pool_rca`,
-`pool_run_averaged`, `pool_rca_trace`, `pool_service_graphs`), in the scenario's scoring
-environment. The dry run is handed a pooling function, as it is handed its re-scorer: the
+made with, so it is calls of the root-cause scoring program (`pool_rca`,
+`pool_run_averaged`, `pool_rca_trace`, `pool_service_graphs`, and since 2026-12-18
+`pool_topology`), in the scenario's scoring environment. The dry run is handed a pooling function, as it is handed its re-scorer: the
 command writes each carried score to a file named by its hash and gives a call the groups
 as lists of those names, with an empty folder in the place of truth; a test hands the dry
 run a stand-in, and the fixture writes its tables with the same one. On the tag it is 21
@@ -1045,10 +1049,15 @@ entry's numbers.
 
 **What is reported and not counted:** the groups of entries that no earlier table reads.
 
-**What waits for the reference records.** The rows of a per-trace table that are no run of
-an arm (the broadcast rows and the reference rows) and their pooled files, and the
-deployment topology's row beside a service graph's. While a table holds any, the dry run
-names them under `not run yet` and does not pass (owner's ruling, 2026-12-17).
+**The rows that are no run of an arm** (the broadcast rows and the reference rows of a
+per-trace table, with their pooled files, and the deployment topology's row beside a
+service graph's) waited for the reference records until 2026-12-18, and the dry run named
+them under `not run yet` (owner's ruling, 2026-12-17). They are now made again from the
+records ([reference records](reference-records.md), *The earlier tables, made again from
+the records*): a per-trace row at the context length of the first arm the table's
+arguments name whose score file carries such rows, which is where the earlier report read
+it; a row of the reading that is not migrated from what the import took out of that arm's
+carried score; and the topology row as the mean of each corpus's row over its cases.
 
 **On the tag, 2026-12-17,** with the writer's entries and the scoring program's calls:
 nothing differs, of 1,334 things compared.
@@ -1066,6 +1075,13 @@ nothing differs, of 1,334 things compared.
 - Six groups of entries are in no table, and are reported: `control/rule`, `rca/baro` and
   `rca/rcd` at rungs l and xl, which no earlier case-level table reads.
 
+**On the tag, 2026-12-18,** with the reference records: nothing differs, of 1,674 things
+compared. 122 per-trace rows and the 14 topology rows are made again from the records;
+the reading that is not migrated accounts for 107 rows and 140 pooled files (22 rows and
+30 files more: the two rows the scorer computed under it with no run of an arm); 492
+pooled files are given back by content. Nothing waits. A per-trace row's whole-number
+counts, which the earlier report summed over the seeds' rows, are compared since that day.
+
 The same folders gave the same totals when they were first measured, on 2026-12-09, with
 every reading still imported: 236 case-level rows, 95 per-trace rows of an arm, and 428
 pooled files tied by content (299 of the case-level folders, 129 of the per-trace ones).
@@ -1077,7 +1093,7 @@ summary too. They are no number of an entry and are never read.
 
 ## Not written yet
 
-Reference rows and broadcast rows: their representation is accepted, and their record is
-not built. Until it is, the dry run names the rows that wait for it and does not pass. The
-written form of a reference record, and what the import would check before it writes one,
-are proposed in [reference records](reference-records.md), for the owner.
+Reference rows and broadcast rows have their records since 2026-12-18 ([reference
+records](reference-records.md)): the form the owner approved that day, the tracked table
+of the rows, the writer and its check. Not built: a scoring call that computes a reference
+row again from truth. The dry run names that as not run yet and does not pass.

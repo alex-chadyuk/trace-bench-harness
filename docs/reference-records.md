@@ -1,7 +1,11 @@
 # Reference records: the written form
 
-**Proposed on 2026-12-17 and approved by the owner on 2026-12-18, as proposed** (*What the
-owner approved*, below). The owner accepted on
+**Proposed on 2026-12-17, approved by the owner on 2026-12-18 as proposed (*What the owner
+approved*, below), and built that day** for the import: the form and its reader, the
+tracked table of reference rows, the writer, the check `reference rows` of the dry run, and
+the comparison of the earlier root-cause tables' rows that are no run of an arm. One thing
+is not built: no scoring call computes a reference row again from truth (*What is not
+built*). The owner accepted on
 2026-12-06 how the root-cause baselines are represented ([root
 cause](import-root-cause.md), *How they are represented*): a number the scorer computes
 with no prediction is a *reference row*, recorded once per corpus and not once per arm, in
@@ -13,7 +17,8 @@ what the import checks before it writes one.
 
 Measured on 2026-12-17 over the entries the dry run writes from the tag, after the owner's
 ruling of that day on the readings (no row of the reading `upstream-only` is carried, so
-none is recorded).
+none is recorded), and again on 2026-12-18 with the writer: the counts below are the
+writer's.
 
 | Scenario | Reference rows | Where the landed copies are | Copies | Corpora |
 |---|---|---|---|---|
@@ -28,11 +33,15 @@ Three facts shape the form.
    arm reads a trace through a window that starts after `c` context positions, and the
    scorer writes that window into every row it computes in the arm's file. On 16 of the 25
    corpora every arm has one `c` and a row has one content; on 6 it has two and on 3 three.
-   Between two copies of one corpus the fields that differ are `c`, the per-case detail
-   (`cases`) and one count (`counts.n_rc_unreachable_context`) for every row, and for
-   `control/trace-random` also its position-level expectation and what is computed from it
-   (`p@1` and `p@3` under `metrics` and `random`, with the bootstrap and the breakdowns that
-   hold them).
+   Between two copies of one corpus at two context lengths the fields that differ are, at
+   whatever depth of the row: `c`; the count of root causes that fall inside the context
+   (`n_rc_unreachable_context`, of the row and of each case); each case's count of traces
+   too short for the window (`n_skipped`); and for `control/trace-random` also its
+   position-level numbers (`p@1` and `p@3`, wherever the row holds them: its metrics, its
+   expectation, its intervals and its breakdowns). No other field differs. These are the
+   fields the earlier report dropped before it compared two arms' copies of a row. (The
+   page of 2026-12-17 said that the per-case detail differs as a whole; measured with the
+   writer, it differs in those fields only.)
 2. **Two copies of one corpus at one context length are the same bytes:** 0 of the 255
    corpus rows have two contents at one `c`.
 3. **A broadcast row says whose it is.** Each names the SHA-256 of the ranking it was
@@ -46,8 +55,11 @@ One reference record per corpus, benchmark version and scenario:
     record/_reference/<scenario>/<benchmark>/<rung>/<variant>/seed=<k>/r0-<hash>.json
 
 The file's name carries its format (`r0`: an imported reference record) and the first
-characters of its content hash, as an entry's does. A record is append-only: a later one
-for the same corpus names the one it supersedes.
+eight characters of its content hash, as an entry's does. A record is append-only: a later
+one for the same corpus names the one it supersedes. The schema is
+`src/tbharness/record/reference-0.json`, the reader `record/reference.py`; like an entry
+format's, the schema may change until the first record lands, and a test fails if it
+changes after.
 
 ```
 format              0
@@ -61,15 +73,16 @@ rows                one item for each reference row of the scored object:
     reading         the reading it was computed under, by its name here, or null
     landed_as       its name in the landed score files (control/trace-callees/hop0),
                     or the block that holds it (random, floor_topology)
-    computed        what the scorer was asked: its mode, and for a per-trace row the
-                    selection and the bootstrap the row states
+    computed        what the scorer was asked: { mode }, and for a per-trace row also
+                    { select, cap, bootstrap: { b, seed, level } }, as the row states
     by_context      { "<c>": the scorer's output for the row at that context length }
                     for a per-trace row; one key, "none", for a row with no window
-    copies          the landed score files it was read from: [{ path, sha256, context }]
-broadcast           per trace only: one item for each published arm's row:
+    copies          the landed score files it was read from: [{ path, sha256, context }],
+                    in order of path; context is a key of by_context
+broadcast           a list, empty but per trace: one item for each published arm's row:
     entry           the roster entry whose ranking it is
-    ranking         the hash of that ranking, which the row names and the entry's
-                    case-level prediction states
+    ranking         the hash of that ranking (sha256:<64 hex>), which the row names and
+                    the entry's case-level prediction states
     landed_as, by_context, copies       as for a row
 supersedes          null, or the content hash of the record this one replaces
 ```
@@ -84,36 +97,93 @@ of a corpus under a scorer. It states no adapter version either. What ties it to
 entries is the list of copies, by path and hash, each of which is the score file of an
 entry or a file the import lists as not imported (a validation scoring).
 
+The reader refuses, naming the fault: a field that is missing or is not one of the
+format's; a record with no row; rows that are not in order of name, each once; a row held
+at no context length, or at `none` beside a context length; a context that is neither a
+whole number nor `none`, or whose row does not state that `c`; copies that are not in order
+of path, each once; a copy at a context the row is not held at, and a context with no
+copy. It knows no scenario and no row by name: that is the table's.
+
 ## What the import checks before it writes one
 
 A tracked table beside the targets table, `imports/<import>/reference-rows.toml`, names
-the reference rows of each scenario: the name here, the name or block it landed as, the
-scorer's mode, the reading, and the fields that follow the window. A new check of the dry
-run, `reference rows`, then counts:
+the reference rows of each scenario: the name here, the name or block it landed as,
+whether that is a row or a block, the scorer's mode, the reading, and the fields that
+follow the window. It names the broadcast rows by their prefix and by the field that holds
+the ranking's hash. The check `reference rows` of the dry run counts:
 
-- a row of a per-trace score file that is none of: a reading of the file's arm, a row the
-  import took out by name, a broadcast row, or a reference row the table names;
-- a reference row the table names that a score file of its scenario does not hold;
-- two copies of one corpus that differ in a field the table does not list as following
-  the window;
+- a row of a carried per-trace score that is none of: a reading of the file's arm, a
+  broadcast row, or a reference row the table names (a row the import took out by name is
+  in no carried score). This is the *closure of rows*: every row of every carried
+  per-trace score is an entry's number, a recorded reference row, a recorded broadcast
+  row, or named as taken out;
+- a reference row the table names that a score file of its scenario does not hold. A
+  per-trace file that holds no row but its arm's own was scored for the arm alone (the
+  earliest-error control's), and is not asked for them;
+- a row that is not of the mode the table gives it, or is not named after the reading the
+  table gives it;
 - two copies of one corpus at one context length that differ at all;
+- two copies of one corpus at two context lengths that differ in a field the table does
+  not list as following the window;
 - a broadcast row whose ranking is not the case-level prediction of the roster entry it
   names, on that corpus;
-- a reference record that the record's own reader refuses, or that a second writing does
-  not reproduce byte for byte.
+- a record that the reader refuses, or that a second writing does not reproduce byte for
+  byte.
 
-With the records written, three things that wait today are checked, and the dry run's
-`not run yet` line goes:
+The dry run writes the records under its output folder, at the paths above.
 
-- **table parity of the rows that are no run of an arm:** the 144 rows of the four
-  per-trace tables and their 204 pooled files, pooled again from the reference records'
-  rows at the context length each table's arm states, and the deployment topology's row
-  beside each of the 14 service-graph rows;
-- **re-scoring of a reference row,** where truth is held: the scorer asked again with no
-  prediction gives the recorded output (a scoring call to add to the root-cause scoring
-  program, with the per-trace calls of the reference rows);
-- **`closure` of rows:** every row of every carried per-trace score file is an entry's
-  number, a recorded reference row, a recorded broadcast row, or named as taken out.
+**On the tag, 2026-12-18:** 65 records. 25 of `rootcause-case`, each one row from every
+case-level score file of its corpus (555 copies); 25 of `rootcause-trace`, each three rows
+(375 copies) and ten broadcast rows at rungs xs, s and m, three at l and xl (180 rows,
+1,110 copies); 15 of `rootcause-servicegraph` (30 copies: 24 of the entries' files and the 6
+validation scorings'). Of the 75 per-trace rows, 48 are held at one context length, 18 at
+two and 9 at three. 2,070 copies were examined, and the check counts nothing. All 1,110
+broadcast copies name the case-level prediction of their roster entry.
+
+## The earlier tables, made again from the records
+
+The earlier root-cause tables hold rows that are no run of an arm: the reference rows and
+the broadcast rows of the four per-trace tables, and the deployment topology's row beside
+each service graph's ([root cause](import-root-cause.md), *The check of the earlier
+root-cause tables*). They are now made again from the reference records.
+
+The earlier report read every such row of a per-trace table from the score files of one
+arm: the first arm its arguments name whose file carries them. So a table's row is pooled
+from each corpus's record at the context length of that arm's file there, which the record
+states for each copy. A row of the reading that is not migrated is in no record; it is
+made again from what the import took out of that same arm's carried score, and reported
+with the others of its reading. A per-trace row's whole-number counts are compared too,
+as the sums over its seeds' rows: the pooled numbers of most of these rows do not depend
+on the window, and their counts do. The topology row is the mean of each corpus's row
+over its cases, by a call of the scoring program (`pool_topology`), since the earlier
+report took it under the scoring environment's interpreter.
+
+**On the tag, 2026-12-18,** with the scoring program's calls: nothing differs, of 1,674
+things compared. 122 per-trace rows and all 14 topology rows are made again from the
+records; 22 more per-trace rows are of the reading that is not migrated (the two rows the
+scorer computed under it, at each of the 11 rungs the four tables hold between them);
+together the 144 rows that waited. Their
+204 pooled files are all accounted for by content: 174 more are given back than before,
+and 30 more are of that reading. Every pooled file of a per-trace folder is now accounted for, as every one of a
+case-level folder was.
+
+That the rule matters was shown by breaking it: read from the last arm a table names
+instead of the first, 49 things differ. A corpus has more than one context length only at
+rungs xs and s, so only there can the choice of arm show.
+
+## What is not built
+
+- **Re-scoring of a reference row, where truth is held.** No scoring call computes a
+  per-trace reference row, a broadcast row or the topology row of the service graph from
+  truth, so a recorded row is a landed copy that nothing has computed again. The dry run
+  names this under `not run yet` and does not pass. The case level is the exception: a
+  case-level ranking, scored again, gives the `random` block back with its own numbers,
+  and `re-scoring` compares it. A per-trace reference row is computed for a *selection*
+  (which traces an arm read, at its context length), so the call needs an arm's ranking
+  for the selection, and the broadcast rows need the case rankings.
+- **A reference record of this harness's own runs** (version 1), which a truth-side step
+  writes.
+- **The comparison tables' reference block,** which reads the records (the reporter).
 
 ## What the owner approved
 

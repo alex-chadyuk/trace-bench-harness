@@ -1,0 +1,90 @@
+# The reference rows of version 0: the numbers the earlier harness's scorers computed with no
+# prediction, which the import writes into reference records, one per corpus and scenario
+# (`docs/reference-records.md`; the form was approved by the owner on 2026-12-18).
+#
+# A reference row is no roster entry and has no targets. This table names each one, so that
+# the import fails closed on a row it does not know: the check `reference rows` of the dry
+# run counts a row of a per-trace score file that is none of a reading of the file's arm, a
+# row the import took out by name, a broadcast row, or a row named here.
+#
+#   scenario             the scenario whose score files hold the row
+#   name                 the row's name here. A per-trace row's name drops the reading
+#   landed_as            its name in the landed score files: a row of a per-trace file's
+#                        `rows`, or the block of a case-level or service-graph file
+#   held_as              `row` or `block`
+#   mode                 what the scorer was asked. A row states it; a block does not, and
+#                        the table's word is then the only statement of it
+#   reading              the reading it was computed under, by its name here, or "none".
+#                        For a row it must be the reading its landed name ends with
+#   follows_the_window   the fields that follow the context window of the arm the row was
+#                        computed beside, at any depth of the row. Two copies of a row on
+#                        one corpus at two context lengths may differ in these and in
+#                        nothing else; two copies at one context length may not differ
+#
+# A sample-graph arm reads a trace through a window that starts after `c` context positions.
+# The scorer writes that window into every row it computes in the arm's file: the context
+# length itself (`c`), the count of root causes that fall inside the context
+# (`n_rc_unreachable_context`, of the row and of each case), each case's count of traces too
+# short for the window (`n_skipped`), and, for the row that is an expectation over window
+# positions, the position-level numbers (`p@1`, `p@3`, wherever the row holds them). These
+# are the fields the earlier report dropped before it compared two arms' copies of a row,
+# and the lists below are what the import measured on the tag: no other field differs.
+#
+# No row of the reading `upstream-only` is named: it is not migrated, the import takes its
+# rows out of every carried score by name, and nothing of it is a reference record's number.
+
+[[rows]]
+scenario = "rootcause-case"
+name = "control/random"
+landed_as = "random"
+held_as = "block"
+mode = "random"
+reading = "none"
+follows_the_window = []
+
+[[rows]]
+scenario = "rootcause-trace"
+name = "control/trace-random"
+landed_as = "control/trace-random"
+held_as = "row"
+mode = "random"
+reading = "none"
+follows_the_window = ["c", "n_rc_unreachable_context", "n_skipped", "p@1", "p@3"]
+
+[[rows]]
+scenario = "rootcause-trace"
+name = "control/trace-callees"
+landed_as = "control/trace-callees/hop0"
+held_as = "row"
+mode = "callees"
+reading = "upstream-closure"
+follows_the_window = ["c", "n_rc_unreachable_context", "n_skipped"]
+
+[[rows]]
+scenario = "rootcause-trace"
+name = "floor/trace-topology"
+landed_as = "floor/trace-topology/hop0"
+held_as = "row"
+mode = "topology"
+reading = "upstream-closure"
+follows_the_window = ["c", "n_rc_unreachable_context", "n_skipped"]
+
+[[rows]]
+scenario = "rootcause-servicegraph"
+name = "floor/topology"
+landed_as = "floor_topology"
+held_as = "block"
+mode = "topology"
+reading = "none"
+follows_the_window = []
+
+# The rows computed from another roster entry's case-level ranking, applied to every failed
+# trace. Each is named `<prefix><roster entry>` in a landed file and names the ranking it
+# was computed from by its SHA-256, in the field `ranking`; that ranking must be the
+# case-level prediction of that roster entry on the corpus.
+[[broadcast]]
+scenario = "rootcause-trace"
+prefix = "broadcast/"
+mode = "broadcast"
+ranking = "source_ranking_sha256"
+follows_the_window = ["c", "n_rc_unreachable_context", "n_skipped"]
