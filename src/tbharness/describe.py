@@ -400,6 +400,13 @@ def check(document):
         raise DescriptionRefused("this is not a run's description: its fields are not the format's")
     if document["format"] != FORMAT:
         raise DescriptionRefused(f"the description states format {document['format']!r}")
+    for name, point in sorted(document["points"].items()):
+        supersedes = point.get("supersedes")
+        if not isinstance(supersedes, dict) or sorted(supersedes) != ["test", "val"]:
+            raise DescriptionRefused(
+                f"{name}: supersedes does not name, for each split, the entry a re-run's "
+                "entry there supersedes"
+            )
     hosts = document["hosts"]
     if [host.get("host") for host in hosts] != list(range(1, len(hosts) + 1)):
         raise DescriptionRefused("the description's hosts are not numbered from 1")

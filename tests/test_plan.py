@@ -113,7 +113,7 @@ def test_a_result_of_another_version_needs_a_declared_rerun_and_the_other_points
     for declared_rerun in ({"rerun_versions": [0]}, {"rerun_entries": [entry_hash]}):
         _, resolution = _resolve(tmp_path, plan_entry(seeds=[1, 2], **declared_rerun))
         point = resolution.points[1]
-        assert (point.label, point.supersedes) == (plans.RERUN, entry_hash)
+        assert (point.label, point.supersedes) == (plans.RERUN, {"test": entry_hash, "val": None})
 
     with pytest.raises(plans.PlanRefused, match="rerun.versions names the plan's own adapter"):
         _resolve(tmp_path, plan_entry(rerun_versions=[1]))
@@ -126,7 +126,9 @@ def test_a_declared_rerun_of_the_plans_own_version_names_the_entry_and_runs_once
         root, plans.coords.Coordinates(**_coordinates(0)), conditions.digest(CONDITIONS)
     )
     _, resolution = _resolve(tmp_path, plan_entry(rerun_entries=[current.hash]))
-    assert [(p.label, p.supersedes) for p in resolution.points] == [(plans.RERUN, current.hash)]
+    assert [(p.label, p.supersedes) for p in resolution.points] == [
+        (plans.RERUN, {"test": current.hash, "val": None})
+    ]
     # once the re-run has landed, the entry the plan names is no longer the current one
     staging = tmp_path / "staging-rerun"
     staging.mkdir()

@@ -16,10 +16,17 @@ field list, an entry of this format is refused unless:
   under the same content hash, and its last step is a truth-side step that wrote its scores
   (scenario 34: the chain runs from the first step to the scores).
 
-A point whose method process left no result is recorded as *not run*: every score is
-`{"not_run": <reason>}`, no prediction file is held, and its last step is the truth host's
-note. Such an entry needs no step that read the chosen settings, since the test read is what
-did not run.
+An entry is wholly scored or wholly not run. A point that was left without a result is
+recorded as *not run*: every score is `{"not_run": <reason>}`, no prediction file is held,
+and its last step is the truth host's note. Such an entry needs no step that read the chosen
+settings, since the test read may be what did not run. An entry that scores some objects
+and says of others that they were not run is refused, and so is one with no score at all.
+
+`freeze` follows the split: a test entry carries one and a validation entry none.
+`test_read_started` follows the test read: an entry states it wherever one of its steps is
+a test read (a method process that wrote a test prediction), at split `val` as at `test`,
+and it is that step's start. A test entry whose test read left no result states the start
+of the process that failed. An entry with no test read at split `val` states none.
 
 Roles that link an entry to its steps' manifests: a step that reads the chosen settings names
 them with role `chosen-settings`; a step that writes the prediction file of a scored object
@@ -51,12 +58,51 @@ SCHEMA["types"] = {
 CHOSEN_SETTINGS_ROLE = "chosen-settings"
 FREEZE_ROLE = "freeze"
 PREDICTION_ROLE = "prediction:{object}"
+TEST_ROLE = "prediction:"  # how a role of a test prediction begins
 VALIDATION_ROLE = "validation:"  # how a role of a validation prediction begins
 SCORE_ROLE = "score:{object}"
 
 
 def _wrote(steps, role):
     return {(w["hash"], w["bytes"]) for step in steps for w in step["wrote"] if w["role"] == role}
+
+
+def test_reads(document):
+    """The steps of an entry that read test: a method process that wrote a test
+    prediction. (The step that scores test writes the cut prediction, on the truth side.)"""
+    return [
+        step
+        for step in document["steps"]
+        if step["side"] == "method" and any(w["role"].startswith(TEST_ROLE) for w in step["wrote"])
+    ]
+
+
+def _check_split(document, what):
+    """`freeze` follows the split, and `test_read_started` follows the test read."""
+    is_test = document["coordinates"]["split"] == "test"
+    if is_test and document["freeze"] is None:
+        raise EntryRefused(f"{what}.freeze is missing: a test entry records it")
+    if not is_test and document["freeze"] is not None:
+        raise EntryRefused(f"{what}.freeze is given at split val, where no freeze was written")
+    reads, started = test_reads(document), document["test_read_started"]
+    if len(reads) > 1:
+        names = ", ".join(step["step"] for step in reads)
+        raise EntryRefused(
+            f"{what}.steps: {len(reads)} steps read test ({names}); a point's test is read once"
+        )
+    if reads:
+        if started != reads[0]["started"]:
+            raise EntryRefused(
+                f"{what}.test_read_started is {started if started is not None else 'missing'}: "
+                f"the entry's test read ({reads[0]['step']}) started at {reads[0]['started']}, "
+                "and an entry with a test read records that"
+            )
+    elif is_test and started is None:
+        raise EntryRefused(f"{what}.test_read_started is missing: a test entry records it")
+    elif not is_test and started is not None:
+        raise EntryRefused(
+            f"{what}.test_read_started is given, and no step of the entry is a test read"
+        )
 
 
 def _check_freeze(document, what):
@@ -142,6 +188,12 @@ def _check_outputs(document, what):
     if last["side"] != "truth":
         raise EntryRefused(f"{what}.steps: the last step ({last['step']}) is not a scoring step")
     scored = {name for name, score in document["scores"].items() if "not_run" not in score}
+    unscored = sorted(set(document["scores"]) - scored)
+    if scored and unscored:
+        raise EntryRefused(
+            f"{what}.scores.{unscored[0]} says that it was not run, and "
+            f"{what}.scores.{min(scored)} is scored: an entry is wholly scored or wholly not run"
+        )
     if _not_run(document):
         held = sorted(name for name, p in document["predictions"].items() if "hash" in p)
         if held:
@@ -164,7 +216,7 @@ def _check_outputs(document, what):
 def check(document, what):
     schema.check(document, SCHEMA, what)
     common.check_address(document, what)
-    common.check_split(document, what)
+    _check_split(document, what)
     manifest.check_steps(document["steps"], f"{what}.steps")
     _check_freeze(document, what)
     _check_outputs(document, what)

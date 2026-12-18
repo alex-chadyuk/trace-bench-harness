@@ -950,6 +950,42 @@ them among the cells with fewer than five seeds. Built so since that day.
     the reference rows) are left for the reference records. Until those are built, the
     dry run keeps a line for them under `not run yet` and does not pass.
 
+The owner approved these on 2026-12-18, each as built.
+
+**The readings, the shared score and the table check** (the list of the pull request that
+built the rulings of 2026-12-17):
+
+17. Where the rename stops. This harness says `upstream-closure` and `upstream-only`
+    wherever it names a reading itself. What the earlier harness wrote keeps its words: a
+    folder of the tag, a row of a carried score file (`<arm>/hop0`), the scorer's own
+    field `hop0`, a carried record's `readings` and `primary_reading`, the rows the
+    scoring call gives when it scores a version-0 ranking again, and the registry's
+    one-line note on an arm.
+18. The 30 per-trace entries of `rca/trace` and `rca/trace-core` keep `score_record_row:
+    <arm>/hop1` beside `row: <arm>/hop0`. It is a true statement of which row the landed
+    score record summarised, although that row is taken out of the carried score and
+    listed as deprecated.
+19. The form of a shared score, in all three parts: `shares` declared in the targets
+    table; a sharing entry stating every step of its arm's first entry, with their time
+    counted whole in each; and the check `shared scores` as the only ground on which
+    `closure` passes a score file in two entries.
+20. What "not migrated" means. No entry carries a result of `upstream-only`. The check
+    `table parity of root cause` may read the landed score files of that reading, and the
+    rows taken out of a carried per-trace score, only to account for the earlier tables'
+    rows and pooled files by content; they are reported under their own heading and never
+    as an entry's numbers.
+21. A row of an earlier root-cause table is given exactly one pooled file of its content
+    that no other row has been given, since the earlier report wrote one file a row. A row
+    left with no unclaimed file, and a case-level pooled file that no row gives back, are
+    faults.
+22. In the import a cell is exploratory where its written entries give fewer than five
+    seeds, counted whether or not they land, so that a file missing from a staging store
+    never makes a cell exploratory. The rule holds in every scenario, not the service
+    graph alone.
+23. The dry run's count of root-cause configurations is of roster entries'
+    configurations, one for each pair of a roster entry and a landed score file: 1,010
+    over the tag's 915 score files, since 95 per-trace files are two roster entries'.
+
 ## Not built yet
 
 The five scenarios the owner ruled on 2026-12-06 in place of two are named since
