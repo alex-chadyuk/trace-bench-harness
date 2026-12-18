@@ -1,12 +1,13 @@
-# Reference records: the proposed written form
+# Reference records: the written form
 
-**Proposed on 2026-12-17, for the owner. Nothing of it is built.** The owner accepted on
+**Proposed on 2026-12-17 and approved by the owner on 2026-12-18, as proposed** (*What the
+owner approved*, below). The owner accepted on
 2026-12-06 how the root-cause baselines are represented ([root
 cause](import-root-cause.md), *How they are represented*): a number the scorer computes
 with no prediction is a *reference row*, recorded once per corpus and not once per arm, in
 a record of its own, `record/_reference/<scenario>/...`, with "a small written form of its
-own, fixed like the entry formats before anything lands". This page proposes that form,
-what the import checks before it writes one, and what is left for the owner to choose.
+own, fixed like the entry formats before anything lands". This page gives that form and
+what the import checks before it writes one.
 
 ## What there is to record
 
@@ -114,26 +115,29 @@ With the records written, three things that wait today are checked, and the dry 
 - **`closure` of rows:** every row of every carried per-trace score file is an entry's
   number, a recorded reference row, a recorded broadcast row, or named as taken out.
 
-## For the owner
+## What the owner approved
 
-1. **The grain of a record: one per corpus and scenario** (proposed), holding every
-   reference row of the scored object and, per trace, the broadcast rows. The alternative
-   is one record per reference row, which makes 5 small files a corpus where this makes 3
-   and splits the broadcast rows from the rows they are read beside.
-2. **A row is held whole at each context length** (proposed). The alternative stores the
-   window-free part once and the window fields by context length; it is smaller, and it
-   needs the list of window fields to be part of the format rather than of a check.
+On 2026-12-18, each as proposed here on 2026-12-17.
+
+1. **The grain of a record: one per corpus and scenario,** holding every reference row of
+   the scored object and, per trace, the broadcast rows.
+2. **A row is held whole at each context length,** as the scorer wrote it, under
+   `by_context`. The list of fields that follow the window stays in the tracked table the
+   check reads, and is no part of the format.
 3. **The broadcast rows live in the per-trace reference record,** under the roster entry
-   each belongs to (accepted on 2026-12-06; the form above is the proposal).
+   each belongs to. The `broadcast` block is as written above: `entry`, `ranking`, and
+   `landed_as`, `by_context` and `copies` as for a row.
 4. **The `floor/topology` row of a validation scoring** (seed 0 of each rung and series)
-   is recorded too, from a score file that is no entry: the row is a property of the
-   corpus, and a table of the graph axis does not read seed 0. The alternative leaves the
-   three seed-0 corpora without a graph reference record.
-5. **The name of a per-trace reference row drops the reading from its name** and states
-   it as a field (`control/trace-callees` at `upstream-closure`), since one reading of
-   each is left. The landed name stays in `landed_as`.
-6. **A reference record is superseded, never edited,** as an entry is.
-7. **The PRD has no word for a reference record:** Non-Negotiable 2's *built-in* form
-   names "a floor, a reference row or a control" as an ordinary adapter, the plan's record
-   layout (D2) has no `_reference` folder, and Output 2's comparison tables have no
-   reference block. Listed on 2026-12-06; still the owner's.
+   is recorded too, from a score file that is no entry. Each of the three seed-0 corpora
+   therefore has a service-graph reference record, whose copies name the validation
+   scorings the import lists as not imported.
+5. **The name of a per-trace reference row drops the reading,** which is stated as a field
+   by its name here (`control/trace-callees` at `upstream-closure`). The landed name stays
+   in `landed_as`.
+6. **A reference record is superseded, never edited,** as an entry is. A later record for
+   the same corpus names the one it replaces by content hash in `supersedes`.
+
+**Still open:** the PRD and the plan have no word for a reference record (Non-Negotiable
+2's *built-in* form, Output 2's comparison tables, the plan's record layout D2). The
+owner asked for the exact wording, each as the current sentence and its replacement, and
+approves it before either file is edited.

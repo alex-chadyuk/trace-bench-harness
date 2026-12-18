@@ -184,7 +184,9 @@ def land(root, document, staging, rerun, now):
     coordinates, a second successor of one entry, or a re-run that the plan does not declare.
 
     `rerun` says whether the plan declares a re-run at these coordinates (`RERUN_DECLARED` or
-    `RERUN_NOT_DECLARED`). Until plans are read by the harness, the caller states it."""
+    `RERUN_NOT_DECLARED`). The caller states it: `tbh job collect` prints it from the
+    description's label, and landing does not read the plan (the standing arrangement,
+    owner's ruling of 2026-12-18)."""
     if rerun not in (RERUN_DECLARED, RERUN_NOT_DECLARED):
         raise LandingRefused(
             f"rerun is {rerun!r}, not {RERUN_DECLARED!r} or {RERUN_NOT_DECLARED!r}"
