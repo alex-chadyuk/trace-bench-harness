@@ -87,6 +87,14 @@ class Lab:
         (entry,) = [e for e in found.values() if e is not None]
         return entry, staging
 
+    def again(self, name, *entries):
+        """A later plan in the same checkout, run on machines of its own."""
+        self.tmp = self.tmp / name
+        self.tmp.mkdir()
+        self.hosts = {}
+        _, self.plan_path = checkout(self.root, *entries, name=name)
+        return self.describe()
+
 
 @pytest.fixture
 def lab(tmp_path, monkeypatch):
@@ -471,6 +479,39 @@ def test_a_validation_read_that_fails_is_recorded_as_not_run_and_no_test_is_read
     resolved = plans.resolve(one.root, plans.load(one.root, one.plan_path))
     assert [(point.label, point.supersedes) for point in resolved.points] == [(plans.REUSE, None)]
     assert len(m.runtime.ran) == 1
+
+
+def test_today_a_declared_rerun_that_fails_at_validation_again_cannot_land(lab):
+    """What happens today (owner's question, 2026-12-18). A point has a landed not-run
+    entry at split `val`; a later plan declares the re-run by that entry's hash, and the
+    validation read fails again."""
+    one = lab()
+    one.describe()
+    m, _, _ = one.host("m")
+    m.runtime.fail = lambda command: Exit(3, None, None, None)
+    one.run("m", 1, METHOD_PLACE), one.run("s", 2, TRUTH_PLACE)
+    first, staging = one.entry()
+    path, _ = store.land(one.root, first, staging, store.RERUN_NOT_DECLARED, NOW)
+    landed = path.name.rsplit("-", 1)[-1].removesuffix(".json")
+    (current,) = [point for point in one.resolution.points]
+    held = store.current(
+        one.root,
+        plans.coords.Coordinates(**{**current.coordinates.as_document(), "split": "val"}),
+        current.digest,
+    )
+    assert held.hash.removeprefix(canon.PREFIX).startswith(landed)
+
+    document = one.again("2026-12-04-again", plan_entry(rerun_entries=[held.hash]))
+    (point,) = one.resolution.points
+    assert (point.label, point.supersedes) == (plans.RERUN, None)
+    assert next(iter(document["points"].values()))["supersedes"] is None
+    m, _, _ = one.host("m")
+    m.runtime.fail = lambda command: Exit(3, None, None, None)
+    one.run("m", 1, METHOD_PLACE), one.run("s", 2, TRUTH_PLACE)
+    second, staging = one.entry()
+    assert second["coordinates"]["split"] == "val" and second["supersedes"] is None
+    with pytest.raises(store.LandingRefused, match="would leave a second current entry"):
+        store.land(one.root, second, staging, store.RERUN_DECLARED, NOW)
 
 
 def test_test_is_not_scored_before_its_freeze_is_written(lab):
