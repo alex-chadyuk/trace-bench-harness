@@ -17,6 +17,12 @@ read were ruled on 2026-12-07 ([five scenarios](five-scenarios.md)). Root cause 
 them: `rootcause-case`, `rootcause-trace` and `rootcause-servicegraph`, one for each axis of
 the targets table. "The case level", "per trace" and "the graph axis" below are those.
 
+**On 2026-12-17 the owner ruled again on the readings** of the arms that read TRACE's
+sample graph: they are named by what they read, each arm is two roster entries, and one
+reading is not migrated (*The ruling of 2026-12-17 on the readings*, below). The sections
+before that one are the account the first ruling was made on, and say `hop0` and `hop1`
+as the earlier harness does; where the later ruling changes what they say, they say so.
+
 What was read, on 2026-12-04: the earlier harness's root-cause source, both of its plans with
 every dated addendum, its tables and findings, and its 2,361 root-cause run records, all at
 the imported commit; and the code of each method at the commit the earlier harness pinned,
@@ -146,15 +152,28 @@ The import states the targets in a table of its own, beside the classification (
 section). The dry run will declare exactly those as each entry's first benchmarking
 conditions.
 
+**Amended on 2026-12-17.** The rows of the seven sample-graph arms in the table above are
+replaced by the ruling of that day: `hop0` is called `upstream-closure` and is the target
+of `rca/<arm>`; `source` is the target of a second roster entry, `rca/<arm>/source`, on
+each axis the arm scored it on; `hop1` is called `upstream-only` and is not migrated. The
+roster is the earlier registry's arms, with CausalRCA as two entries by series and each
+sample-graph arm as two by reading.
+
 ## The targets table
 
 `imports/predecessor-2026-11-14/rootcause-targets.toml` is the root-cause roster of version
-0 and its targets: 18 roster entries from the earlier registry's 17 arms (CausalRCA is two).
-For each entry it gives the arm's folder, its grain (`time-series` or `request`: *The
-owner's word for the entry writer*) and, on each axis the arm landed on, every landed
-configuration: the folder of its score file, whether it is the `target`, an `other`
-configuration of the same entry, or a `validation` scoring, and its values of the four
-arguments that are settings.
+0 and its targets: 25 roster entries from the earlier registry's 17 arms (CausalRCA is two,
+and since 2026-12-17 each of the seven sample-graph arms is two). For each entry it gives
+the arm's folder, its grain (`time-series` or `request`: *The owner's word for the entry
+writer*) and, on each axis the arm landed on, every landed configuration: the folder of
+its score file; whether it is the `target`, an `other` configuration of the same entry, a
+`validation` scoring, or `not-migrated`; and its values of the four arguments that are
+settings. The table also states the readings the earlier harness named otherwise
+(`[readings]`: `hop0 = "upstream-closure"`, `hop1 = "upstream-only"`). A setting of the
+table states the name here; a record's value is read through that list, and the table is
+refused if it states a reading by the name it renames. A configuration may state
+`shares`, the roster entry whose score file its own is too (*The ruling of 2026-12-17 on
+the readings*).
 
 ```
 tbh import targets --root . --name predecessor-2026-11-14 --tree <folder>
@@ -170,9 +189,12 @@ holds the table against the exported tag and fails closed. It refuses, naming it
   configuration, or a setting the table gives it none of; and a record that names another
   entry (`series`) than the one it is listed under.
 
-On the tag (2026-12-05) the table fits: 59 configurations (case: 18 targets and 29 others;
-per trace: 8 targets; graph: 2 targets and 2 validation scorings), which cover all 915 landed
-score files of the root-cause tree (735, 150 and 30). The first run of the check found the
+On the tag (2026-12-17) the table fits: 64 configurations of roster entries in 59 folders
+(case: 25 targets, 10 others and 12 not migrated; per trace: 13 targets, 5 of them sharing
+the score file of their arm's first entry; graph: 2 targets and 2 validation scorings),
+which cover all 915 landed score files of the root-cause tree (735, 150 and 30). On
+2026-12-05, before the second ruling, it was 59 configurations (case: 18 targets and 29
+others; per trace: 8 targets). The first run of the check found the
 table wrong, not the records: the per-trace rank records of the five context arms state
 `subtract = none`, which the ruling's words give on both axes and the first draft of the
 table had left out per trace.
@@ -181,7 +203,8 @@ table had left out per trace.
 `rca/trace-core`, as first landed and per trace, carry none of the settings: the arms
 landed before the arguments existed. That the first landing is `hop1`, at `window` and 500,
 is the reading of the earlier source and plan the ruling rests on; the table says so in its
-header, and the check lists the four.
+header, and the check lists the four. Two of the four, the first landings, are of the
+reading that is not migrated since 2026-12-17.
 
 ## The three choices that were the owner's
 
@@ -202,13 +225,89 @@ The evidence did not settle these. The owner took the proposed answer to each.
    context arms were read, and registered `source` as a further row. **Ruled: `hop0`.** A
    target is not chosen again on results.
 
+## The ruling of 2026-12-17 on the readings
+
+The owner ruled on 2026-12-17, in the session's opening message and three answers of the
+same day: "I want both the `hop0` results and the `source` results of the sample-graph
+arms migrated to the new harness, not `hop0` alone. Rename the reading `hop0` to
+`upstream-closure` wherever the new harness names it. `hop-1` can be renamed
+`upstream-only` but should not be migrated." It replaces, for these seven arms, choices 1
+and 3 above.
+
+**The names.** A reading is named by what it reads of the upstream closure of a failed
+position: `upstream-closure` (the earlier `hop0`: the services upstream of a failed
+position, with that position's own), `upstream-only` (the earlier `hop1`: the upstream
+services alone) and `source` (unchanged). This harness uses those names wherever it names a
+reading itself: in an entry's conditions, in the targets table, in what the import says of
+a configuration, and in these documents from here on. What the earlier harness wrote keeps
+its words: a folder of the tag (`hop0`, `hop1-subpre`), a row of a carried score file
+(`<arm>/hop0`), a field the benchmark's scorer writes into every row (`hop0`, 0 or 1), and
+a field of a carried record (`readings`, `primary_reading`). The targets table holds the
+two lists together, and nothing else translates one into the other. That boundary is the
+build's reading of "wherever the new harness names it".
+
+**Two roster entries an arm (the owner's answer of that day: "own roster entry").**
+`rca/<arm>` is the arm at `upstream-closure`; `rca/<arm>/source` is the same arm at
+`source`, as CausalRCA is two entries by series. Each has its own target on each axis the
+arm scored the reading on, its own benchmarking conditions, and so its own row in a
+comparison table. The ranking with the pre-fault subtraction stays what it was: the same
+roster entry at other conditions, in the record and in no comparison table (the answer on
+the subtraction: keep the two, drop the third's). 14 roster entries then stand where 7
+did.
+
+**`upstream-only` is not migrated.** Its configurations stay named in the targets table, as
+`not-migrated`, so that the table still covers every landed score file, and no entry is
+written for one: 12 configurations, 180 case-level score files, listed as not imported with
+the ruling as the reason and not counted as a fault. The writer refuses a table that calls
+a configuration of that reading anything else, or anything else that.
+
+**Per trace, one score file is two roster entries'.** One run of an arm ranked every failed
+trace under every reading, and one score file holds the readings as rows. The five context
+arms scored `source` there; the first two arms did not, so `rca/trace/source` and
+`rca/trace-core/source` have no per-trace result. For the five, the per-trace
+configuration of `rca/<arm>/source` is the score file of `rca/<arm>`, and the targets
+table says so (`shares`). The writer makes the second entry from the same records: the
+same score, the same prediction and the same steps, at conditions that differ in the
+reading alone, with its own row named. The rank record of such a run names the reading it
+called primary, which is the first entry's; the second's reading has to be one the run
+wrote. A check of its own, `shared scores`, holds every such pair to this, and `closure`
+passes a score file in two entries only where that check bears the two out. Before the
+ruling a score file in two entries was always a fault, which is why the rows of the other
+readings were no entries.
+
+**The rows of `upstream-only` are taken out of a carried per-trace score, by name** (the
+answer of that day: drop them as deprecated). An entry carries its score file but for
+fields the import names as deprecated, each listed in its unscored block with the reason,
+and still states the hash of the file as it landed (owner's ruling, 2026-12-08). The rows
+so named are those whose name ends in the earlier name of the reading: the arm's own, and
+the two the scorer computed under that reading with no run of the arm (the callees
+expectation and the call-tree floor). Three rows in each of the 125 per-trace score files
+of the seven arms, 375 in all. The per-trace ranking, which is the prediction, is not
+altered: it still holds every reading, and scored again it gives the `upstream-only` row
+back, which `re-scoring` leaves out of the comparison by the entry's own list and by
+nothing else. The check `deprecated fields` counts an entry at that reading or one whose
+carried score holds a row of it.
+
+This supersedes the ruling of 2026-12-09 that `hop1` is imported and says that it is
+`hop1` wherever it appears. What is left of that reading in an entry is a name, never a
+number: the list of rows taken out, the carried records' own lists of what the ranking
+file holds, and, in the 30 per-trace entries of `rca/trace` and `rca/trace-core`, the row
+the landed score record summarised.
+
+Measured with the writer on the tag (2026-12-17): 1,010 configurations of roster entries
+over the 915 landed score files; 824 are entries (555 at the case level, 245 per trace of
+which 95 share their arm's score file, and 24 service graphs) and 186 are listed as not
+imported and are no fault (the 180 of `upstream-only` and the 6 validation scorings of the
+service graph). None is refused.
+
 ## What the ruling left open
 
 The ruling left three things to the roster and the writer. The table above does not decide
 them. Two are ruled; the third is the next section.
 
 **1. A per-trace entry and the readings one score file holds. Ruled on 2026-12-05, as
-proposed.** On the case axis each reading has a ranking and a score file of its own, so each
+proposed, and amended on 2026-12-17** (above: the `source` row is now the number of a
+second roster entry, which shares the score file, and the `hop1` row is taken out). On the case axis each reading has a ranking and a score file of its own, so each
 is an entry. Per trace it is otherwise: one run of an arm ranks every failed trace under
 every reading, and one score file holds the readings as rows (`rca/<arm>/hop0`, `/hop1`, and
 `/source` for the five context arms). **One per-trace entry per roster entry, at the
@@ -568,10 +667,14 @@ of one number: [the import](import.md), *The dry run with the root-cause family*
 
 The second family, written on 2026-12-07: the seven sample-graph arms and
 `control/trace-earliest`, with every case-level configuration the targets table names for
-them. 555 landed configurations on rungs xs, s and m (185 a rung): 120 are targets (eight
-roster entries, three rungs, five seeds) and 435 are the same roster entries at other
-conditions (another reading, or the subtraction). All are entries of `rootcause-case`.
-Measured with the writer over all 555: none is refused.
+them. 555 landed configurations on rungs xs, s and m (185 a rung). Since the ruling of
+2026-12-17 they are 15 roster entries (the control, and two for each arm): 225 are targets
+(15 roster entries, three rungs, five seeds), 150 are the same roster entries at other
+conditions (the subtracted rankings of the five context arms, under two readings), and 180
+are of the reading that is not migrated and are no entries. All 375 are entries of
+`rootcause-case`. Measured with the writer over all 555: none is refused. (As first
+written, every one of the 555 was an entry: 120 targets of eight roster entries and 435 at
+other conditions.)
 
 **The links are hashes, and for the export a hash and a folder.** The score record states
 the hash of the rank record, as before. The rank record states the hash of the export
@@ -603,13 +706,15 @@ arms it states a cut for each cell it read, and the arm's own cell is the one co
   the cell's own entry, then `export`, `test-read` and `score`. The `test-read` step carries
   the hashes of the model and of the freeze file beside those of the export and the
   ranking. The cell's own test read is no step: the arm reads the model, not that read.
-- *A subtracted ranking* (225 configurations) names by hash the rank record of the ranking
-  before the fault. That run is a step, `pre-read`, and its hash is on the `test-read` step.
+- *A subtracted ranking* (225 configurations landed, 150 of them migrated) names by hash
+  the rank record of the ranking before the fault. That run is a step, `pre-read`, and its hash is on the `test-read` step.
   A configuration whose record names such a ranking where the targets table states no
   subtraction, or the reverse, is not walked.
 - *Conditions:* the four settings the targets table gives the configuration (`reading`,
-  `subtract`, `select`, `cap`) and the grain `request`. 30 rank records of the first two
-  arms state none of the four (they landed before the arguments existed) and the table
+  `subtract`, `select`, `cap`) and the grain `request`. The reading is stated by its name
+  here (`upstream-closure`, `source`), and a record's value is read through the table's
+  list of renames. 30 rank records of the first two arms state none of the four (they
+  landed before the arguments existed, on the reading that is not migrated) and the table
   states them, as `tbh import targets` reports; a record that states one must state the
   table's value. The settings of the cell the arm reads are not in its conditions: they are
   the cell's, named by the digest.
@@ -641,25 +746,31 @@ cell's steps as steps of the arm's entry, with their time in its spend; and the 
 told apart by the folder the rank record names where two export records are byte-equal.
 The list is in [the import](import.md), *Choices approved as built*.
 
-**The `hop1` configurations say that they are `hop1`** (owner's ruling, 2026-12-09: `hop1`
-is imported, and wherever it appears it says that it is `hop1` and is never read as `hop0`
-or as an entry's headline number). Measured with the writer: 180 of the 735 case-level
-entries are at `reading: hop1` (105 with no subtraction, 75 with it), each of the seven
-sample-graph arms among them. Every one states `hop1` in its conditions, so it sits under
-a conditions digest of its own; none is a target, so none sets benchmarking conditions and
-none is in a comparison table. 30 of them, of `rca/trace` and `rca/trace-core`, come from
-the arm's unsuffixed folder, whose rank records state no reading: the targets table states
-it, and a test holds the table to it. No entry at `reading: hop0` names a source file of a
-`hop1` folder.
+**The configurations under `upstream-only` are not entries** (owner's ruling, 2026-12-17,
+in place of the ruling of 2026-12-09 that imported them under the name `hop1`). 180 of the
+735 landed case-level score files are under that reading (105 with no subtraction, 75
+with it), each of the seven sample-graph arms among them; 30, of `rca/trace` and
+`rca/trace-core`, are the arm's unsuffixed folder, whose rank records state no reading:
+the targets table states it, and a test holds the table to it. Each is listed as not
+imported with the ruling as the reason. No entry names a source file of such a folder.
+
+**On the tag, 2026-12-17:** 555 case-level entries land (the 180 of the published methods
+and the rule control, and these 375), and each of the 555 rankings, scored again, gives
+its landed score exactly. The 14 roster entries of the sample-graph arms and the control
+declare 45 first benchmarking conditions in this scenario (15 roster entries, three rungs).
 
 ## The entries: the arms that read traces, per failed trace
 
-The same eight roster entries in the scenario `rootcause-trace`, written on 2026-12-08: one
-entry for each of the 150 landed per-trace score files. The seven sample-graph arms and
-`control/trace-earliest` landed on rungs xs, s and m; `rca/trace-ig-keep`,
+The same arms in the scenario `rootcause-trace`, written on 2026-12-08: an entry for each
+of the 150 landed per-trace score files, and since the ruling of 2026-12-17 a second entry
+for each of the 95 files that hold a `source` row, 245 in all. The seven sample-graph arms
+and `control/trace-earliest` landed on rungs xs, s and m; `rca/trace-ig-keep`,
 `rca/trace-cmi-keep` and the control also on l and xl. Every one is its roster entry's
 target (ruled on 2026-12-05: one per-trace entry per roster entry, at the target's
-conditions). Measured with the writer over all 150: none is refused.
+conditions). The 95 are the `source` entries of the five context arms (75 on xs, s and m,
+and 20 of the two `keep` arms on l and xl): each shares the score file and the ranking of
+its arm's first entry (*The ruling of 2026-12-17 on the readings*). Measured with the
+writer over all 245: none is refused.
 
 **The links are those of the case level.** The score record (`score-trace`) states the hash
 of the rank record (`rank-trace`), of the per-trace ranking it scored and of the score file;
@@ -672,25 +783,30 @@ arm's own is the one compared, as at the case level.
 **What such an entry holds.**
 
 - *Conditions:* the settings the targets table gives the configuration. For a sample-graph
-  arm `reading = hop0`, `subtract = none`, `select = post-nonok`, `cap = 0`; for the control
-  the last two. The grain is `request`. The 30 rank records of `rca/trace` and
+  arm `reading = upstream-closure` (or `source`, for the arm's second roster entry),
+  `subtract = none`, `select = post-nonok`, `cap = 0`; for the control the last two. The grain is `request`. The 30 rank records of `rca/trace` and
   `rca/trace-core` state the selection and no reading (they landed before the argument
   existed), and the table states it.
 - *The freeze* of the cell the arm reads, with that cell's training, validation and freeze
   steps, then `export`, `test-read` (the rank run) and `score`. The control has no freeze.
   A per-trace ranking is never subtracted, so no entry has a `pre-read` step.
-- *The score* is the per-trace score file, carried as every imported score is (no field of
-  it is named as deprecated). It holds the arm's readings as rows (`<arm>/hop0`, `/hop1`,
-  and `/source` for the five context arms), and, in the files of the seven arms, the rows
-  that are no run of the arm: the five reference rows and the broadcast rows of the
-  published arms. The control's file holds its one row.
-- *The entry's number* is one row of that file: the row of the target reading
-  (`<arm>/hop0`), or the control's one row (`control/trace-earliest/earliest`). The unscored
-  block names it (`row`). The writer requires the row to be a reading of the arm (the
-  scorer's mode `arm`) at the configuration's `select` and `cap`, the score record's
-  metrics to be the file's for every row, and the record's random level and counts to be
-  those of the row it summarised (below). The score records of the first two arms name no
-  primary reading; the entry's row is `hop0`, as ruled.
+- *The score* is the per-trace score file, carried as every imported score is: but for the
+  rows of the reading that is not migrated, which are named as deprecated and listed
+  (three in each file of the seven arms: `<arm>/hop1`, `control/trace-callees/hop1` and
+  `floor/trace-topology/hop1`). It holds the arm's migrated readings as rows (`<arm>/hop0`,
+  and `<arm>/source` for the five context arms), and, in the files of the seven arms, the
+  rows that are no run of the arm: the three reference rows that are left and the
+  broadcast rows of the published arms. The control's file holds its one row. A row keeps
+  the name the earlier harness gave it.
+- *The entry's number* is one row of that file: the row of the entry's own reading
+  (`<arm>/hop0` for `rca/<arm>`, `<arm>/source` for `rca/<arm>/source`), or the control's
+  one row (`control/trace-earliest/earliest`). The unscored block names it (`row`). The
+  writer requires the row to be a reading of the arm (the scorer's mode `arm`) at the
+  configuration's `select` and `cap`, the score record's metrics to be the file's for
+  every row, and the record's random level and counts to be those of the row it
+  summarised (below). These are checked on the file as it landed, before a row is taken
+  out. The score records of the first two arms name no primary reading; the entry's row is
+  that of its own reading, as ruled.
 - *The unscored block* gains, from fixed lists: the readings the ranking holds, its counts
   of candidate, skipped and folded traces, and from the score record the window's context,
   the trace length, the counts of cases and traces, the primary reading, whether the scorer
@@ -698,23 +814,23 @@ arm's own is the one compared, as at the case level.
   the tag does not track (its hash is on the `score` step). Where the rank step ran (the
   score record repeats the device) is not carried.
 
-- *The other rows of the arm, and the row the score record summarised* (owner's ruling,
-  2026-12-09, on `hop1`). The carried file holds the arm's rows under its other readings
-  too: `<arm>/hop1` in all 125 files of the seven arms, `<arm>/source` in 95. A row has no
-  field for its reading; its name carries it, with the scorer's flag `hop0`. So the
-  unscored block lists them, by reading (`other_readings`), as rows that are no entry's
-  number. It also names the row the landed score record summarised (`score_record_row`:
-  the record repeats one row's random level and counts). For the 95 records that name a
-  primary reading that row is the entry's own. The 30 records of `rca/trace` and
-  `rca/trace-core` name none: the earlier scoring step of that time took the `hop1` row by
-  name (read in the earlier source at the commit those 30 steps ran at), so their entries
-  say `score_record_row: <arm>/hop1` beside `row: <arm>/hop0`. In all 30 the record's
-  random level, its counts and its counts of cases and traces are also those of the `hop0`
-  row: nothing that differs between the two readings reaches the entry from the record.
-  The writer requires the record's random level and counts to be those of the row it
-  summarised. Over the 150 landed entries (dry run of 2026-12-09): 125 list other readings
-  (`hop1`, and `source` in 95), the control's 25 list none, and the row the record
-  summarised is the entry's own in 120 and `<arm>/hop1` in the 30 of the first two arms.
+- *The arm's other row, and the row the score record summarised.* A row has no field for
+  its reading; its name carries it, with the scorer's flag `hop0`. The unscored block names
+  the row of the arm's other migrated reading, by the reading's name here
+  (`other_readings`): for an entry of `rca/<arm>` the `source` row where the file holds
+  one, and for an entry of `rca/<arm>/source` the `upstream-closure` row. That row is the
+  number of the arm's other roster entry. The block also names the row the landed score
+  record summarised (`score_record_row`: the record repeats one row's random level and
+  counts). For the 95 records that name a primary reading that is the `<arm>/hop0` row:
+  the own row of the first entry, and for the entry that shares the file the other
+  entry's. The 30 records of `rca/trace` and `rca/trace-core` name none: the earlier
+  scoring step of that time took the `hop1` row by name (read in the earlier source at
+  the commit those 30 steps ran at), so their entries say `score_record_row: <arm>/hop1`
+  beside `row: <arm>/hop0`, and that row is one the entry lists as taken out. In all 30
+  the record's random level, its counts and its counts of cases and traces are also those
+  of the `hop0` row: nothing that differs between the two readings reaches the entry from
+  the record. The writer requires the record's random level and counts to be those of the
+  row it summarised.
 
 **The prediction is the per-trace ranking, and it has to be held.** The rank run wrote
 `ranking-trace.json` beside its record; the tag tracks the record and not the file. The
@@ -745,7 +861,10 @@ cannot come from the arm's ranking (the scorer computed them with no prediction,
 another entry's ranking), so `re-scoring` compares the rows the call gives with the rows of
 the landed file that are readings of the arm, and requires them to be the same rows
 (approved as built on 2026-12-09; the file's other rows stay carried as landed and are
-verified when the reference records are built). To
+verified when the reference records are built). Since 2026-12-17 the row of the reading
+that is not migrated, which the ranking still gives, is left out of that comparison by
+the entry's own list of rows taken out; a ranking that two roster entries hold is scored
+once. To
 score a per-trace ranking again a host must hold the corpus's trace labels and its request
 view beside the labelled cases.
 
@@ -770,6 +889,15 @@ axis). The counts that are not zero are the ones of before, for the same reasons
 (`inventory` 1,620 of 4,525, `landing` 810, `closure` 1,620: the TRACE family's files of
 rungs m, l and xl are not staged on the laptop; `re-runs` 40 of 40: no structure truth
 held). An entry of this scenario is 10 to 108 kB: it carries a score file of up to 18 rows.
+
+**On the tag, 2026-12-17,** after the ruling on the readings: 245 entries of this scenario
+are written and land. `shared scores` is 0 of 95: every `source` entry and its arm's first
+entry carry one score and one prediction, state their steps in the same words, differ in
+the reading alone and name different rows. 220 entries list three rows taken out (the 125
+first entries of the seven arms and the 95 that share their files) and the control's 25
+list none; the row the score record summarised is `<arm>/hop0` in 190, the control's own
+in 25 and `<arm>/hop1` in the 30 of the first two arms. 49 first benchmarking conditions
+are declared in the scenario. An entry is 10 to 86 kB.
 
 ## The entries: the service graph of CausalRCA
 
@@ -838,9 +966,11 @@ says so has exactly one step named `score`.
 scoring, so a roster entry has four seeds a rung, fewer than the five the PRD asks of a
 published number: the label follows from the count. The entry says so, and the dry run
 reports every cell of the main results with fewer than five seeds; on the tag those are
-the six of this scenario and no other. The import still declares the entries' first
-benchmarking conditions (six, one a roster entry and rung), which are those of their
-case-level entries.
+the six of this scenario and no other. **An exploratory cell declares no benchmarking
+conditions** (owner's ruling, 2026-12-17, in place of what was first built): the six cells
+are imported as entries and have no row in a comparison table, and the dry run still
+reports them among the cells with fewer than five seeds. The rule is by the count of
+seeds of the written entries, whatever the scenario.
 
 **Scoring again.** The root-cause scoring program has a call for it since 2026-12-09,
 `score_service_graphs`: the benchmark's service-graph scorer on each case's graph, at the
@@ -868,48 +998,84 @@ laptop; `re-runs` 40 of 40: no structure truth held).
 
 An entry is 18 kB and names 48 source files.
 
+## The check of the earlier root-cause tables
+
+`table parity of root cause`, in the dry run since 2026-12-17 (`importer/pooled.py`).
+
+**What the earlier tables are.** Seven table folders, written by two commands. A row is no
+per-seed number: it is one pooled table over the cases of a rung's five corpora, made from
+their score files by the benchmark's own pooling (the cases concatenated, one bootstrap),
+or by the lab's counterpart of it for the two methods that rank each case several times.
+Each folder holds a summary of its rows, one pooled file a row and rung, and one a row
+across its rungs; the case-level summaries also hold a row for each service graph, the
+mean over the cases of the four test seeds. The folder's run record names every file with
+its hash. An entry carries its score file, so a row can be made again from the entries of
+its seeds, with no truth and no prediction.
+
+**Where it runs.** The pooling has to run under the interpreter the landed numbers were
+made with, so it is four calls of the root-cause scoring program (`pool_rca`,
+`pool_run_averaged`, `pool_rca_trace`, `pool_service_graphs`), in the scenario's scoring
+environment. The dry run is handed a pooling function, as it is handed its re-scorer: the
+command writes each carried score to a file named by its hash and gives a call the groups
+as lists of those names, with an empty folder in the place of truth; a test hands the dry
+run a stand-in, and the fixture writes its tables with the same one. On the tag it is 21
+scoring processes and 12 seconds.
+
+**How a row is matched (owner's rulings, 2026-12-17).** By what the row states, never by
+the name of a file: the arm (the targets table's folder of the arm is the row's arm with
+`/` as `-`), the rung, the series where the arm's roster entries are named by one, and the
+reading and the subtraction, a reading being stated there by the earlier harness's name.
+A per-trace row states the name of the score-file row it pools and what computed it; it is
+matched to the entries that name that row as their own (`row`). A pooled file is tied to
+its row by content: the pooled table made again is a file of the folder, with numbers
+compared as the bits of their double, and each row is given one file.
+
+**What is counted.** A file a table's record names that has not the hash the record
+states. A row of a migrated reading that has no entries of its seeds, or whose pooled
+numbers are not those its entries give. A row whose pooled table is no file of its folder,
+at its rung or across the table's rungs. A pooled file of a case-level folder that no row
+gives back.
+
+**The reading that is not migrated.** The tables hold rows of it and their pooled files,
+and no entry carries a score of it. So that every file is still accounted for by its
+content, such a row is made again from what the import does not carry: the landed score
+files it lists as not migrated (at the case level), or the rows it took out of a carried
+score, read in the landed file (per trace). Those rows and files are reported, and are no
+entry's numbers.
+
+**What is reported and not counted:** the groups of entries that no earlier table reads.
+
+**What waits for the reference records.** The rows of a per-trace table that are no run of
+an arm (the broadcast rows and the reference rows) and their pooled files, and the
+deployment topology's row beside a service graph's. While a table holds any, the dry run
+names them under `not run yet` and does not pass (owner's ruling, 2026-12-17).
+
+**On the tag, 2026-12-17,** with the writer's entries and the scoring program's calls:
+nothing differs, of 1,334 things compared.
+
+- Every file a table's record names has the hash the record states: 646.
+- 182 case-level rows are made again from their five entries, the rows of the two
+  lab-pooled methods among them; 14 service-graph rows (the cut, the count of cases and
+  the four means); 64 per-trace rows of an arm.
+- 318 pooled files are given back by content from entries.
+- Of the reading that is not migrated: 85 rows (54 at the case level, 31 per trace) and
+  110 pooled files, each made again from the landed files and found in its folder.
+- Waiting for the reference records: 144 rows of the four per-trace folders that are no
+  run of an arm, with 204 pooled files, and the 14 topology rows beside the service
+  graphs'.
+- Six groups of entries are in no table, and are reported: `control/rule`, `rca/baro` and
+  `rca/rcd` at rungs l and xl, which no earlier case-level table reads.
+
+The same folders gave the same totals when they were first measured, on 2026-12-09, with
+every reading still imported: 236 case-level rows, 95 per-trace rows of an arm, and 428
+pooled files tied by content (299 of the case-level folders, 129 of the per-trace ones).
+
+A row's counts that the earlier report summed from the rank records (missed and empty
+rankings, filled cells) are no pooled number and are not compared; an entry carries them
+in its unscored block. A table's registered hypotheses and their verdicts are in its
+summary too. They are no number of an entry and are never read.
+
 ## Not written yet
 
 Reference rows and broadcast rows: their representation is accepted, and their record is
-not built.
-
-One check is not built for the root-cause families: the earlier root-cause tables are not
-read, so `table parity` covers the structure entries only, and the dry run says so and does
-not pass.
-
-**What the earlier root-cause tables are, and what was measured for the check
-(2026-12-09).** Seven table folders, written by two commands. A row is no per-seed number:
-it is one pooled table over the cases of a rung's five corpora, made from their score files
-by the benchmark's own pooling (the cases concatenated, one bootstrap), or by the lab's
-counterpart of it for the two methods that rank each case several times. Each folder holds
-a summary of its rows, one pooled file a row and rung, and one a row across its rungs; the
-case-level summaries also hold a row for each service graph, the mean over the cases of the
-four test seeds. An entry carries its score file, so a row can be made again from five
-entries, with no truth and no prediction.
-
-The root-cause scoring program has the calls for it since 2026-12-09 (`pool_rca`,
-`pool_run_averaged`, `pool_rca_trace`, `pool_service_graphs`): they must run in the
-scenario's scoring environment, since the landed numbers were made under its interpreter.
-Measured with the writer's entries and those calls, over all seven folders:
-
-- every file a table's record names has the hash the record states (646 files);
-- every case-level row comes back bit for bit: 236 rows, the 21 of the two lab-pooled
-  methods among them, each matched to its five entries by what the row states (the arm,
-  the rung, and the series or the reading and subtraction). A row of the first two
-  sample-graph arms' unsuffixed series states the reading `hop1`, and is matched to the
-  `hop1` entries;
-- every pooled file of the three case-level folders is given back by content, the files
-  across rungs included (299 files), so a file is tied to entries by what it holds and not
-  by its name;
-- the 14 service-graph rows come back (the cut, the count of cases and the four means);
-- every per-trace row that is a run of an arm comes back: 95 rows, and 34 files across
-  rungs. The other 204 pooled files of the four per-trace folders are rows that are no run
-  of an arm (the broadcast rows and the reference rows), and wait for the reference
-  records;
-- six groups of case-level entries are in no table: `control/rule`, `rca/baro` and
-  `rca/rcd` at rungs l and xl, which no earlier case-level table reads.
-
-A table's registered hypotheses and their verdicts are in its summary too. They are no
-number of an entry and are not read.
-
-The check itself (the rows and files above, counted by the dry run) is not built.
+not built. Until it is, the dry run names the rows that wait for it and does not pass.
