@@ -14,7 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from fixture_chain import checkout, dataset
+from fixture_chain import checkout, dataset, plan_entry
 from fixture_chain import host as scratch_host
 from fixture_corpus import BIGRAM, CORPUS, SETTINGS, TRUTH_MARKER, VIEW, publish, readable_files
 from standin_runtime import ALTERATIONS, altered, extra_mount, unreported
@@ -477,12 +477,16 @@ def test_the_preflight_script_passes_in_a_container_made_as_asked(host, tmp_path
     assert _preflight_without_read_back(host, tmp_path, lambda arguments: arguments, []) == []
 
 
-def test_the_chain_runs_its_method_steps_in_real_containers(tmp_path, runtime, environments):
+@pytest.mark.parametrize("swept", [False, True])
+def test_the_chain_runs_its_method_steps_in_real_containers(tmp_path, runtime, environments, swept):
     """Route A across two hosts, as `tests/test_chain.py` runs it, with the method host's
-    steps in real containers: the validation read, and the test read with the chosen settings
-    the truth host published. The two hosts are two marks folders; the scorer is the
-    fixture's, since this job builds no scoring environment."""
-    root, plan_path = checkout(tmp_path / "checkout")
+    steps in real containers. Where only the cut is chosen: the validation read and the
+    test read, straight through, with the chosen settings the method host wrote itself.
+    Where a setting is swept: the validation reads, and after a wait the test read with the
+    chosen settings the truth host published. The two hosts are two marks folders; the
+    scorer is the fixture's, since this job builds no scoring environment."""
+    planned = plan_entry(sweep={"max_len": [2, 64]}) if swept else plan_entry()
+    root, plan_path = checkout(tmp_path / "checkout", planned)
     document = describe.describe(root, plans.resolve(root, plans.load(root, plan_path)))
     data = dataset(tmp_path / "dataset")
     (tmp_path / "store").mkdir()
@@ -495,8 +499,9 @@ def test_the_chain_runs_its_method_steps_in_real_containers(tmp_path, runtime, e
         made, work, cache = machines[name]
         return job.run(document, number, tmp_path / "store", place, work, cache, made)
 
-    assert carry_out("m", 1, "replica:test-runner")["ended"] == job.WAITING
-    assert carry_out("s", 2, "off cloud")["ended"] == job.WAITING
+    if swept:
+        assert carry_out("m", 1, "replica:test-runner")["ended"] == job.WAITING
+        assert carry_out("s", 2, "off cloud")["ended"] == job.WAITING
     assert carry_out("m", 1, "replica:test-runner")["ended"] == job.COMPLETE
     assert carry_out("s", 2, "off cloud")["ended"] == job.COMPLETE
 
@@ -506,8 +511,15 @@ def test_the_chain_runs_its_method_steps_in_real_containers(tmp_path, runtime, e
     (entry,) = found.values()
     steps = entry["steps"]
     manifest.check_steps(steps, "steps")
-    method = [step for step in steps if step["side"] == "method"]
-    assert [step["step"] for step in method] == ["val-predict", "test-read"]
+    on_method_host = [step["step"] for step in steps if step["side"] == "method"]
+    assert on_method_host == (
+        ["val-predict-0", "val-predict-1", "test-read"]
+        if swept
+        else ["val-predict", "chosen-settings", "test-read"]
+    )
+    # the method processes: the step that writes the chosen settings is the harness's own
+    method = [step for step in steps if step["isolation"] is not None]
+    assert [step["step"] for step in method] == [n for n in on_method_host if "-settings" not in n]
     for step in method:
         assert step["isolation"]["checks"] == list(isolate.PROTECTIONS)
         assert step["isolation"]["runtime"] == "docker"
@@ -518,12 +530,18 @@ def test_the_chain_runs_its_method_steps_in_real_containers(tmp_path, runtime, e
         )
     image, tool = base_image.load(ROOT)
     assert method[0]["environment"] == environments.built(FLOOR, image, tool).lock_hash
-    assert entry["freeze"]["cut"] == {"rule": "strictly-above", "value": 0.4}
-    assert entry["scores"]["type-level"]["output"]["directed"]["f1"] == 0.5
     given = json.loads(
         next((machines["m"][1]).rglob("test-read/launch/settings.json")).read_bytes()
     )
-    assert given == SETTINGS
+    chosen = entry["freeze"]["chosen_settings"]["chosen"]
+    assert entry["freeze"]["cut"]["rule"] == "strictly-above"
+    if swept:
+        # the test read was given the value the truth host chose, from the plan's list
+        assert chosen["max_len"] in (2, 64) and given == {**SETTINGS, **chosen}
+    else:
+        assert chosen == {} and given == SETTINGS
+        assert entry["freeze"]["cut"]["value"] == 0.4
+        assert entry["scores"]["type-level"]["output"]["directed"]["f1"] == 0.5
     staged = json.loads(canon.canonical(entry))
     for prediction in staged["predictions"].values():
         prediction["receipt"] = {"checked": "2026-12-03T12:00:00Z"}

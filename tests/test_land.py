@@ -110,7 +110,9 @@ def test_a_broken_hash_link_is_refused_naming_the_step(root, staging):
     """Scenario 34."""
     document, staging_store = format_1(staging)
     document["steps"][1]["read"][0]["hash"] = canon.content_hash(b"something else")
-    with pytest.raises(EntryRefused, match=r"step 1 \(val-score\): read scores:val"):
+    with pytest.raises(
+        EntryRefused, match=r"step 1 \(val-score\): read validation:type-level-ranking"
+    ):
         _land(root, document, staging_store)
 
 

@@ -17,11 +17,27 @@ and a truth host never runs a method, so every run has at least one of each:
         test read, with the chosen settings ◀────── publish the chosen settings
         ──────────────────────────────────────────▶ cut at the frozen value; score
 
+    route A, only the cut is chosen                 host 1 (method)   host 2 (truth)
+        validation read ──────────────────────────▶ wait
+        write the chosen settings, which are        fetch truth; cut and score at each value;
+        empty; test read                            apply the plan's rule; write the freeze
+        ──────────────────────────────────────────▶ cut at the frozen value; score
+
     route B, nothing is chosen
         write the freeze; test read ──────────────▶ fetch truth; score
 
 With `method_hosts = "split"`, host 1 stops after its validation reads and a third host, also
 a method host, waits for the chosen settings and reads test.
+
+**An entry that chooses only its cut** (its plan sweeps no setting and states a rule for the
+cut) gives the method process that reads test nothing chosen on validation: the harness
+applies the cut itself, in the score step. Its freeze is therefore ordered against test
+scoring and not against the test read (owner's ruling, 2026-12-09, built on the owner's word
+of 2026-12-17). The method host does not wait: it writes the chosen settings itself, which
+are empty and follow from the plan alone, and reads test. The truth host writes the freeze
+after validation scoring as for any route-A point, publishes nothing to the method host, and
+scores test only from a freeze that is written. A plan that requires committed freezes keeps
+the order against the test read for every point, this kind included.
 
 `check` is the first of the three refusals of Non-Negotiable 5: a description that puts a
 method step and a truth-reading step of one corpus on one host, in either order, is refused,
@@ -47,7 +63,9 @@ FETCH_TRUTH, SCORE_VALIDATION, FREEZE, SCORE_TEST = (
     "freeze",
     "score-test",
 )
-KINDS = (PREDICT, SEND, WAIT, FETCH_TRUTH, SCORE_VALIDATION, FREEZE, SCORE_TEST)
+# A method host's own step where only the cut is chosen: it writes the chosen settings.
+WRITE_CHOSEN = "write-chosen-settings"
+KINDS = (PREDICT, SEND, WAIT, FETCH_TRUTH, SCORE_VALIDATION, FREEZE, SCORE_TEST, WRITE_CHOSEN)
 VALIDATION, CHOSEN, TEST, RESULT, FROZEN = (
     "validation",
     "chosen-settings",
@@ -62,6 +80,10 @@ VAL_PREDICT, VAL_SCORE, FREEZE_STEP, TEST_READ, TEST_SCORE = (
     "test-read",
     "test-score",
 )
+CHOSEN_STEP = "chosen-settings"  # the step of kind WRITE_CHOSEN
+# What a point's freeze is ordered against: its test read, or, where only the cut is chosen,
+# the scoring of test.
+BEFORE_TEST_READ, BEFORE_TEST_SCORING = "test-read", "test-scoring"
 FIELDS = ("format", "plan", "scenario", "benchmark", "waits", "points", "not_run", "hosts")
 
 
@@ -82,6 +104,17 @@ def _text(value):
 
 def _candidate_step(index, count):
     return VAL_PREDICT if count == 1 else f"{VAL_PREDICT}-{index}"
+
+
+def chooses_only_its_cut(point, plan):
+    """Whether a point's freeze is ordered against test scoring: something is chosen on
+    validation, no setting is swept, so that what is chosen is the cut alone, and the plan
+    does not require committed freezes."""
+    return (
+        point.route == plans.ROUTE_A
+        and not point.plan_entry.sweep
+        and not plan.require_committed_freeze
+    )
 
 
 def _point(point, plan):
@@ -108,6 +141,9 @@ def _point(point, plan):
         "caps": plan_entry.caps,
         "estimates": plan_entry.estimates,
         "require_committed_freeze": plan.require_committed_freeze,
+        "freeze_before": (
+            BEFORE_TEST_SCORING if chooses_only_its_cut(point, plan) else BEFORE_TEST_READ
+        ),
         "candidates": [
             {"step": _candidate_step(index, len(candidates)), "settings": settings}
             for index, settings in enumerate(candidates)
@@ -196,6 +232,10 @@ def _test_steps(point, plan, python):
     if point.route == plans.ROUTE_B:
         frozen = _step(point.name, FREEZE_STEP, FREEZE, point.corpus.name, False)
         return [frozen, read, _send(point, TEST, [FREEZE_STEP, TEST_READ])]
+    if chooses_only_its_cut(point, plan):
+        # nothing chosen reaches the method process: no wait for the truth host
+        settled = _step(point.name, CHOSEN_STEP, WRITE_CHOSEN, point.corpus.name, False)
+        return [settled, read, _send(point, TEST, [CHOSEN_STEP, TEST_READ])]
     waiting = _wait(point, rendezvous.TO_METHOD, CHOSEN, plan, False)
     return [waiting, read, _send(point, TEST, [TEST_READ])]
 
@@ -217,9 +257,9 @@ def _truth_steps(points, plan):
         steps.append(_wait(point, rendezvous.FROM_METHOD, VALIDATION, plan, False))
         steps += fetch(point)
         steps.append(_step(point.name, VAL_SCORE, SCORE_VALIDATION, corpus, True))
-        steps.append(
-            _step(point.name, FREEZE_STEP, FREEZE, corpus, True, publishes=f"{point.name}/{CHOSEN}")
-        )
+        # where only the cut is chosen, nothing is published to the method host
+        publishes = None if chooses_only_its_cut(point, plan) else f"{point.name}/{CHOSEN}"
+        steps.append(_step(point.name, FREEZE_STEP, FREEZE, corpus, True, publishes=publishes))
     for point in points:
         steps.append(_wait(point, rendezvous.FROM_METHOD, TEST, plan, False))
         steps += fetch(point)

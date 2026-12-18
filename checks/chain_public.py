@@ -189,9 +189,14 @@ def run(root, benchmark, work, runtime, environments):
         print(f"host {number} ({report['side']}): {report['ended']}")
         return report
 
-    carry_out(method, 1, "replica:simulated-method-host")
-    carry_out(truth, 2, "replica:simulated-truth-host")
-    carry_out(method, 1, "replica:simulated-method-host")
+    # Both floors choose only their cut, so the method host reads validation and test without
+    # waiting for the truth host, which then scores validation, writes each freeze and scores
+    # test from it.
+    first = carry_out(method, 1, "replica:simulated-method-host")
+    if first["ended"] != job.COMPLETE:
+        raise SystemExit(
+            "the method host waited, and an entry that chooses only its cut waits for nothing"
+        )
     last = carry_out(truth, 2, "replica:simulated-truth-host")
     if last["ended"] != job.COMPLETE:
         raise SystemExit("the truth host did not finish")
