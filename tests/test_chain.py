@@ -26,7 +26,7 @@ from fixture_chain import (
 )
 from fixture_corpus import CORPUS
 
-from tbharness import canon, cli, describe, freeze, job, launch, manifest, scenarios
+from tbharness import canon, cli, coords, describe, freeze, job, launch, manifest, scenarios
 from tbharness import plan as plans
 from tbharness.bench import call as bench_call
 from tbharness.corpus.fetch import TruthRefused
@@ -86,6 +86,14 @@ class Lab:
         found, staging = self.collect()
         (entry,) = [e for e in found.values() if e is not None]
         return entry, staging
+
+    def again(self, name, *entries):
+        """A later plan in the same checkout, run on machines of its own."""
+        self.tmp = self.tmp / name
+        self.tmp.mkdir()
+        self.hosts = {}
+        _, self.plan_path = checkout(self.root, *entries, name=name)
+        return self.describe()
 
 
 @pytest.fixture
@@ -469,8 +477,95 @@ def test_a_validation_read_that_fails_is_recorded_as_not_run_and_no_test_is_read
     assert [step["step"] for step in entry["steps"]] == ["not-run"]
     assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)[1]
     resolved = plans.resolve(one.root, plans.load(one.root, one.plan_path))
-    assert [(point.label, point.supersedes) for point in resolved.points] == [(plans.REUSE, None)]
+    assert [(point.label, point.supersedes) for point in resolved.points] == [
+        (plans.REUSE, {"test": None, "val": None})
+    ]
     assert len(m.runtime.ran) == 1
+
+
+def _failing_at_validation(one):
+    """Run a plan's one point with a validation read that fails, and land its entry."""
+    m, _, _ = one.host("m")
+    m.runtime.fail = lambda command: Exit(3, None, None, None)
+    one.run("m", 1, METHOD_PLACE), one.run("s", 2, TRUTH_PLACE)
+    entry, staging = one.entry()
+    (point,) = one.resolution.points
+    declared = store.RERUN_DECLARED if point.label == plans.RERUN else store.RERUN_NOT_DECLARED
+    path, landed = store.land(one.root, entry, staging, declared, NOW)
+    assert landed and entry["coordinates"]["split"] == "val"
+    return entry, _current(one, "val")
+
+
+def _current(one, split):
+    (point,) = one.resolution.points
+    coordinates = coords.Coordinates(**{**point.coordinates.as_document(), "split": split})
+    return store.current(one.root, coordinates, point.digest)
+
+
+def test_a_declared_rerun_that_fails_at_validation_again_supersedes_in_its_own_split_folder(lab):
+    """Owner's ruling, 2026-12-18. An entry supersedes the current entry of its own split
+    folder, at `val` as at `test`. (Before it, the plan named nothing to supersede at `val`
+    and landing refused the second not-run entry as a second current entry.)"""
+    one = lab()
+    one.describe()
+    first, held = _failing_at_validation(one)
+    assert first["supersedes"] is None
+
+    document = one.again("2026-12-04-again", plan_entry(rerun_entries=[held.hash]))
+    (point,) = one.resolution.points
+    assert (point.label, point.supersedes) == (plans.RERUN, {"test": None, "val": held.hash})
+    assert next(iter(document["points"].values()))["supersedes"] == point.supersedes
+    second, now_held = _failing_at_validation(one)
+    assert second["supersedes"] == held.hash and now_held.supersedes == held.hash
+    assert store.problems(one.root) == [] and _current(one, "test") is None
+
+
+def test_a_rerun_that_is_not_declared_at_landing_is_refused_at_val_as_at_test(lab):
+    one = lab()
+    one.describe()
+    _, held = _failing_at_validation(one)
+    one.again("2026-12-04-again", plan_entry(rerun_entries=[held.hash]))
+    m, _, _ = one.host("m")
+    m.runtime.fail = lambda command: Exit(3, None, None, None)
+    one.run("m", 1, METHOD_PLACE), one.run("s", 2, TRUTH_PLACE)
+    second, staging = one.entry()
+    with pytest.raises(store.LandingRefused, match="the plan declares no re-run"):
+        store.land(one.root, second, staging, store.RERUN_NOT_DECLARED, NOW)
+
+
+def test_a_points_state_is_its_test_entry_where_there_is_one_and_no_link_crosses_folders(lab):
+    """A declared re-run of a point not run at `val` that now ends well lands a test entry
+    that supersedes nothing: the `test` folder was empty, and the not-run entry stays the
+    current one of the `val` folder. From then on the point's state is the test entry. A
+    later re-run names it; an entry it writes at `val` would supersede the entry there."""
+    one = lab()
+    one.describe()
+    _, held = _failing_at_validation(one)
+
+    one.again("2026-12-04-again", plan_entry(rerun_entries=[held.hash]))
+    assert all(r["ended"] == job.COMPLETE for r in one.run_both())
+    entry, staging = one.entry()
+    assert entry["coordinates"]["split"] == "test" and entry["supersedes"] is None
+    assert store.land(one.root, entry, staging, store.RERUN_DECLARED, NOW)[1]
+    scored = _current(one, "test")
+    assert _current(one, "val").hash == held.hash and store.problems(one.root) == []
+
+    # the plan that declared the re-run of the not-run entry now finds the test entry: reused
+    one.resolution = plans.resolve(one.root, plans.load(one.root, one.plan_path))
+    assert [(p.label, p.supersedes) for p in one.resolution.points] == [
+        (plans.REUSE, {"test": None, "val": None})
+    ]
+    # a plan that declares the re-run of the test entry supersedes in each folder its own
+    one.again("2026-12-05-third", plan_entry(rerun_entries=[scored.hash]))
+    assert [(p.label, p.supersedes) for p in one.resolution.points] == [
+        (plans.RERUN, {"test": scored.hash, "val": held.hash})
+    ]
+    third, now_held = _failing_at_validation(one)
+    assert third["supersedes"] == held.hash and now_held.hash != held.hash
+    # the re-run failed at validation: the point's state is still its scored test entry
+    assert _current(one, "test").hash == scored.hash and store.problems(one.root) == []
+    resolved = plans.resolve(one.root, plans.load(one.root, one.plan_path))
+    assert [p.label for p in resolved.points] == [plans.RERUN]
 
 
 def test_test_is_not_scored_before_its_freeze_is_written(lab):
@@ -523,7 +618,7 @@ def test_a_validation_that_cannot_be_scored_after_the_test_read_leaves_the_point
 
     entry, staging = one.entry()
     assert entry["coordinates"]["split"] == "val"
-    assert entry["freeze"] is None and entry["test_read_started"] is None
+    assert entry["freeze"] is None
     assert entry["scores"] == {
         name: {"not_run": reason} for name in ("type-level", "type-level-ranking")
     }
@@ -538,6 +633,8 @@ def test_a_validation_that_cannot_be_scored_after_the_test_read_leaves_the_point
         ("test-read", "method"),
         ("not-run", "truth"),
     ]
+    # the start of the test read follows the test read, not the split (ruling, 2026-12-18)
+    assert entry["test_read_started"] == steps[2]["started"]
     received = {item["from_step"]: item for item in steps[3]["read"]}
     assert sorted(received) == ["test-read", "val-predict"]
     assert received["test-read"]["hash"] in {w["hash"] for w in steps[2]["wrote"]}

@@ -353,7 +353,7 @@ class Point:
     route: str
     label: str
     reason: str
-    supersedes: object  # the hash of the entry a re-run supersedes, or None
+    supersedes: dict  # {split: the hash of the entry a re-run's entry supersedes there, or None}
 
     @property
     def name(self):
@@ -487,31 +487,39 @@ def _check_entry(plan, plan_entry, adapter, scenario, where):
 
 
 def _landed(root, coordinates, digest):
-    """The current entry at a point: its test read, or failing that the record of a
-    validation that was not run."""
-    found = store.current(root, coordinates, digest)
-    if found is not None:
-        return found, True
+    """The current entry of each split folder of a point, `{split: entry or None}`. Split
+    `val` holds only a point that stopped before a freeze could be written."""
     validation = coords.Coordinates(**{**coordinates.as_document(), "split": "val"})
-    return store.current(root, validation, digest), False
+    return {
+        "test": store.current(root, coordinates, digest),
+        "val": store.current(root, validation, digest),
+    }
 
 
-def _label(plan_entry, landed, is_test):
+def _label(plan_entry, current):
+    """A point's label, why, and what a re-run of it supersedes. A point's state is its
+    current `test` entry where there is one and its current `val` entry otherwise. Each
+    entry a re-run writes supersedes the current entry of its own split folder; no link is
+    made across split folders."""
+    nothing = {split: None for split in current}
+    landed = current["test"] if current["test"] is not None else current["val"]
     if landed is None:
-        return RUN, "nothing has landed at these coordinates", None
+        return RUN, "nothing has landed at these coordinates", nothing
     version = landed.versions["adapter_version"]
-    supersedes = landed.hash if is_test else None
     what = f"{landed.file_name} (adapter version {version})"
     if landed.hash in plan_entry.rerun_entries or version in plan_entry.rerun_versions:
+        supersedes = {
+            split: None if entry is None else entry.hash for split, entry in current.items()
+        }
         return RERUN, f"{what} has landed and the plan declares the re-run", supersedes
     if version == plan_entry.adapter_version:
-        return REUSE, f"{what} has landed and is reused", None
+        return REUSE, f"{what} has landed and is reused", nothing
     if version > plan_entry.adapter_version:
-        return REFUSE, f"{what} has landed, from a later adapter version than the plan's", None
+        return REFUSE, f"{what} has landed, from a later adapter version than the plan's", nothing
     return (
         NEEDS_DECLARED_RERUN,
         f"{what} has landed, from another adapter version; the plan declares no re-run",
-        None,
+        nothing,
     )
 
 
@@ -567,7 +575,7 @@ def resolve(root, plan):
                         f"{current[1]['conditions_digest']}, and the plan names {digest} without "
                         "declaring that it replaces them (replaces_benchmarking_conditions)"
                     )
-            label, reason, supersedes = _label(plan_entry, *_landed(root, coordinates, digest))
+            label, reason, supersedes = _label(plan_entry, _landed(root, coordinates, digest))
             points.append(
                 Point(
                     plan_entry=plan_entry,

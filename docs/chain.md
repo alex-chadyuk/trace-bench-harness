@@ -80,9 +80,23 @@ labels every point of the plan, one per rung, variant, grain and seed of each en
 |---|---|
 | `run` | Nothing has landed at its coordinates |
 | `reuse` | A result of the plan's adapter version has landed. It is not run again |
-| `rerun` | A result has landed and the plan declares the re-run. The new result supersedes it |
+| `rerun` | A result has landed and the plan declares the re-run. Each entry the re-run writes supersedes the current entry of its own split folder |
 | `needs-declared-rerun` | A result of another adapter version has landed and the plan declares nothing. The point is not run; the plan's other points are |
 | `refuse` | A result of a later adapter version has landed |
+
+What has landed at a point is its *state*: its current `test` entry where there is one,
+and its current `val` entry otherwise. Split `val` holds only a point that stopped before a
+freeze could be written, so an entry there is always a record of a point not run. A
+re-run's entry supersedes the current entry of the split folder it lands in, at `val` as at
+`test`, and no link is made from one split folder to the other. So a declared re-run of a
+point not run at `val`:
+
+- that ends well lands a `test` entry that supersedes nothing, and the not-run entry stays
+  the current entry of the `val` folder; the point's state is the `test` entry from then on;
+- that fails at validation again lands a `val` entry that supersedes the earlier one.
+
+A declared re-run of a scored point that fails at validation adds a `val` entry beside it,
+and the point's state stays its scored `test` entry.
 
 A plan is refused as a whole, naming the fault, if it leaves a declared setting of the
 adapter neither fixed nor swept; if it states no rule for the cut of an entry that emits
@@ -263,7 +277,8 @@ read.
   The validation read and the test read both end well and validation then cannot be scored
   (its prediction is not in the scorer's input shape, or the scoring program fails on it),
   so that no freeze can be written: the truth host never scores test. The point is not
-  run at split `val`, with the reason. Its entry states the test read as a step, so that
+  run at split `val`, with the reason. Its entry states the test read as a step, and when
+  that read started (`test_read_started` follows the test read, not the split), so that
   the record shows that test was read once at these coordinates and was never scored, and
   the truth host's note names the test prediction it was sent by hash. The unscored test
   prediction is not kept, staged or published. A later read at those coordinates is a

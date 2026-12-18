@@ -20,6 +20,12 @@ entries at one set of coordinates form one chain: one current entry, and one suc
 entry. Two results that differ only in their conditions sit in different folders, are both
 current, and neither supersedes the other.
 
+The split is a coordinate, so the `val` folder and the `test` folder of a point each hold
+a chain of their own, and an entry supersedes only within its own. The `val` folder holds
+nothing but records of a point that stopped before a freeze could be written. What has
+landed at a point is its current `test` entry where there is one, and its current `val`
+entry otherwise ([the chain](chain.md), *A plan*).
+
 ## The written forms
 
 - **Canonical JSON:** sorted keys, no spaces, UTF-8, Python's shortest round-trip form for
@@ -59,10 +65,21 @@ and which states its isolation, or a step of the harness's own (`tbharness:<step
 the freeze, a note that a point was not run. A step on the truth side is always the
 harness's own.
 
-A point whose method process left no result, because it was stopped at a cap or failed, is
-recorded as **not run**: every score is `{"not_run": <reason>}`, no prediction file is held,
-and the last step is the truth host's note. It sits at the coordinates of the split that did
-not run, and a later plan that declares the re-run supersedes it.
+A point that was left without a result, because a method process was stopped at a cap or
+failed, or because its validation could not be scored, is recorded as **not run**: every
+score is `{"not_run": <reason>}`, no prediction file is held, and the last step is the truth
+host's note. It sits at the coordinates of the split that did not run, and a later plan
+that declares the re-run supersedes it. A format-1 entry is wholly scored or wholly not
+run: one that scores some objects and says of others that they were not run is refused,
+and so is one whose `scores` is empty.
+
+In format 1, `freeze` follows the split and `test_read_started` follows the test read. A
+`test` entry carries a freeze and a `val` entry none. An entry states `test_read_started`
+wherever one of its steps is a test read (a method process that wrote a test prediction),
+at `val` as at `test`, and it is the start of that step; a `test` entry whose test read
+left no result states the start of the process that failed; a `val` entry with no test
+read states none. Two steps that read test are refused: a point's test is read once.
+Format 0 is as it was: an imported `test` entry may state `freeze: null`.
 
 An earlier format is converted as it is read. Its file stays as written, and a field it did
 not carry reads back as *not recorded*, never with a supplied value.
