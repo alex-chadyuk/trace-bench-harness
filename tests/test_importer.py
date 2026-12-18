@@ -305,7 +305,10 @@ def test_this_repositorys_import_names_a_full_commit_and_classifies_with_known_c
     # step, and what the export adds is mechanics. No item is open
     assert classify.open_questions(table) == []
     # the ruling of 2026-12-07: `row` is a setting of a floor's per-sequence entry
-    assert table["review"][-1]["arguments"] == ["row", "rule", "reference_cell"]
+    assert table["review"][-2]["arguments"] == ["row", "rule", "reference_cell"]
+    # the ruling of 2026-12-17 on the readings of a sample graph
+    assert table["review"][-1]["arguments"] == ["reading"]
+    assert table["review"][-1]["ruled"].startswith("2026-12-17: ")
     assert classify.class_of(table, "structure", "floorseq", "row") == "setting"
     assert table["fixed"] == {
         "structure.prepare": {"grain": "session"},

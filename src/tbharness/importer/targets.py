@@ -4,10 +4,24 @@ Under one arm the earlier harness landed several separately scored configuration
 readings of a sample graph, each with and without a subtraction, beside a per-trace score.
 The owner's ruling of 2026-12-05 gives each roster entry one target configuration per axis.
 It is the entry's benchmarking conditions at version 0; every other landed configuration of
-the arm is the same roster entry at other conditions, in the record and in no comparison
+the entry is the same roster entry at other conditions, in the record and in no comparison
 table.
 
+Since the owner's ruling of 2026-12-17 a sample-graph arm is two roster entries, one for
+each of two readings of its sample graph: `rca/<arm>`, which reads the services upstream of
+a failed position with that position's own (`upstream-closure`), and `rca/<arm>/source`,
+which reads the failed positions with no failed parent (`source`). The third reading, the
+upstream services alone (`upstream-only`), is not migrated: its configurations are named
+here, so that the table still covers every landed score file, and no entry is written for
+one. The earlier harness called the first and the third reading `hop0` and `hop1`; the
+table states both names of each.
+
 `imports/<import>/rootcause-targets.toml` states the roster and the targets:
+
+    [readings]
+             the readings the earlier harness named otherwise: `<its name> = "<the name
+             here>"`. A setting of the table states the name here; a record's value is read
+             through this table
 
     [[entries]]
     name     the roster entry
@@ -17,8 +31,11 @@ table.
     names    arguments that name the entry, which its rank records must state
     case, trace, graph
              its configurations on each axis, each `{folder, is, settings}`: the folder of
-             its score file under the arm's folder, `target`, `other` or `validation`, and
-             its values of the root-cause arguments that are settings
+             its score file under the arm's folder; `target`, `other`, `validation`, or
+             `not-migrated`; and its values of the root-cause arguments that are settings.
+             A configuration may also state `shares`, the roster entry whose score file its
+             own is: per failed trace one run of an arm scores every reading into one file,
+             so the `source` entry's row is in the file of its arm's first entry
 
 `check` holds the table against the exported tag and fails closed, naming the fault: a
 landed score file in a folder the table does not name, so that an arm with several landed
@@ -58,7 +75,12 @@ SCENARIOS = {
 # The one scored object of each of those scenarios (plan D6).
 OBJECTS = {"case": "case-level", "trace": "per-trace", "graph": "graph"}
 TARGET, OTHER, VALIDATION = "target", "other", "validation"
-ROLES = (TARGET, OTHER, VALIDATION)
+# A landed configuration that no entry is written for (owner's ruling, 2026-12-17).
+NOT_MIGRATED = "not-migrated"
+ROLES = (TARGET, OTHER, VALIDATION, NOT_MIGRATED)
+READINGS = "readings"  # the table of the readings the earlier harness named otherwise
+READING = "reading"  # the setting
+SHARES = "shares"  # a configuration whose score file is another roster entry's too
 # The grains of the root-cause scenarios at version 0 (owner's ruling, 2026-12-05): an entry
 # reads the series the export bins requests into, or it reads the requests' traces.
 TIME_SERIES, REQUEST = "time-series", "request"
@@ -68,13 +90,17 @@ CONFIGURATION_FIELDS = ("folder", "is", "settings")
 HERE = "."
 _NAME = re.compile(r"[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)+")
 _FOLDER = re.compile(r"[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)*")
+_WORD = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
 def load(root, name):
-    """The targets table of the import called `name`, as `{"entries": [...]}`, which is an
-    empty list for a table that names no entry. Refused if an entry or a configuration
-    holds a field that is not one, names nothing, or is named twice; or if an axis of an
-    entry does not hold exactly one target."""
+    """The targets table of the import called `name`, as `{"entries": [...], "readings":
+    {...}}`: an empty list for a table that names no entry, and an empty table for one that
+    renames no reading. Refused if an entry or a configuration holds a field that is not
+    one, names nothing, or is named twice; if an axis of an entry does not hold exactly one
+    target; if a setting states a reading by the name the table renames; or if a
+    configuration shares a score file with an entry that does not list that file as its
+    own, or differs from it in more than the reading."""
     where = Path(root) / IMPORTS / name / FILE
     if not where.is_file():
         raise ImportRefused(f"{where} does not exist")
@@ -83,9 +109,18 @@ def load(root, name):
     # a table with no entry is that of an import with no root-cause result: `check` then
     # refuses the first landed score file it finds
     table.setdefault("entries", [])
-    if set(table) != {"entries"} or not isinstance(table["entries"], list):
-        raise ImportRefused(f"{where} holds one list, 'entries'")
-    names, folders = set(), set()
+    table.setdefault(READINGS, {})
+    if set(table) != {"entries", READINGS} or not isinstance(table["entries"], list):
+        raise ImportRefused(f"{where} holds one list, 'entries', and one table, '{READINGS}'")
+    renames = table[READINGS]
+    if not isinstance(renames, dict) or not all(
+        isinstance(word, str) and _WORD.fullmatch(word) for pair in renames.items() for word in pair
+    ):
+        raise ImportRefused(f"{where}: {READINGS} gives a reading's earlier name its name here")
+    if len(set(renames.values())) != len(renames):
+        raise ImportRefused(f"{where}: {READINGS} gives two readings one name")
+    renamed_away = {old for old, new in renames.items() if old != new} - set(renames.values())
+    names, folders, owners, sharing = set(), set(), {}, []
     for number, entry in enumerate(table["entries"]):
         what = f"{where}: entry {number + 1}"
         if not isinstance(entry, dict) or set(entry) - set(ENTRY_FIELDS):
@@ -112,9 +147,10 @@ def load(root, name):
             if not isinstance(listed, list) or not listed:
                 raise ImportRefused(f"{what}: {axis} is not a list of configurations")
             for item in listed:
-                if not isinstance(item, dict) or set(item) != set(CONFIGURATION_FIELDS):
+                if not isinstance(item, dict) or set(item) - {SHARES} != set(CONFIGURATION_FIELDS):
                     raise ImportRefused(
-                        f"{what}: a {axis} configuration holds exactly {CONFIGURATION_FIELDS}"
+                        f"{what}: a {axis} configuration holds {CONFIGURATION_FIELDS}, and "
+                        f"{SHARES!r} where its score file is another entry's too"
                     )
                 folder = item["folder"]
                 if folder != HERE and (
@@ -126,27 +162,80 @@ def load(root, name):
                         f"{what}: the {axis} configuration {folder} is one of {ROLES} and has "
                         "a table of settings"
                     )
-                if (entry["arm"], axis, folder) in folders:
+                if item["settings"].get(READING) in renamed_away:
+                    raise ImportRefused(
+                        f"{what}: the {axis} configuration {folder} states the reading "
+                        f"{item['settings'][READING]!r}, which is called "
+                        f"{renames[item['settings'][READING]]!r} here"
+                    )
+                key = (entry["arm"], axis, folder)
+                if SHARES in item:
+                    if (entry["name"], key) in folders:
+                        raise ImportRefused(f"{what}: the {axis} folder {folder} is listed twice")
+                    folders.add((entry["name"], key))
+                    sharing.append((what, key, entry, item))
+                    continue
+                if key in owners:
                     raise ImportRefused(f"{what}: the {axis} folder {folder} is listed twice")
-                folders.add((entry["arm"], axis, folder))
+                owners[key] = (entry, item)
             targets = sum(item["is"] == TARGET for item in listed)
             if targets != 1:
                 raise ImportRefused(
                     f"{what}: {targets} target configurations on the {axis} axis; a roster "
                     "entry has exactly one on each axis it landed on"
                 )
+    for what, key, entry, item in sharing:
+        owner, owned = owners.get(key, (None, None))
+        if owner is None or owner["name"] != item[SHARES] or owner["name"] == entry["name"]:
+            raise ImportRefused(
+                f"{what}: the {key[1]} configuration {key[2]} shares the score file of "
+                f"{item[SHARES]!r}, which does not list that folder of the arm as its own"
+            )
+        roles = {item["is"], owned["is"]}
+        apart = {name for name in {*item["settings"], *owned["settings"]} if name != READING}
+        if (
+            roles - {TARGET, OTHER}
+            or item["settings"].get(READING) == owned["settings"].get(READING)
+            or any(
+                canon.canonical(item["settings"].get(name))
+                != canon.canonical(owned["settings"].get(name))
+                for name in apart
+            )
+        ):
+            raise ImportRefused(
+                f"{what}: the {key[1]} configuration {key[2]} and that of {owner['name']} "
+                "are two readings of one score file: two results, at settings that differ "
+                "in the reading alone"
+            )
     return table
 
 
+def reading_here(table, earlier):
+    """The name here of a reading, given the earlier harness's name of it."""
+    return table[READINGS].get(earlier, earlier)
+
+
+def reading_earlier(table, here):
+    """The earlier harness's name of a reading, given its name here: what a row of an
+    earlier score file and a folder of the tag are called by."""
+    for earlier, renamed in table[READINGS].items():
+        if renamed == here:
+            return earlier
+    return here
+
+
 def configurations(table):
-    """Every configuration of a targets table: `{(arm, axis, folder): (entry, the
-    configuration)}`."""
-    return {
-        (entry["arm"], axis, item["folder"]): (entry, item)
-        for entry in table["entries"]
-        for axis in AXES
-        for item in entry.get(axis, [])
-    }
+    """Every configuration of a targets table, by the folder of its score file: `{(arm,
+    axis, folder): [(entry, the configuration)]}`. A folder has one, or, where roster
+    entries share its score file, the entry whose file it is and then the others."""
+    found = {}
+    for entry in table["entries"]:
+        for axis in AXES:
+            for item in entry.get(axis, []):
+                found.setdefault((entry["arm"], axis, item["folder"]), []).append((entry, item))
+    for listed in found.values():
+        listed.sort(key=lambda pair: SHARES in pair[1])  # stable: the file's own entry first
+    return found
 
 
 def landed(tree):
@@ -199,8 +288,8 @@ def check(table, classification, tree):
             "landed nowhere in the tag"
         )
     silent = set()
-    for key in sorted(listed):
-        entry, item = listed[key]
+    pairs = [(key, entry, item) for key in sorted(listed) for entry, item in listed[key]]
+    for key, entry, item in pairs:
         for file in found[key]:
             record = file.parent / RANK / RUN
             if not (record / indexing.ARGUMENTS).is_file():
@@ -208,8 +297,15 @@ def check(table, classification, tree):
             settings, naming = _stated(classification, record)
             what = f"{file.relative_to(tree).as_posix()}: its rank record"
             for name, value in sorted(settings.items()):
+                here = value
+                if name == READING:
+                    if SHARES in item:
+                        # the record names the reading the run called primary, which is the
+                        # row of the entry whose file this is; the writer finds this one's
+                        continue
+                    here = reading_here(table, value)
                 expected = item["settings"].get(name)
-                if name not in item["settings"] or canon.canonical(value) != canon.canonical(
+                if name not in item["settings"] or canon.canonical(here) != canon.canonical(
                     expected
                 ):
                     raise ImportRefused(
@@ -226,13 +322,14 @@ def check(table, classification, tree):
             if set(item["settings"]) - set(settings):
                 silent.add(key)
     by_axis = {axis: dict.fromkeys(ROLES, 0) for axis in AXES}
-    for (_, axis, _), (_, item) in listed.items():
+    for (_, axis, _), _, item in pairs:
         by_axis[axis][item["is"]] += 1
     return {
         "entries": len(table["entries"]),
         "arms": len({entry["arm"] for entry in table["entries"]}),
         "configurations": by_axis,
         "score_files": {axis: sum(len(found[k]) for k in found if k[1] == axis) for axis in AXES},
+        "sharing a score file": sum(SHARES in item for _, _, item in pairs),
         "stated by the table alone": sorted(
             f"{arm}/{folder} ({axis})" for arm, axis, folder in silent
         ),

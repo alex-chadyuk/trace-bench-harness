@@ -24,7 +24,14 @@ harness wrote no freeze for it: its entry states `freeze: null` (owner's ruling,
 
 **The arms that read traces:** the seven sample-graph arms and the earliest-error control,
 each with every configuration the targets table names for it (a reading, with or without
-the subtraction of the ranking before the fault). A sample-graph arm reads a trained model
+the subtraction of the ranking before the fault). A sample-graph arm is two roster entries,
+one a reading (owner's ruling, 2026-12-17): `rca/<arm>` reads the services upstream of a
+failed position with that position's own (`upstream-closure`, the earlier harness's `hop0`),
+and `rca/<arm>/source` the failed positions with no failed parent (`source`). The third
+reading, the upstream services alone (`upstream-only`, the earlier `hop1`), is not migrated:
+its configurations are listed as not imported with that reason. An entry states its reading
+by the name here; a folder of the tag, a row of a carried score file and a field of a
+carried record keep the earlier harness's name. A sample-graph arm reads a trained model
 through a cell of the structure tree: its rank record names that cell and states the hash
 of the freeze file that fixed the cell's values and cut. The entry's freeze is therefore
 the freeze of that cell's type-level entry, found by the hash, and the entry states the
@@ -37,12 +44,18 @@ it reads, and that cell's conditions digest, are in its unscored block.
 **The same arms, per failed trace.** One run of an arm ranks every failed trace of a case
 under every reading, and one score file holds the readings as rows beside the rows the
 scorer computed with no run of the arm. An entry is one roster entry at its target's
-conditions, with the score file as its score; its number is the row of the target reading,
-which the unscored block names (`row`). The block also names the arm's rows under its other
-readings (`other_readings`: `hop1`, and `source` where the arm has it), which are in the
-carried file and are no entry's number, and the row the landed score record summarised
-(`score_record_row`), which for the first two arms is the `hop1` row (owner's ruling,
-2026-12-09). The links are those of the case level (the score record
+conditions, with the score file as its score; its number is the row of its reading, which
+the unscored block names (`row`). So the two roster entries of an arm carry one score file
+and one prediction, each naming its own row: the targets table says which entry's file it
+is and which entry shares it (`shares`), the sharing entry is written from the same records
+in the same words, and the check `shared scores` holds the two to that. The block also
+names the row of the arm's other migrated reading (`other_readings`), which is that other
+entry's number, and the row the landed score record summarised (`score_record_row`). The
+rows of the reading that is not migrated (the arm's own, and the two the scorer computed
+under that reading with no run of the arm) are taken out of the carried score by name and
+listed in the unscored block (`deprecated`); for the first two arms the row the score
+record summarised is one of them, and the entry says so by naming it. The links are those
+of the case level (the score record
 states the hash of the rank record, the rank record that of the export and of the freeze).
 The prediction is the per-trace ranking, which the tag does not track: the score record
 states its hash and nothing states its size, so the file is read among the held files, in
@@ -148,8 +161,22 @@ VALIDATION_SCORING = (
     "a validation scoring of the service graph: a step of the freeze its rung's test "
     "scorings name, and no result (owner's ruling, 2026-12-05)"
 )
+# The reading that is not migrated, by its name here (owner's ruling, 2026-12-17): no entry
+# is written at it, and no carried score holds a row of it.
+NOT_MIGRATED_READING = "upstream-only"
+NOT_MIGRATED = (
+    "a configuration under the reading upstream-only (the earlier harness's hop1), which "
+    "is not migrated (owner's ruling, 2026-12-17)"
+)
+ROW_NOT_MIGRATED = (
+    "a row under the reading upstream-only (the earlier harness's hop1), which is not "
+    "migrated: the arm's own row under it, or one the scorer computed under it with no run "
+    "of the arm (owner's ruling, 2026-12-17)"
+)
 # A reason that is no fault of the writer: such a score file is listed and not counted.
-NO_RESULT = (VALIDATION_SCORING,)
+NO_RESULT = (VALIDATION_SCORING, NOT_MIGRATED)
+READING = targets.READING
+SHARES = targets.SHARES
 # What a cell of the service graph says of its seeds: the PRD asks five of a published number.
 EXPLORATORY = (
     "the cut was chosen on one of the rung's five corpora, which has no test scoring: the "
@@ -208,10 +235,10 @@ VALIDATION_STEPS = {
 CASE_LEVEL_SCORE = "case-level-score"  # the step that wrote the graph file
 ARM_ROW = "arm"  # the mode of a row of a per-trace score file that is a reading of its arm
 # The reading whose row an earlier per-trace score record summarised (its random level and its
-# counts) where the record names no primary reading: the earlier scoring step of that time
-# took the `hop1` row, by name. The entry's number is the row of its target reading all the
-# same, and the entry says which row the record summarised (owner's ruling, 2026-12-09: a
-# `hop1` number says that it is one wherever it appears).
+# counts) where the record names no primary reading, by the earlier harness's name: the
+# earlier scoring step of that time took the `hop1` row. The entry's number is the row of
+# its own reading all the same, and the entry says which row the record summarised. That
+# row is of the reading that is not migrated, and is not carried.
 SUMMARISED_BEFORE_PRIMARY = "hop1"
 PRE = "pre_record"  # how a subtracted ranking names the ranking before the fault
 CHOSEN_IN = "structure-population"  # where a sample-graph arm's values and cut were chosen
@@ -461,15 +488,18 @@ def family_of(row, axis, item):
     return SERVICE_GRAPH
 
 
-def _target_row(what, scored, output, item):
+def _target_row(what, scored, output, item, table):
     """The row of a per-trace score file that is its entry's number, with what the entry
-    says of the arm's other rows: `(the row, {another reading of the arm: its row}, the row
-    the score record summarised)`. The entry's row is that of the reading the targets table
-    gives the configuration, or, for an arm with no reading (the earliest-error control),
-    the one its score record calls primary. The score record's own numbers must be the
-    file's: every row's metrics, the row names where it lists them, and its `random` and
-    `counts`, which are those of the row it summarised: the reading it calls primary, or
-    `hop1` where it names none (`SUMMARISED_BEFORE_PRIMARY`)."""
+    says of the file's other rows: `(the row, {another migrated reading of the arm: its
+    row}, the row the score record summarised, the rows that are not carried)`. The entry's
+    row is that of the reading the targets table gives the configuration, or, for an arm
+    with no reading (the earliest-error control), the one its score record calls primary.
+    A row is named by the earlier harness's name of its reading, which the targets table
+    gives. The score record's own numbers must be the file's: every row's metrics, the row
+    names where it lists them, and its `random` and `counts`, which are those of the row it
+    summarised: the reading it calls primary, or `hop1` where it names none
+    (`SUMMARISED_BEFORE_PRIMARY`). The rows that are not carried are those of the reading
+    that is not migrated, whatever computed them."""
     rows = output.get("rows")
     if set(output) != {"rows"} or not isinstance(rows, dict):
         raise writing.NotImported(f"{what}: not a per-trace score file of rows")
@@ -485,7 +515,9 @@ def _target_row(what, scored, output, item):
         for name, found in rows.items()
         if found.get("mode") == ARM_ROW and name.startswith(f"{scored['arm']}/")
     }
-    reading = item["settings"].get("reading", scored.get("primary_reading"))
+    reading = scored.get("primary_reading")
+    if READING in item["settings"]:
+        reading = targets.reading_earlier(table, item["settings"][READING])
     name = f"{scored['arm']}/{reading}"
     if name not in own:
         raise writing.NotImported(f"{what}: holds no row {name} of its arm")
@@ -500,10 +532,19 @@ def _target_row(what, scored, output, item):
     for setting in ("select", "cap"):
         for stated in (scored[setting], own[name][setting]):
             writing._agree(f"{what}: {setting} of {name}", stated, item["settings"].get(setting))
+    not_migrated = targets.reading_earlier(table, NOT_MIGRATED_READING)
+    dropped = sorted(found for found in rows if found.rpartition("/")[2] == not_migrated)
+    if name in dropped:
+        raise ImportRefused(
+            f"{what}: the targets table gives an entry the reading {NOT_MIGRATED_READING}, "
+            "which is not migrated"
+        )
     others = {
-        found.removeprefix(f"{scored['arm']}/"): found for found in sorted(own) if found != name
+        targets.reading_here(table, found.removeprefix(f"{scored['arm']}/")): found
+        for found in sorted(own)
+        if found != name and found not in dropped
     }
-    return name, others, summarised
+    return name, others, summarised, dropped
 
 
 def _held_ranking(importing, rank, what):
@@ -556,10 +597,19 @@ def configurations(importing):
     targets.check(importing.targets_table, importing.table, tree)
     listed, landed = targets.configurations(importing.targets_table), targets.landed(tree)
     return [
-        (row, axis, item, file)
-        for (_, axis, _), (row, item) in sorted(listed.items(), key=lambda found: found[0])
-        for file in sorted(landed[(row["arm"], axis, item["folder"])])
+        (row, key[1], item, file)
+        for key in sorted(listed)
+        for row, item in listed[key]  # the entry whose score file it is, then one sharing it
+        for file in sorted(landed[key])
     ]
+
+
+def cell_of(importing, row, item, score_file):
+    """What a configuration of a roster entry is called in the dry run: the folder of its
+    score file in the earlier repository, and, for an entry that shares that file with the
+    entry whose file it is, the roster entry's name after it."""
+    folder = score_file.parent.relative_to(importing.exported).as_posix()
+    return f"{folder}: {row['name']}" if SHARES in item else folder
 
 
 def _record(importing, reading, corpus_folder, command, digest, what, wrote=None):
@@ -591,6 +641,17 @@ def entry(importing, row, axis, item, score_file, by_cell):
     `(document, facts)`. `by_cell` holds the written type-level entries of the structure
     tree, `{a cell's path: (document, facts)}`, for an arm that reads a cell's model. Raises
     `NotImported`, with the reason, for a configuration that is not imported."""
+    table = importing.targets_table
+    if (item["is"] == targets.NOT_MIGRATED) != (
+        item["settings"].get(READING) == NOT_MIGRATED_READING
+    ):
+        raise ImportRefused(
+            f"{cell_of(importing, row, item, score_file)}: the targets table calls it "
+            f"{item['is']} at the reading {item['settings'].get(READING)!r}; a configuration "
+            f"is {targets.NOT_MIGRATED} exactly where its reading is {NOT_MIGRATED_READING}"
+        )
+    if item["is"] == targets.NOT_MIGRATED:
+        raise writing.NotImported(NOT_MIGRATED)
     if axis == "graph":
         return _graph_entry(importing, row, item, score_file, by_cell)
     tree = importing.tree(TREE)
@@ -616,9 +677,17 @@ def entry(importing, row, axis, item, score_file, by_cell):
         scored[SCORE_FILE_HASH[axis]],
         _sha(score_file),
     )
-    target_row = None
+    target_row, taken_out = None, []
     if axis == "trace":
-        target_row, other_rows, summarised_row = _target_row(what, scored, output, item)
+        target_row, other_rows, summarised_row, dropped = _target_row(
+            what, scored, output, item, table
+        )
+        if any("." in name for name in dropped):
+            raise ImportRefused(f"{what}: a row's name holds a dot, which a field's path cannot")
+        # the score file, but for the rows of the reading that is not migrated
+        output, taken_out = writing.without_deprecated(
+            output, {f"rows.{name}": ROW_NOT_MIGRATED for name in dropped}
+        )
     else:
         for field in ("metrics", "bootstrap", "random"):
             writing._agree(f"{what}: {field} in its score record", scored[field], output[field])
@@ -669,8 +738,20 @@ def entry(importing, row, axis, item, score_file, by_cell):
         )
     else:
         # a record may be silent on a setting the targets table states (the first arms
-        # landed before the arguments existed); what it states must be the table's value
+        # landed before the arguments existed); what it states must be the table's value.
+        # A reading is stated by the earlier name. Where the entry shares the score file of
+        # another, the record's reading is the one the run called primary, which is that
+        # other entry's: this one's must be among the readings the run wrote
         for name, value in sorted(given.get("setting", {}).items()):
+            if name == READING and SHARES in item:
+                wrote_readings = [targets.reading_here(table, r) for r in ranked["readings"]]
+                if item["settings"][READING] not in wrote_readings:
+                    raise writing.NotImported(
+                        f"{what}: its rank run wrote no reading {item['settings'][READING]}"
+                    )
+                continue
+            if name == READING:
+                value = targets.reading_here(table, value)
             writing._agree(f"{what}: {name} at its rank record", value, item["settings"].get(name))
     for kind in ("chosen", "cut", "freeze", "sweep"):
         if given.get(kind) and not (kind == "freeze" and reads_model):
@@ -886,10 +967,12 @@ def entry(importing, row, axis, item, score_file, by_cell):
         if other_rows:
             document["unscored"]["other_readings"] = other_rows
         document["unscored"]["score_record_row"] = summarised_row
+    if taken_out:
+        document["unscored"][writing.DEPRECATED] = {scored_object: taken_out}
     document["imported_from"]["records"] = reading.records()
     is_target = item["is"] == targets.TARGET
     facts = {
-        "cell": reading.path(folder),
+        "cell": cell_of(importing, row, item, score_file),
         "family": family,
         "results": results if is_target else f"{results}: {item['folder']}",
         # a control declares benchmarking conditions like any roster entry; what keeps its
@@ -902,6 +985,10 @@ def entry(importing, row, axis, item, score_file, by_cell):
         # what an entry built on this one's read takes from it (the service graph)
         "walk": {"reading": reading, "test": rank, "score": score_step, "spent": spent},
     }
+    if SHARES in item:
+        # the roster entry whose score file and prediction this entry's are too, and the
+        # one setting the two differ in
+        facts["shares_score"] = {"entry": item[SHARES], "differs": [READING]}
     return document, facts
 
 
@@ -1257,6 +1344,103 @@ def landed_score(document, scored_object):
     return {
         "rows": {name: row for name, row in output["rows"].items() if row.get("mode") == ARM_ROW}
     }
+
+
+def scored_again(document, scored_object, output):
+    """What a prediction, scored again, gives of the score its entry carries: the scorer's
+    output, but for the rows the entry names as taken out of its carried score (the rows of
+    the reading that is not migrated, which a per-trace ranking still holds)."""
+    taken_out = document["unscored"].get(writing.DEPRECATED, {}).get(scored_object, [])
+    dropped = {found["field"].removeprefix("rows.") for found in taken_out}
+    if scored_object != PER_TRACE or not dropped:
+        return output
+    return {**output, "rows": {n: row for n, row in output["rows"].items() if n not in dropped}}
+
+
+def not_migrated_faults(written, table):
+    """The written entries, each named by its cell, that hold something of the reading
+    that is not migrated: it as their own reading, or a row of it in a carried per-trace
+    score (a row named, as the earlier harness named it, after that reading)."""
+    earlier = targets.reading_earlier(table, NOT_MIGRATED_READING)
+    faults = []
+    for document, facts in written:
+        if document["coordinates"]["scenario"] not in SCENARIOS.values():
+            continue
+        if document["conditions"]["settings"].get(READING) in (NOT_MIGRATED_READING, earlier):
+            faults.append(f"{facts['cell']}: is at the reading {NOT_MIGRATED_READING}")
+        rows = document["scores"].get(PER_TRACE, {}).get("output", {}).get("rows", {})
+        held = sorted(name for name in rows if name.rpartition("/")[2] == earlier)
+        if held:
+            faults.append(f"{facts['cell']}: carries the row(s) {', '.join(held)}")
+    return faults
+
+
+def shared_score_faults(written):
+    """`(faults, sharing, shared)` over the written entries, each `(document, facts)`: the
+    entries that share their score file with another roster entry and do not bear it out,
+    each named; how many share; and the score files that are rightly in two entries, as
+    `{the file's path: the two cells}`, which `closure` then does not count. A sharing entry
+    must have exactly one entry it shares with: of the roster entry the targets table
+    names, of its scenario, benchmark version, corpus and split, scored by the same file of
+    the earlier repository, and sharing with no one itself. The two must carry the same
+    score (the file as landed and what is carried of it) and the same prediction, state
+    every step in the same words, sit at conditions that differ in the named setting and in
+    nothing else, and name different rows of the file."""
+
+    def files(document):
+        return sorted(score["source"]["path"] for score in document["scores"].values())
+
+    homes = {}
+    for document, facts in written:
+        if "shares_score" not in facts:
+            where = document["coordinates"]
+            key = tuple(where[name] for name in sorted(where))
+            homes.setdefault(key, []).append((document, facts))
+    faults, sharing, shared = [], 0, {}
+    for document, facts in written:
+        shares = facts.get("shares_score")
+        if shares is None:
+            continue
+        sharing += 1
+        where = {**document["coordinates"], "entry": shares["entry"]}
+        found = [
+            pair
+            for pair in homes.get(tuple(where[name] for name in sorted(where)), [])
+            if files(pair[0]) == files(document)
+        ]
+        if len(found) != 1:
+            faults.append(
+                f"{facts['cell']}: {len(found)} entries of {shares['entry']} at its "
+                "coordinates are scored by its score file"
+            )
+            continue
+        other, other_facts = found[0]
+        own, theirs = (copy.deepcopy(d["conditions"]) for d in (document, other))
+        differing = [
+            name
+            for name in shares["differs"]
+            if canon.canonical(own["settings"].pop(name, None))
+            != canon.canonical(theirs["settings"].pop(name, None))
+        ]
+        if differing != shares["differs"] or canon.canonical(own) != canon.canonical(theirs):
+            faults.append(
+                f"{facts['cell']}: its conditions and those of {shares['entry']} do not "
+                f"differ in {', '.join(shares['differs'])} alone"
+            )
+        elif canon.canonical(document["scores"]) != canon.canonical(other["scores"]):
+            faults.append(f"{facts['cell']}: its score is not the score of {shares['entry']}")
+        elif canon.canonical(document["predictions"]) != canon.canonical(other["predictions"]):
+            faults.append(
+                f"{facts['cell']}: its prediction is not the prediction of {shares['entry']}"
+            )
+        elif canon.canonical(document["steps"]) != canon.canonical(other["steps"]):
+            faults.append(f"{facts['cell']}: does not state its steps as {shares['entry']} does")
+        elif document["unscored"].get("row") == other["unscored"].get("row"):
+            faults.append(f"{facts['cell']}: names the row that {shares['entry']} names")
+        else:
+            for score in document["scores"].values():
+                shared[score["source"]["path"]] = sorted([facts["cell"], other_facts["cell"]])
+    return faults, sharing, shared
 
 
 def call(document, scored_object, file):
