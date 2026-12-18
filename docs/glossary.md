@@ -255,7 +255,9 @@ point minus the labelled injection time.
 
 **chosen settings** (this harness). The values picked on validation for the settings a plan
 swept. They have a content hash of their own and are the only part of the freeze a method
-process is given. In a format-0 entry, the freeze's `chosen`.
+process is given. Where a plan sweeps nothing they are empty and follow from the plan alone;
+for an entry that chooses *only its cut* the method host writes them itself. In a format-0
+entry, the freeze's `chosen`.
 
 **chunk_events, dtype, param_dtype** (method: LMT). Implementation settings of the lab's
 vectorised LMT likelihood: how many events are processed at a time, and the float width of the
@@ -569,8 +571,9 @@ files. The one truth of the scenario `structure-sequence` (owner's ruling, 2026-
 **freeze** (both harnesses). The record, written before test is read, of what was chosen on
 validation: the chosen settings, the cut, what they were chosen on and the code version. In
 this harness the test read's manifest names the chosen settings by hash, which is what orders
-the two. In the earlier harness it is a dated file per corpus,
-`freezes/<date>-<rung>-<variant>-s<seed>-<family>.json`, with one record per cell.
+the two; for an entry that chooses *only its cut* the freeze is written before test is scored,
+and the step that scores test names it by hash. In the earlier harness it is a dated file per
+corpus, `freezes/<date>-<rung>-<variant>-s<seed>-<family>.json`, with one record per cell.
 
 **freeze rule** (earlier harness). How the earlier harness freezes a cell: the largest
 directed F1 on validation, at the default floor, over the whole grid of context, particles and
@@ -817,7 +820,10 @@ their score files are listed as not imported with that reason, and the rows of t
 are taken out of a carried per-trace score as *deprecated fields*.
 
 **not run** (this harness). How a point is recorded when its method process was stopped at a
-cap or failed: every score is the reason, and no prediction file is held.
+cap or failed: every score is the reason, and no prediction file is held. Also a point that
+chose *only its cut* whose validation could not be scored after its test read was made: it is
+not run at split `val`, its entry states the test read as a step, and the unscored test
+prediction is not kept.
 
 **num_sequences** (earlier harness). How many sequences of a split a read uses; 0 is the whole
 split. From the second rung up the earlier harness read 10,000 (request) or 5,000 (session) on
@@ -827,6 +833,14 @@ validation and twice that on test. An entry's condition is the test read's value
 
 **one conditions (check)** (this harness). A check of the import's dry run: the five seeds of
 a roster entry at one rung and grain sit under one conditions digest.
+
+**only its cut** (this harness). Of an entry whose plan sweeps no setting and states a rule
+for the cut: the one thing chosen on validation is the cut, which the score step applies, so
+the method process that reads test is given nothing chosen. Its freeze is ordered against test
+scoring and not against the test read: the method host reads validation and test without
+waiting, the truth host writes the freeze before it scores test, and the step that scores test
+names the freeze by its content hash (owner's ruling, 2026-12-09, built 2026-12-17). A plan
+that requires committed freezes keeps the order against the test read.
 
 **operation** (benchmark). One endpoint of one component, with a dense integer id. Also *op*.
 

@@ -108,12 +108,15 @@ least one of each. Which steps a host has follows from the plan:
 
 | | The method host | The truth host |
 |---|---|---|
-| **Something is chosen on validation** (a swept setting, or the cut) | reads validation once per candidate and sends the scores on; waits; reads test with the chosen settings; sends on | waits; fetches truth; cuts and scores every candidate; applies the plan's rule; writes the freeze; publishes the chosen settings; waits; cuts at the frozen value and scores |
+| **A setting is chosen on validation** (a swept setting, with or without the cut) | reads validation once per candidate and sends the scores on; waits; reads test with the chosen settings; sends on | waits; fetches truth; cuts and scores every candidate; applies the plan's rule; writes the freeze; publishes the chosen settings; waits; cuts at the frozen value and scores |
+| **Only the cut is chosen** | reads validation and sends the scores on; writes the chosen settings, which are empty; reads test; sends on. It waits for nothing | waits; fetches truth; cuts and scores at every value; applies the plan's rule; writes the freeze; waits; cuts at the frozen value and scores |
 | **Nothing is chosen** | writes the freeze, which needs no truth; reads test; sends on | waits; fetches truth; scores |
 
 With `method_hosts = "split"`, the first method host stops after its validation reads and a
-third host, also a method host, waits for the chosen settings and reads test. A plan that
-requires committed freezes is always split.
+third host, also a method host, waits for the chosen settings and reads test; where only
+the cut is chosen it waits for nothing. A plan that requires committed freezes is always
+split, and every point of it waits for its chosen settings (*An entry that chooses only its
+cut*, below).
 
 ## The transfer store
 
@@ -130,7 +133,8 @@ every hash.
 | `results` | Freezes, sweep tables, proposed entries | no access | writes |
 
 Two things from truth reach a method host: the chosen settings, which are values the plan
-itself listed, and nothing else in this scenario. The cut, the scores and what the choice was
+itself listed, and nothing else in this scenario. Where only the cut is chosen, nothing
+does. The cut, the scores and what the choice was
 made on stay in an area a method host is never given. With an object store, the three areas
 are three prefixes, and giving each host's credentials only its own areas is the store
 owner's set-up.
@@ -154,9 +158,15 @@ with exit status 0 and the words `waiting for another host`; nothing is lost.
 A method process that is stopped at a cap, or fails, leaves no result. Its point is recorded
 as **not run**, with the reason, and the run's other points go on.
 
+A refusal stops a host: a file that is not the content its manifest names, a host that
+holds what it must not, a scoring program that fails. One refusal is no stop: where only
+the cut is chosen and validation cannot be scored after the test read was made, the point
+is recorded as not run (*An entry that chooses only its cut*).
+
 ## The freeze
 
-The freeze is written before test is read, in two parts.
+The freeze is written before test is read, or, for an entry that chooses only its cut,
+before test is scored. It has two parts.
 
 - **The chosen settings** are the values picked from the plan's lists, with the coordinates,
   the plan's hash and the adapter they were picked for. They have a content hash of their
@@ -170,6 +180,11 @@ manifest names that hash. That link is what orders the freeze before the test re
 recorded times come from two clocks and are kept as information. Before the process starts,
 the chosen settings are checked again: they are for this point, and every value in them is
 one the plan listed.
+
+Where only the cut is chosen, the chosen settings are empty and the method host writes them
+itself. The freeze, written later on the truth host, names the same settings by their hash,
+and a second link orders it: the step that scores test reads the cut from the freeze and
+names the freeze by its content hash.
 
 Where a plan sets `require_committed_freeze`, the test read also refuses unless its checkout
 holds the freeze under `record/_freezes/`, in a commit that has been pushed. `tbh job collect`
@@ -205,53 +220,56 @@ owner approved the first two on 2026-12-09, as built.
    at split `val` and a test failure at `test` with its freeze. One failed candidate makes
    the whole point not run, and only a later plan that declares the re-run supersedes it.
 
-## An entry that chooses only its cut (ruled, not built)
+## An entry that chooses only its cut
 
 Most roster entries of the first day sweep nothing: the one thing chosen on validation is
 the cut, and the harness applies the cut itself in the score step. Such an entry's chosen
 settings are empty, so the method process that reads test is given nothing that depends on
-the truth host. As built, its method host still waits between its validation read and its
-test read until the truth host has scored validation and written the freeze.
+the truth host.
 
-**Ruled by the owner on 2026-12-09:** for an entry that chooses only its cut, the freeze is
-ordered against test scoring, not against the test read. The method host runs its
-validation read and its test read straight through, and the truth host refuses to score
-test before the freeze is written. Nothing of this is built. The PRD words the order
-against the test read in its frozen sections; the sentences it touches are listed for the
-owner, who authorises them before the build.
+**Ruled by the owner on 2026-12-09, and built on the owner's word of 2026-12-17,** which
+authorised the PRD's sentences for it and accepted both proposals below: for an entry that
+chooses only its cut, the freeze is ordered against test scoring, not against the test
+read.
 
-**Proposed, for the owner, with the build:**
-
-- *Which entries.* An entry whose plan sweeps no setting and states a rule for the cut. An
-  entry with a swept setting waits as today. An entry that chooses nothing at all (no
-  sweep, no cut rule) already runs straight through, and the method host writes its freeze.
-- *The link.* The chosen settings of such an entry are empty and are known from the plan
-  alone, so the method host writes them itself and the test read's manifest names their
-  hash, as for any result. The freeze, written by the truth host after validation scoring,
-  names the same hash. The order that matters is then fixed by content on the truth side:
-  the step that scores test reads the cut from the freeze and names the freeze by its
-  hash, and the freeze names what it was chosen on, which is validation only. Landing
-  refuses a result whose test scoring does not name its freeze, or whose freeze names
-  anything of the test read.
-- *A plan that requires committed freezes.* Proposed: such a plan keeps today's order for
-  every entry, this kind included. Its method host waits, and its test read refuses unless
-  its checkout holds the freeze in a pushed commit. A commit is asked for where a claim
-  has to show to an outsider that the choice was fixed before anything of test existed;
-  with the test predictions already on the truth host that would rest on the harness's
-  own refusal, which is a weaker thing to show. The alternative is to move the
-  requirement to the truth host (test is not scored unless the freeze is in a pushed
-  commit its checkout holds): it keeps the saving and changes what the commit proves.
-- *A validation failure after the test read was made.* Three cases.
-  The validation read itself fails or is stopped: the method host knows at once, makes no
-  test read, and the point is not run at split `val`, as today.
+- *Which entries.* An entry whose plan sweeps no setting and states a rule for the cut,
+  in a plan that does not require committed freezes. The description says which order a
+  point's freeze is held to (`freeze_before`: `test-scoring` or `test-read`). An entry with
+  a swept setting waits as before. An entry that chooses nothing at all (no sweep, no cut
+  rule) runs straight through as before, and the method host writes its freeze.
+- *The method host* reads validation, sends it on, writes the chosen settings in a step of
+  its own (`chosen-settings`: they follow from the plan alone), reads test and sends it on.
+  It waits for nothing, and the truth host publishes nothing to it.
+- *The truth host* scores validation at every value of the plan's list, applies the rule
+  and writes the freeze, as for any point where something is chosen; then it scores test.
+  The step that scores test reads the cut from the freeze and from nothing else: asked
+  before the freeze is written, it refuses.
+- *The links.* The test read's manifest names the hash of the chosen settings the method
+  host wrote, and the freeze names the same hash, as for any result. The second link is on
+  the truth side: the step that scores test names the freeze by its content hash, and the
+  freeze names what it was chosen on, which is validation only. **Landing refuses** an
+  entry that chose only its cut (its freeze holds a cut and no chosen value) whose last
+  step does not name its freeze by that hash, or whose freeze names a prediction that no
+  step wrote as a validation prediction.
+- *A plan that requires committed freezes* keeps the order against the test read for every
+  entry, this kind included: its method host waits, and its test read refuses unless its
+  checkout holds the freeze in a pushed commit. A commit is asked for where a claim has to
+  show to an outsider that the choice was fixed before anything of test existed.
+- *A failure, in three cases.*
+  The validation read fails or is stopped: the method host knows at once, makes no test
+  read, and the point is not run at split `val`, as before.
   The test read fails or is stopped: the truth host still scores validation and writes
-  the freeze, and the point is not run at split `test` with that freeze, as today.
-  The validation read and the test read both end well and validation then cannot be
-  scored, so that no freeze can be written: the truth host never scores test. Proposed:
-  the point is not run at split `val`, with the reason; its entry states the test read as
-  a step, so that the record shows that test was read once at these coordinates and was
-  never scored; the unscored test prediction is not kept, staged or published. A later
-  read at those coordinates is a re-run that a plan declares, as for any point not run.
+  the freeze, and the point is not run at split `test` with that freeze, as before.
+  The validation read and the test read both end well and validation then cannot be scored
+  (its prediction is not in the scorer's input shape, or the scoring program fails on it),
+  so that no freeze can be written: the truth host never scores test. The point is not
+  run at split `val`, with the reason. Its entry states the test read as a step, so that
+  the record shows that test was read once at these coordinates and was never scored, and
+  the truth host's note names the test prediction it was sent by hash. The unscored test
+  prediction is not kept, staged or published. A later read at those coordinates is a
+  re-run that a plan declares, as for any point not run. What the scorer or the scenario
+  said of the fault stays on the truth host, for whoever looks; the entry holds the reason
+  in fixed words.
 
 ## What is not built yet
 
