@@ -1078,4 +1078,6 @@ summary too. They are no number of an entry and are never read.
 ## Not written yet
 
 Reference rows and broadcast rows: their representation is accepted, and their record is
-not built. Until it is, the dry run names the rows that wait for it and does not pass.
+not built. Until it is, the dry run names the rows that wait for it and does not pass. The
+written form of a reference record, and what the import would check before it writes one,
+are proposed in [reference records](reference-records.md), for the owner.
