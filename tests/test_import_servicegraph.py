@@ -24,7 +24,7 @@ from test_import_entries import (
     landed_again,
 )
 
-from tbharness.importer import dryrun, entries, rootcause, sequence
+from tbharness.importer import dryrun, entries, referencerows, rootcause, sequence
 from tbharness.importer import targets as targeting
 from tbharness.record import declared, formats
 
@@ -201,9 +201,16 @@ def earlier(tmp_path):
 def test_the_service_graph_entries_are_written_and_every_count_is_zero(earlier):
     service_graph(earlier)
     report = earlier.dry_run("a")
-    assert _counts(report) == dict.fromkeys(report["checks"], 0)
-    # the deployment topology's row beside the graph's waits for the reference records
-    assert report["not_run_yet"] == [dryrun.REFERENCE_RESCORING] and report["passes"] is False
+    # the deployment topology's row is computed again from truth on the four corpora whose
+    # truth is held, and seed 4's is counted as not computed
+    not_computed = referencerows.NOT_COMPUTED
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {not_computed: 1}
+    assert report["checks"][referencerows.RESCORING] == {"count": 0, "of": 4, "examples": []}
+    assert report["checks"][not_computed]["examples"] == [
+        "rootcause-servicegraph · 0.3.0 · xs · latent · seed 4: floor/topology: "
+        "the corpus's truth is not held"
+    ]
+    assert report["not_run_yet"] == [] and report["passes"] is False
     # five at the case level, four test scorings and one validation scoring
     assert report["configurations"] == 10 and report["entries"] == 10 + 5 + 4
     assert report["checks"]["not walked"]["of"] == 10 + 5 + 4

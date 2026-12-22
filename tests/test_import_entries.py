@@ -1171,7 +1171,31 @@ class Earlier:
             summary = {"rows": rows, "hypotheses": {"H2": {"verdict": "x"}}}
             write(tree / "tables" / "rca-trace-x", "report-trace", summary, pooled)
 
-    def dry_run(self, name, rescore=None, pool=None):
+    def reference_again(self, benchmark, scenario, corpus, scored_object, call, files, arguments):
+        """A scoring call that gives every reference row back as the tag's score files hold
+        it, for the corpora of seeds 0 to 3; seed 4's truth is not held. A per-trace row is
+        the one at the context length of the ranking the call is given for its selection,
+        without the field the earlier harness added to a broadcast row after scoring."""
+        if corpus["seed"] == 4:
+            return None
+        results = self.folder / ROOTCAUSE / "results" / corpus["rung"] / corpus["variant"]
+        results = results / f"seed={corpus['seed']}"
+        if call == "score_topology":
+            (block,) = {
+                json.dumps(json.loads(path.read_text())["floor_topology"], sort_keys=True)
+                for path in results.rglob("score-service.json")
+            }
+            return json.loads(block)
+        context = json.loads(Path(files[arguments["selection_of"]]).read_text())["c"]
+        asked, rows = {*arguments["rows"], *arguments["broadcast"]}, {}
+        for path in sorted(results.rglob("score-trace.json")):
+            for name, row in json.loads(path.read_text())["rows"].items():
+                if name in asked and row["c"] == context:
+                    row = {k: v for k, v in row.items() if k != "source_ranking_sha256"}
+                    rows.setdefault(name, row)
+        return {"rows": rows}
+
+    def dry_run(self, name, rescore=None, pool=None, score_reference=None):
         staging = self.tmp / f"staging-{name}"
         staging.mkdir()
         # the earlier root-cause tables, from the tag as it stands at the first dry run
@@ -1184,6 +1208,7 @@ class Earlier:
             NOW,
             rescore or landed_again,
             pool or pooled_again,
+            score_reference or self.reference_again,
         )
 
 
@@ -1247,7 +1272,9 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "places",
         "re-runs",
         "re-scoring",
+        "reference re-scoring",
         "reference rows",
+        "reference rows not computed again",
         "shared reads",
         "shared scores",
         "table parity",
@@ -1484,6 +1511,7 @@ def test_a_file_a_manifest_names_and_nobody_holds_is_listed_to_fetch(earlier):
         NOW,
         landed_again,
         pooled_again,
+        earlier.reference_again,
     )
     assert set(_counts(report).values()) == {0} and report["passes"] is True
     assert report["checks"]["cut parity"]["of"] == 10
@@ -1692,6 +1720,7 @@ def test_the_dry_run_writes_to_a_new_folder_and_the_same_bytes_twice(earlier):
             NOW,
             landed_again,
             pooled_again,
+            earlier.reference_again,
         )
 
 

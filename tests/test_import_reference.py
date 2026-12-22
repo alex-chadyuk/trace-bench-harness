@@ -13,7 +13,7 @@ import pytest
 from test_import_entries import NAME, SEEDS, Earlier, _counts, _edit, _sha, pooled_again
 from test_import_pooled import _restate, _table
 from test_import_servicegraph import service_graph
-from test_import_tracearms import ARM, per_trace
+from test_import_tracearms import ARM, FOLDER, held_ranking, per_trace
 
 from tbharness import canon
 from tbharness.importer import dryrun, entries, pooled, referencerows, rootcause
@@ -429,3 +429,229 @@ def test_the_topology_row_beside_a_service_graph_comes_back_or_is_counted(earlie
     without = [r for r in records if r["scenario"] != GRAPH]
     found = pooled.differences(importing, written, pooled_again, referencerows.by_corpus(without))
     assert any("has no reference record of floor_topology" in f for f in found[0])
+
+
+# ---- computed again from truth --------------------------------------------------------------
+
+
+def _again(earlier, change=None, table=None, score=None):
+    """`referencerows.computed_again` over the fixture's records, after `change(written)`,
+    with the fixture's stand-in for the scoring calls or `score`."""
+    importing = earlier.importing()
+    written, reasons = dryrun._build(importing)
+    validation = [
+        path
+        for path in entries.score_files(importing)
+        if reasons.get(path.rpartition("/")[0]) == rootcause.VALIDATION_SCORING
+    ]
+    records = referencerows.build(importing, importing.reference_table, written, validation)[0]
+    if change is not None:
+        change(written)
+    return referencerows.computed_again(
+        records,
+        table or importing.reference_table,
+        importing.targets_table,
+        written,
+        score or earlier.reference_again,
+    )
+
+
+def _why(not_computed):
+    return sorted({name.rpartition(": ")[2] for name in not_computed})
+
+
+def test_a_per_trace_row_is_computed_on_the_selection_of_a_held_ranking(earlier):
+    """One call a corpus and context length. It is given the held per-trace ranking, for
+    its selection, and the case-level prediction of each broadcast row's roster entry; it
+    is asked each row in the mode the table gives it, with the scorer's flag set for the
+    reading `upstream-closure` and for no other row."""
+    per_trace(earlier)
+    asked = []
+
+    def recording(benchmark, scenario, corpus, scored_object, call, files, arguments):
+        asked.append((benchmark, scenario, corpus["seed"], scored_object, call, files, arguments))
+        return earlier.reference_again(
+            benchmark, scenario, corpus, scored_object, call, files, arguments
+        )
+
+    differing, compared, not_computed, held = _again(earlier, score=recording)
+    # two rows and a broadcast row a corpus; seed 4's truth is not held
+    assert (differing, compared, held) == ([], 12, 15)
+    assert len(not_computed) == 3 and _why(not_computed) == ["the corpus's truth is not held"]
+    assert all("seed 4" in name for name in not_computed)
+    # the case-level record asks nothing: its block comes back with every ranking
+    assert [found[:5] for found in asked] == [
+        ("0.3.0", TRACE, seed, "per-trace", "reference_rows_trace") for seed in SEEDS
+    ]
+    files, arguments = asked[1][5:]
+    assert arguments == {
+        "selection_of": "selection-of.json",
+        "rows": {
+            "control/trace-callees/hop0": {"mode": "callees", "hop0": True},
+            "control/trace-random": {"mode": "random", "hop0": False},
+        },
+        "broadcast": {f"broadcast/{ARM}": "broadcast-0.json"},
+        "bootstrap_b": 2000,
+        "bootstrap_seed": 0,
+    }
+    assert {name: entries.Path(file) for name, file in files.items()} == {
+        "selection-of.json": held_ranking(earlier, 1),
+        "broadcast-0.json": earlier.rc_corpus(1) / FOLDER / "ranking.json",
+    }
+
+
+def test_a_row_that_does_not_come_back_as_recorded_is_counted_and_named(earlier):
+    per_trace(earlier)
+
+    def one_differs(benchmark, scenario, corpus, scored_object, call, files, arguments):
+        output = earlier.reference_again(
+            benchmark, scenario, corpus, scored_object, call, files, arguments
+        )
+        if output is not None and corpus["seed"] == 2:
+            output["rows"]["control/trace-callees/hop0"]["metrics"]["s@1"] += 1e-15
+        return output
+
+    differing, compared, _, _ = _again(earlier, score=one_differs)
+    assert compared == 12 and differing == [
+        f"{TRACE} · 0.3.0 · xs · latent · seed 2: control/trace-callees/hop0 at context 1"
+    ]
+
+    def one_missing(benchmark, scenario, corpus, scored_object, call, files, arguments):
+        output = earlier.reference_again(
+            benchmark, scenario, corpus, scored_object, call, files, arguments
+        )
+        if output is not None and corpus["seed"] == 3:
+            del output["rows"]["control/trace-random"]
+        return output
+
+    (missing,) = _again(earlier, score=one_missing)[0]
+    assert missing.endswith("seed 3: control/trace-random at context 1")
+    # and the dry run counts it under its own check
+    report = earlier.dry_run("a", score_reference=one_differs)
+    assert report["checks"][referencerows.RESCORING]["count"] == 1
+
+
+def test_a_broadcast_row_is_compared_without_the_field_added_after_scoring(earlier):
+    """The earlier harness named the ranking in a broadcast row after the scorer had
+    returned it, so the scorer's own output holds no such field: one that did would not be
+    the row the scorer computes."""
+    per_trace(earlier)
+
+    def with_the_field(benchmark, scenario, corpus, scored_object, call, files, arguments):
+        output = earlier.reference_again(
+            benchmark, scenario, corpus, scored_object, call, files, arguments
+        )
+        for name in arguments["broadcast"] if output is not None else ():
+            output["rows"][name]["source_ranking_sha256"] = "c" * 64
+        return output
+
+    differing, compared, _, _ = _again(earlier, score=with_the_field)
+    assert compared == 12 and len(differing) == 4
+    assert all(f"broadcast/{ARM} at context 1" in name for name in differing)
+
+
+def test_a_row_is_computed_at_each_context_length_it_is_held_at(earlier):
+    """A corpus two arms read at two context lengths has its rows computed twice, each on
+    the selection of a ranking held for a score file that gave the row at that length."""
+    per_trace(earlier)
+    importing = earlier.importing()
+    written, _ = dryrun._build(importing)
+
+    def other_arm(written):
+        document = copy.deepcopy(_per_trace(written))
+        document["coordinates"]["entry"] = "rca/other"
+        document["scores"]["per-trace"]["source"]["path"] += ".other"
+        rows = _rows(document)
+        for name in [name for name in rows if name.startswith(f"{ARM}/")]:
+            del rows[name]
+        for row in rows.values():
+            row["c"] = 2
+        document["unscored"] |= {"row": None, "other_readings": {}}
+        ranking = earlier.tmp / "other-ranking.json"
+        ranking.write_text(json.dumps({"c": 2}))
+        written.append((document, {"held": {"per-trace": ranking}}))
+
+    other_arm(written)
+    records = referencerows.build(importing, importing.reference_table, written, [])[0]
+    contexts = []
+
+    def at_its_own(benchmark, scenario, corpus, scored_object, call, files, arguments):
+        context = json.loads(entries.Path(files["selection-of.json"]).read_text())["c"]
+        contexts.append((corpus["seed"], context))
+        (record,) = [r for r in records if r["scenario"] == scenario and r["corpus"] == corpus]
+        rows = {}
+        for item in (*record["rows"], *record["broadcast"]):
+            row = dict(item["by_context"][str(context)])
+            row.pop("source_ranking_sha256", None)
+            rows[item["landed_as"]] = row
+        return {"rows": rows}
+
+    differing, compared, not_computed, held = referencerows.computed_again(
+        records, importing.reference_table, importing.targets_table, written, at_its_own
+    )
+    assert (differing, not_computed) == ([], []) and compared == held == 15 + 3
+    assert sorted(contexts) == [(0, 1), (1, 1), (1, 2), (2, 1), (3, 1), (4, 1)]
+
+
+def test_a_row_with_nothing_held_to_compute_it_from_is_counted_with_the_reason(earlier):
+    per_trace(earlier)
+
+    def no_ranking(written):
+        for document, facts in written:
+            if document["coordinates"]["scenario"] == TRACE:
+                facts["held"]["per-trace"] = None
+
+    differing, compared, not_computed, held = _again(earlier, no_ranking)
+    assert (differing, compared, held) == ([], 0, 15) and len(not_computed) == 15
+    assert _why(not_computed) == ["no per-trace ranking is held to take the selection from"]
+
+    def no_case_ranking(written):
+        for document, facts in written:
+            where = document["coordinates"]
+            if (where["scenario"], where["seed"]) == (CASE, 1):
+                facts["held"]["case-level"] = None
+
+    differing, compared, not_computed, held = _again(earlier, no_case_ranking)
+    assert (differing, compared, held) == ([], 11, 15)
+    assert _why(not_computed) == [
+        "the case-level ranking it names is not held",
+        "the corpus's truth is not held",
+    ]
+    (named,) = [name for name in not_computed if "seed 1" in name]
+    assert f"broadcast/{ARM} at context 1" in named
+
+
+def test_the_topology_row_of_a_service_graph_is_computed_from_truth_alone(earlier):
+    service_graph(earlier)
+    asked = []
+
+    def recording(benchmark, scenario, corpus, scored_object, call, files, arguments):
+        asked.append((scenario, corpus["seed"], scored_object, call, files, arguments))
+        return earlier.reference_again(
+            benchmark, scenario, corpus, scored_object, call, files, arguments
+        )
+
+    differing, compared, not_computed, held = _again(earlier, score=recording)
+    assert (differing, compared, held) == ([], 4, 5)
+    # the corpus a cut was chosen on is asked too: its record is of a validation scoring
+    assert asked == [(GRAPH, seed, "graph", "score_topology", {}, {}) for seed in SEEDS]
+    assert not_computed == [
+        f"{GRAPH} · 0.3.0 · xs · latent · seed 4: floor/topology: the corpus's truth is not held"
+    ]
+
+    def another(benchmark, scenario, corpus, scored_object, call, files, arguments):
+        return {"precision": 0.0, "recall": 0.0, "f1": 0.0, "auroc": 0.5}
+
+    differing, compared, _, _ = _again(earlier, score=another)
+    assert compared == 5 and len(differing) == 5
+    assert differing[0] == f"{GRAPH} · 0.3.0 · xs · latent · seed 0: floor/topology"
+
+
+def test_a_block_that_no_call_computes_from_truth_is_counted(earlier):
+    service_graph(earlier)
+    table = copy.deepcopy(earlier.importing().reference_table)
+    (row,) = [row for row in table["rows"] if row["scenario"] == GRAPH]
+    row["mode"] = "another"
+    differing, compared, not_computed, held = _again(earlier, table=table)
+    assert (differing, compared, held) == ([], 0, 5)
+    assert _why(not_computed) == ["no call computes it from truth"]

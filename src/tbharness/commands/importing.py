@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shutil
 from pathlib import Path
 
 from .. import coords
@@ -161,6 +162,41 @@ def _pooler(args):
     return pool
 
 
+def _reference_scorer(args):
+    """Runs one call of a root-cause scoring program against a corpus's truth under
+    `--truth`, for a reference row: the files it is given are copied, under the names the
+    call's arguments use, into a folder of their own, which is what the call reads as its
+    predictions. None where the corpus is not there with the truth the scored object's
+    scorer reads."""
+    work = args.out / "rescored-reference"
+    calls = []
+
+    def score(benchmark, scenario, corpus, scored_object, name, files, arguments):
+        truth = args.truth / corpus["rung"] / corpus["variant"] / f"seed={corpus['seed']}"
+        if not rootcause.truth_held(truth, scored_object):
+            return None
+        calls.append(name)
+        folder = work / scenario / corpus["rung"] / f"seed={corpus['seed']}" / f"call-{len(calls)}"
+        (folder / "predictions").mkdir(parents=True)
+        for file_name, path in files.items():
+            shutil.copyfile(path, folder / "predictions" / file_name)
+        given = folder / "args.json"
+        given.write_text(json.dumps(arguments, sort_keys=True), encoding="utf-8")
+        result = call.score(
+            args.root,
+            pins.pin(args.root, benchmark),
+            scenario,
+            name,
+            folder / "predictions",
+            truth,
+            given,
+            folder / "score.json",
+        )
+        return result["output"]
+
+    return score
+
+
 def _run_dry_run(args):
     _exported(args)
     if not coords.is_time(args.now):
@@ -180,7 +216,15 @@ def _run_dry_run(args):
         staging = objectstore.ObjectArea(args.staging, args.out / "staged")
     else:
         staging = local.FolderStore(Path(args.staging))
-    report = dryrun.run(importing, args.out, staging, args.now, _rescorer(args), _pooler(args))
+    report = dryrun.run(
+        importing,
+        args.out,
+        staging,
+        args.now,
+        _rescorer(args),
+        _pooler(args),
+        _reference_scorer(args),
+    )
     print(
         f"{report['cells']} landed cells, {report['per_sequence_scores']} per-sequence scores "
         f"under the scenario's truth rule and {report['configurations']} landed root-cause "

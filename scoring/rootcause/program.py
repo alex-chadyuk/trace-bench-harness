@@ -29,6 +29,20 @@ Calls, each with the arguments its `--args` file must hold, no more and no fewer
                    holds each case's numbers and their mean over the cases at every cut of
                    `cuts`, a list of numbers. --truth is the corpus with its labels and its
                    service view.
+    reference_rows_trace   selection_of, rows, broadcast, bootstrap_b, bootstrap_seed
+                   The rows of a per-trace score that are no reading of an arm
+                   (`per_trace.py`), each the benchmark's `score_rca_trace.score` on the
+                   selection of the per-trace ranking `selection_of`, of which nothing else
+                   is read. `rows` is `{name: {"mode": topology | random | callees, "hop0":
+                   true | false}}`: scored with no prediction. `broadcast` is `{name: a file
+                   inside --predictions}`: a case-level ranking, applied to every failed
+                   trace. The result is `{"rows": {name: ...}}`. --truth as for
+                   score_rca_trace.
+    score_topology   (no arguments)
+                   The deployment topology of the corpus, scored as a service graph with no
+                   prediction (`service_graph.py`): the scorer's directed precision, recall
+                   and F1, and the area under the curve. --truth as for
+                   score_service_graphs; --predictions is not read.
     pool_rca, pool_run_averaged, pool_rca_trace   groups, bootstrap_b, bootstrap_seed
                    One pooled table over the cases of several corpora, from their scores and
                    not from their predictions: the benchmark's `score_rca.pool` on outputs of
@@ -167,6 +181,26 @@ def score_rca_trace(predictions, truth, arguments):
     return score_readings(truth, ranking, b, seed)
 
 
+def reference_rows_trace(predictions, truth, arguments):
+    from per_trace import score_reference_rows
+
+    b, seed = bootstrap_arguments(arguments)
+    rows, broadcast = arguments["rows"], arguments["broadcast"]
+    if not isinstance(rows, dict) or not isinstance(broadcast, dict):
+        raise SystemExit("arguments 'rows' and 'broadcast' are tables, each keyed by a row's name")
+    if not rows and not broadcast:
+        raise SystemExit("no row is asked for")
+    ranking = prediction_file(predictions, arguments["selection_of"])
+    rankings = {name: prediction_file(predictions, file) for name, file in broadcast.items()}
+    return score_reference_rows(truth, ranking, rows, rankings, b, seed)
+
+
+def score_topology(predictions, truth, arguments):
+    from service_graph import topology_row
+
+    return topology_row(truth)
+
+
 def score_service_graphs(predictions, truth, arguments):
     from service_graph import score_graphs
 
@@ -247,6 +281,11 @@ CALLS = {
     "run_averaged": (run_averaged, _RANKING_ARGUMENTS),
     "score_rca_trace": (score_rca_trace, ("prediction", "bootstrap_b", "bootstrap_seed")),
     "score_service_graphs": (score_service_graphs, ("prediction", "cuts")),
+    "reference_rows_trace": (
+        reference_rows_trace,
+        ("selection_of", "rows", "broadcast", "bootstrap_b", "bootstrap_seed"),
+    ),
+    "score_topology": (score_topology, ()),
     "pool_rca": (pool_rca, _POOL_ARGUMENTS),
     "pool_run_averaged": (pool_run_averaged, _POOL_ARGUMENTS),
     "pool_rca_trace": (pool_rca_trace, _POOL_ARGUMENTS),

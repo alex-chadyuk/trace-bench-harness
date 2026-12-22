@@ -10,8 +10,9 @@ directed precision, recall and F1 of the pairs whose score is above the cut; the
 of each over the cases, which is the corpus's number.
 
 The deployment topology, which a score file of the earlier harness holds beside those, is
-scored with no prediction and is not computed here. `pool_reference` is how the earlier
-report put several corpora's rows of it beside a pooled row: the mean over every case.
+scored with no prediction: `topology_row` is the scorer's numbers for the benchmark's own
+reading of it (`topology_reference`). `pool_reference` is how the earlier report put
+several corpora's rows of it beside a pooled row: the mean over every case.
 
 No metric is defined in this file: every number is the benchmark's, or a mean of them.
 """
@@ -20,7 +21,7 @@ from __future__ import annotations
 
 import numpy as np
 from tracebench.score_rca import load_cases
-from tracebench.score_service import score_service
+from tracebench.score_service import score_service, topology_reference
 
 METRICS = ("precision", "recall", "f1")
 NO_GRAPH = {"directed": [], "bidirected": []}  # a case with no learned graph: nothing listed
@@ -72,6 +73,16 @@ def score_graphs(truth, graphs, cuts):
         "mean_over_cases": mean_over_cases,
         "n_cases": len(cases),
         "n_cases_without_graph": sum(case["n_pairs_listed"] == 0 for case in cases),
+    }
+
+
+def topology_row(truth):
+    """The deployment topology of a corpus, scored as a graph over its services: the
+    scorer's directed precision, recall and F1, and the area under the curve."""
+    scored = score_service(truth, topology_reference(truth))
+    return {
+        **{metric: scored["directed"][metric] for metric in METRICS},
+        "auroc": scored["auroc"]["directed"],
     }
 
 

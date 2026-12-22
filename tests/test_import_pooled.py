@@ -232,8 +232,9 @@ def test_the_rows_of_a_per_trace_table_that_are_a_run_of_an_arm_come_back(earlie
     assert reported["pooled files given back by content"] == 3 + 2 + 3
     report = earlier.dry_run("a")
     assert _counts(report)[CHECK] == 0
-    # nothing computes a reference row again from truth yet
-    assert report["not_run_yet"] == [dryrun.REFERENCE_RESCORING] and report["passes"] is False
+    # the rows of seed 4's reference record are not computed again: its truth is not held
+    assert report["not_run_yet"] == [] and report["passes"] is False
+    assert _counts(report)[referencerows.NOT_COMPUTED] == 3
     # a row of an arm that names no entry's own row
     table = _table(earlier, "rca-trace-x")
     summary = json.loads((table / "summary.json").read_text())

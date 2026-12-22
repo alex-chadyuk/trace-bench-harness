@@ -94,6 +94,23 @@ a count that must be zero:
                      it gives the landed score exactly, and its entry's ranking, cut at the
                      imported cut, is its prediction. A host that does not hold the corpus's
                      truth shows neither, and counts the file
+    reference rows   what the reference records are checked for before they are written
+                     (`referencerows`): a row of a carried per-trace score that nothing
+                     accounts for, a row the table names that a file does not hold, copies
+                     that differ where they may not, a broadcast row whose ranking is not
+                     its roster entry's prediction, a record its reader refuses
+    reference re-scoring
+                     a row of a per-trace or a service-graph reference record that, computed
+                     again by the scoring program from the corpus's truth, does not come
+                     back as recorded, byte for byte in canonical form. A per-trace row is
+                     computed on the selection of a held ranking at its context length; a
+                     broadcast row from the case-level ranking it names
+    reference rows not computed again
+                     a row of such a record that nothing computed here: the corpus's truth
+                     is not held, no per-trace ranking is held to take the selection from,
+                     or the case-level ranking of a broadcast row is not held. Like
+                     `re-runs`, it is counted so that the dry run passes only on a host
+                     that computes every recorded row
 
 No entry is proposed, and nothing is written under the repository's `record/`, before every
 count is zero.
@@ -154,17 +171,7 @@ SAVED_PREDICTIONS = "saved predictions"
 STATED_BY_ONE = "a setting that a control or a method of its block states and the other does not"
 FEWER_SEEDS = "cells of the main results with fewer than five seeds, which are exploratory"
 PUBLISHED_SEEDS = 5  # what the PRD asks of a number in a comparison table
-# What is not checked yet of a family that is written: the dry run does not pass with it.
 REFERENCE_RECORDS = "the reference records"
-# What the dry run says is not run yet: no call of a scoring program computes a reference
-# row from truth, so a recorded row is a landed copy that nothing has computed again. (The
-# case-level `random` block is the exception: every case-level ranking, scored again, gives
-# it back with its own numbers.)
-REFERENCE_RESCORING = (
-    "re-scoring of the reference rows where truth is held (the per-trace rows of the "
-    "call-tree floor and the two expectations, the broadcast rows, and the deployment "
-    "topology's row of the service graph): no scoring call computes them yet"
-)
 SEQUENCE_TABLE_COMMAND = "floorseqtable"  # wrote the earlier per-sequence tables
 TABLES = "tables"
 TABLE_COMMAND = "report"  # the earlier harness's command that wrote a comparison table
@@ -675,10 +682,12 @@ def _saved(written):
     return found
 
 
-def run(importing, out, staging, now, rescore, pool):
+def run(importing, out, staging, now, rescore, pool, score_reference):
     """Write the whole import under the new folder `out` and check it. Returns the report.
-    `rescore` scores a held prediction file again (see `rescoring_differences`), and `pool`
-    pools carried scores as the earlier root-cause tables did (see `pooled.differences`)."""
+    `rescore` scores a held prediction file again (see `rescoring_differences`), `pool`
+    pools carried scores as the earlier root-cause tables did (see `pooled.differences`),
+    and `score_reference` runs a scoring call against a corpus's truth for a reference row
+    (see `referencerows.computed_again`)."""
     out = Path(out)
     if out.exists():
         raise ImportRefused(f"{out} already exists; a dry run writes to a new folder")
@@ -880,8 +889,13 @@ def run(importing, out, staging, now, rescore, pool):
         importing, written, pool, referencerows.by_corpus(records)
     )
     check(pooled.CHECK, differing, numbers)
-    waits = any(record["scenario"] != rootcause.SCENARIOS["case"] for record in records)
-    not_run_yet = [REFERENCE_RESCORING] if waits else []
+    # the recorded rows, computed again from truth where it is held
+    differing, numbers, not_computed, held_rows = referencerows.computed_again(
+        records, importing.reference_table, importing.targets_table, written, score_reference
+    )
+    check(referencerows.RESCORING, differing, numbers)
+    check(referencerows.NOT_COMPUTED, not_computed, held_rows)
+    not_run_yet = []  # nothing of a written family is left unchecked
     # a landed cell is the structure tree's; a landed configuration the root-cause tree's;
     # a per-sequence score is a file of its own under a cell
     of_root_cause = f"{importing.source.trees[rootcause.TREE]}/"
