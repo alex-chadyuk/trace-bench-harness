@@ -226,6 +226,10 @@ def test_a_description_that_names_a_location_or_is_malformed_is_refused(document
         (lambda d: d.pop("waits"), "not a run's description"),
         (lambda d: d.update(format=2), "states format 2"),
         (
+            lambda d: next(iter(d["points"].values())).update(supersedes=None),
+            "supersedes does not name, for each split",
+        ),
+        (
             lambda d: d["hosts"][1]["steps"].append(d["hosts"][1]["steps"][0]),
             "a second step is called",
         ),
