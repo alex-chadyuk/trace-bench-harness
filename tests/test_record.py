@@ -248,7 +248,7 @@ def test_this_change_edits_no_landed_entry():
 
 def test_this_change_alters_no_schema_of_a_format_with_landed_entries():
     schemas = store.schema_files(ROOT)
-    assert sorted(schemas) == [0, 1]
+    assert sorted(schemas, key=str) == [0, 1, "r0"]
     assert schemas[1] == [
         "src/tbharness/record/formats/schema-1.json",
         "src/tbharness/manifest-1.json",

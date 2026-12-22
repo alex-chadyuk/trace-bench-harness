@@ -321,6 +321,14 @@ particles, with freezes and a results tree of its own (`results-context`).
 probes: `overwrite`, in which the positions after the guided ones are replaced by samples from
 the model, or `none`, which keeps the observed tokens (the **keep** layout, at context 1).
 
+**context window (of a per-trace row)** (both harnesses). A sample-graph arm reads a trace
+through a window that starts after `c` context positions, and the scorer writes that window
+into every row it computes beside the arm: `c` itself, the count of root causes inside the
+context, each case's count of traces too short for the window, and for an expectation over
+window positions its position-level numbers. One corpus therefore has a *reference row* once
+for each context length its arms read at, and a *reference record* holds the row whole at
+each.
+
 **control** (earlier harness). A row that is not a method, kept to calibrate a table:
 `control/random` (the random expectation), `control/rule` (the alert rule), and on the trace
 axis `control/trace-random`, `control/trace-callees` and `control/trace-earliest`. In this
@@ -931,10 +939,10 @@ or `refuse`.
 of the five seeds concatenated, with a bootstrap of its own. It is made from the seeds' score
 files by the benchmark's own pooling, or by the lab's counterpart for a method that ranks each
 case several times. This harness's root-cause scoring program makes one again from scores,
-with no truth read: the calls `pool_rca`, `pool_run_averaged` and `pool_rca_trace`, and
-`pool_service_graphs` for the mean of a service graph's numbers over every case. The dry run's
-`table parity of root cause` makes each row again so, and ties a pooled file to its row by
-content.
+with no truth read: the calls `pool_rca`, `pool_run_averaged` and `pool_rca_trace`,
+`pool_service_graphs` for the mean of a service graph's numbers over every case, and
+`pool_topology` for the deployment topology's row beside it. The dry run's `table parity of
+root cause` makes each row again so, and ties a pooled file to its row by content.
 
 **port** (earlier harness). A standard suite's implementation of a published root-cause
 method, run in place of the authors' own code.
@@ -1073,6 +1081,21 @@ by content hash.
 from the corpus itself: a chance level, the expectation of naming everything below a failure,
 the reading of the true call tree. A property of a corpus under a scorer, so it is no roster
 entry: it is recorded once per corpus and shown in the reference block.
+
+**reference rows (check)** (this harness). A check of the import's dry run, over the scores
+its root-cause entries carry: every row of a carried per-trace score is a reading of the
+file's arm, a *broadcast* row or a *reference row* that the import's table of reference rows
+names; every score file holds the reference rows of its scenario; two copies of a row on one
+corpus at one context length do not differ, and at two context lengths differ only in the
+fields the table lists as following the window; a broadcast row names the case-level
+prediction of its roster entry on that corpus; and each *reference record* is one its reader
+accepts and a second writing reproduces.
+
+**reference rows table** (this harness). `imports/<import>/reference-rows.toml`: the
+*reference rows* of an import, by scenario. For each, its name here, the row or block it
+landed as, the scorer's mode, the reading it was computed under, and the fields that follow
+the *context window*. It names the *broadcast* rows by their prefix. Nothing it does not name
+reaches a *reference record*.
 
 **refusal** (this harness). How the harness stops: an error that names the fault. A
 sub-command prints it and exits with status 1.
@@ -1348,7 +1371,8 @@ own run record, which names the result folder it was written from, and an entry 
 with every table that holds its row. The earlier root-cause tables hold *pooled tables*, so
 their check is of another form (`table parity of root cause`): a row is made again from the
 scores the entries of its seeds carry, matched to them by what the row states, and its pooled
-file is tied to it by content.
+file is tied to it by content. A row that is no run of an arm is made again from the
+*reference records*, at the context length of the arm the earlier report read it beside.
 
 **target configuration** (this harness). For a root-cause roster entry on one axis, the one
 landed configuration of the earlier harness that is the entry's benchmarking conditions at

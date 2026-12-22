@@ -235,7 +235,10 @@ def per_trace(earlier):
             "control/trace-random": _score_row("random", 0.2),
             "control/trace-callees/hop0": _score_row("callees", 0.25, hop0=1),
             "control/trace-callees/hop1": _score_row("callees", 0.21, hop0=0),
-            "broadcast/rca/y": _score_row("broadcast", 0.3, source_ranking_sha256="c" * 64),
+            # another roster entry's case ranking, applied to each trace: here the arm's own
+            f"broadcast/{ARM}": _score_row(
+                "broadcast", 0.3, source_ranking_sha256=_sha(arm / "ranking.json")
+            ),
         }
         _write(folder / "score-trace.json", {"rows": rows})
         own = rows[f"{ARM}/hop0"]
@@ -457,7 +460,7 @@ def test_the_per_trace_entries_are_written_and_every_count_is_zero(earlier):
     report = earlier.dry_run("a")
     assert _counts(report) == dict.fromkeys(report["checks"], 0)
     # the rows of a per-trace table that are no run of an arm wait for the reference records
-    assert report["not_run_yet"] == [dryrun.REFERENCE_ROWS] and report["passes"] is False
+    assert report["not_run_yet"] == [dryrun.REFERENCE_RESCORING] and report["passes"] is False
     # by corpus: three at the case level and one not migrated; per trace the two roster
     # entries of the one score file
     assert report["configurations"] == 30 and report["entries"] == 25 + 25

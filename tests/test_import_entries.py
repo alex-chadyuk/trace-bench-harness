@@ -20,7 +20,16 @@ from pathlib import Path
 import pytest
 
 from tbharness import canon, cli, conditions, manifest, summary
-from tbharness.importer import classify, dryrun, entries, inventory, reruns, rootcause, source
+from tbharness.importer import (
+    classify,
+    dryrun,
+    entries,
+    inventory,
+    referencerows,
+    reruns,
+    rootcause,
+    source,
+)
 from tbharness.importer import targets as targeting
 from tbharness.importer.source import ImportRefused
 from tbharness.record import declared, formats
@@ -96,6 +105,51 @@ differs = []
 """
 # The root-cause roster of the fixture: no entry, until a test adds a family's arm.
 TARGETS = "# the root-cause roster of the fixture\n"
+# the reference rows the fixture's root-cause score files hold
+REFERENCE_ROWS = """
+[[rows]]
+scenario = "rootcause-case"
+name = "control/random"
+landed_as = "random"
+held_as = "block"
+mode = "random"
+reading = "none"
+follows_the_window = []
+
+[[rows]]
+scenario = "rootcause-trace"
+name = "control/trace-random"
+landed_as = "control/trace-random"
+held_as = "row"
+mode = "random"
+reading = "none"
+follows_the_window = ["c"]
+
+[[rows]]
+scenario = "rootcause-trace"
+name = "control/trace-callees"
+landed_as = "control/trace-callees/hop0"
+held_as = "row"
+mode = "callees"
+reading = "upstream-closure"
+follows_the_window = ["c"]
+
+[[rows]]
+scenario = "rootcause-servicegraph"
+name = "floor/topology"
+landed_as = "floor_topology"
+held_as = "block"
+mode = "topology"
+reading = "none"
+follows_the_window = []
+
+[[broadcast]]
+scenario = "rootcause-trace"
+prefix = "broadcast/"
+mode = "broadcast"
+ranking = "source_ranking_sha256"
+follows_the_window = ["c"]
+"""
 ARMS = ("floor/bigram", "floor/topology")
 CUTS = {"floor/bigram": 0.0, "floor/topology": 0.07}
 SETTINGS = {"max_len": 64, "num_sequences": 0, "ordering": "end", "sequence_sample": "head"}
@@ -262,6 +316,7 @@ class Earlier:
         (self.root / "imports" / NAME / "classification.toml").write_text(TABLE)
         (self.root / "imports" / NAME / reruns.FILE).write_text("# no run was made again\n")
         (self.root / "imports" / NAME / targeting.FILE).write_text(TARGETS)
+        (self.root / "imports" / NAME / referencerows.FILE).write_text(REFERENCE_ROWS)
         for seed in SEEDS:
             self._corpus(seed)
         self._table()
@@ -894,6 +949,7 @@ class Earlier:
             classify.load(self.root, NAME),
             reruns.load(self.root, NAME),
             targeting.load(self.root, NAME),
+            referencerows.load(self.root, NAME),
             self.folder,
             self.held,
         )
@@ -1034,7 +1090,7 @@ class Earlier:
         registered hypotheses too, which nothing reads."""
         tree = self.folder / ROOTCAUSE
         more = {"bootstrap_b": 2000, "bootstrap_seed": 0}
-        case, graph, trace = {}, {}, {}
+        case, graph, trace, arms = {}, {}, {}, set()
         for score in sorted((tree / "results").rglob("score-rca.json")):
             if not (score.parent / "rank" / "run" / "results.json").is_file():
                 continue  # a stray score file, which stops the import itself
@@ -1052,6 +1108,7 @@ class Earlier:
                 graph.setdefault((found["arm"], found["series"]), {})[found["seed"]] = found
         for score in sorted((tree / "results").rglob("score-trace.json")):
             seed = int(score.relative_to(tree).parts[3].removeprefix("seed="))
+            arms.add(json.loads((score.parent / "run" / "results.json").read_text())["arm"])
             for name, row in json.loads(score.read_text())["rows"].items():
                 trace.setdefault(name, {})[seed] = row
 
@@ -1063,7 +1120,7 @@ class Earlier:
                 folder,
                 command,
                 {**more, "output_folder": f"tables/{folder.name}", "results_dir": "results"}
-                | {"arms": [], "rungs": ["xs"], "seeds": list(SEEDS)},
+                | {"arms": sorted(arms), "rungs": ["xs"], "seeds": list(SEEDS)},
                 {"stage": command, "hypotheses": {"H1": "registered"}}
                 | {"files": {name: _sha(folder / name) for name in ["summary.json", *pooled]}},
                 _meta(command, 50),
@@ -1084,7 +1141,14 @@ class Earlier:
                 "0.3.0", "rootcause-servicegraph", "pool_service_graphs", scores, {}
             )
             row = {"arm": arm, "rung": "xs", "series": series, "seeds": sorted(by_seed)}
-            graph_rows.append(row | table["row"] | {"floor_topology": {"f1": 1.0}})
+            beside = {
+                "row": [
+                    {"n_cases": len(by_seed[seed]["cases"]), "row": by_seed[seed]["floor_topology"]}
+                    for seed in sorted(by_seed)
+                ]
+            }
+            beside = pooled_again("0.3.0", "rootcause-servicegraph", "pool_topology", beside, {})
+            graph_rows.append(row | table["row"] | {"floor_topology": beside["row"]})
         if rows:
             summary = {
                 "rows": rows,
@@ -1096,7 +1160,12 @@ class Earlier:
         for number, (name, by_seed) in enumerate(sorted(trace.items())):
             scores = {"row": [by_seed[seed] for seed in sorted(by_seed)]}
             table = pooled_again("0.3.0", "rootcause-trace", "pool_rca_trace", scores, more)["row"]
-            rows.append({"row": name, "rung": "xs", "n_seeds": len(by_seed), **table})
+            counts = {"mean_n_services": 2.5}  # the report summed the counts over the seeds
+            for found in scores["row"]:
+                for key, value in found["counts"].items():
+                    counts[key] = counts.get(key, 0) + value
+            row = {"row": name, "rung": "xs", "n_seeds": len(by_seed), **table, "counts": counts}
+            rows.append(row)
             pooled[f"pooled-xs-{number}.json"] = table
         if rows:
             summary = {"rows": rows, "hypotheses": {"H2": {"verdict": "x"}}}
@@ -1137,6 +1206,9 @@ def pooled_again(benchmark, scenario, call, groups, more):
             cases = sum(score["n_cases"] for score in scores)
             pooled[name] = {"tau": scores[0]["taus"][0], "n_cases": cases, "mean": {"of": of}}
             continue
+        if call == "pool_topology":
+            pooled[name] = {"of": of, "n_cases": sum(score["n_cases"] for score in scores)}
+            continue
         pooled[name] = {
             "metrics": {"of": of, "n_scores": len(scores)},
             "bootstrap": {"b": more["bootstrap_b"], "seed": more["bootstrap_seed"]},
@@ -1145,7 +1217,7 @@ def pooled_again(benchmark, scenario, call, groups, more):
         if call == "pool_run_averaged":
             pooled[name]["aggregation"] = "over a case's runs"
         if call == "pool_rca_trace":
-            pooled[name] |= {"mode": scores[0]["mode"], "counts": scores[0]["counts"]}
+            pooled[name] |= {"mode": scores[0]["mode"]}
     return pooled
 
 
@@ -1175,6 +1247,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "places",
         "re-runs",
         "re-scoring",
+        "reference rows",
         "shared reads",
         "shared scores",
         "table parity",

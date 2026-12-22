@@ -203,7 +203,7 @@ def test_the_service_graph_entries_are_written_and_every_count_is_zero(earlier):
     report = earlier.dry_run("a")
     assert _counts(report) == dict.fromkeys(report["checks"], 0)
     # the deployment topology's row beside the graph's waits for the reference records
-    assert report["not_run_yet"] == [dryrun.REFERENCE_ROWS] and report["passes"] is False
+    assert report["not_run_yet"] == [dryrun.REFERENCE_RESCORING] and report["passes"] is False
     # five at the case level, four test scorings and one validation scoring
     assert report["configurations"] == 10 and report["entries"] == 10 + 5 + 4
     assert report["checks"]["not walked"]["of"] == 10 + 5 + 4
