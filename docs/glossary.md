@@ -1320,7 +1320,9 @@ the `start` ordering, with a model trained on that view (`results-start`).
 **state (of a point)** (this harness). What has landed at a point: its current `test` entry
 where there is one, and its current `val` entry otherwise. Split `val` holds only a point that
 stopped before a freeze could be written, so an entry there is always a record of a point *not
-run*. A plan labels a point by its state.
+run*. A plan labels a point by its state. Where a declared re-run of a scored point fails at
+validation, its not-run entry lands at `val` and the scored `test` entry stays the point's
+state: the tables go on showing it.
 
 **state token** (benchmark). A token of an observed hidden variable
 (`state:<variable>=<value>`), on the twin and metrics variants. A cause only, never an effect.

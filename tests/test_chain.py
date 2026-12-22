@@ -226,6 +226,7 @@ def test_an_entry_that_chooses_only_its_cut_runs_straight_through_and_lands(lab)
     assert one.entry()[0] == entry
     resolved = plans.resolve(one.root, plans.load(one.root, one.plan_path))
     assert [point.label for point in resolved.points] == [plans.REUSE]
+    assert resolved.points[0].reason.endswith("has landed and is reused")
     with pytest.raises(describe.DescriptionRefused, match="nothing to describe"):
         describe.describe(one.root, resolved)
     assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW) == (path, False)
@@ -457,6 +458,11 @@ def test_a_test_read_stopped_at_a_cap_is_recorded_as_not_run_with_its_reason(lab
     # A point recorded as not run is not run again by the same plan; a later one declares it.
     resolved = plans.resolve(one.root, plans.load(one.root, one.plan_path))
     assert [point.label for point in resolved.points] == [plans.REUSE]
+    name = store.current(one.root, resolved.points[0].coordinates, resolved.points[0].digest)
+    assert resolved.points[0].reason == (
+        f"{name.file_name} (adapter version 1) records that the point was not run; it is not "
+        "run again unless a plan declares the re-run by the entry's hash (rerun.entries)"
+    )
     assert all(r["ended"] == job.COMPLETE for r in one.run_both())
 
 
@@ -480,6 +486,7 @@ def test_a_validation_read_that_fails_is_recorded_as_not_run_and_no_test_is_read
     assert [(point.label, point.supersedes) for point in resolved.points] == [
         (plans.REUSE, {"test": None, "val": None})
     ]
+    assert resolved.points[0].reason.endswith(plans.NOT_RUN_AND_NOT_RUN_AGAIN)
     assert len(m.runtime.ran) == 1
 
 
@@ -648,6 +655,7 @@ def test_a_validation_that_cannot_be_scored_after_the_test_read_leaves_the_point
     # a later read at those coordinates is a re-run that a plan declares
     resolved = plans.resolve(one.root, plans.load(one.root, one.plan_path))
     assert [point.label for point in resolved.points] == [plans.REUSE]
+    assert resolved.points[0].reason.endswith(plans.NOT_RUN_AND_NOT_RUN_AGAIN)
     assert all(r["ended"] == job.COMPLETE for r in one.run_both())
 
 

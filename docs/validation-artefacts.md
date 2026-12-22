@@ -1,6 +1,7 @@
 # What a freeze names: keeping it with a result
 
-**Proposed on 2026-12-18, for the owner. Nothing of it is built.** A freeze of a result this
+**Proposed on 2026-12-18, and approved by the owner on 2026-12-22 with the answers under
+*What the owner ruled*, below. Nothing of it is built yet.** A freeze of a result this
 harness runs names what its choice was made on: the sweep table, the validation
 predictions and their scores, each by content hash ([the chain](chain.md), *The freeze*).
 The owner ruled on 2026-12-18 that a validation read is a step of its point's test entry
@@ -49,7 +50,8 @@ The proposal keeps them the way an environment lock is kept, with no change to f
    which is append-only like `record/_env/`. Landing also refuses a sweep table whose rows
    do not name exactly the predictions and scores the freeze lists, or in which the row
    the plan's rule picks is not the freeze's cut and chosen settings. That last check
-   needs the plan, which landing does not read today: see the first point for the owner.
+   needs the plan, which landing did not read when this was proposed; the owner ruled
+   that it does (*What the owner ruled*, 1).
 4. **`tbh record check`** asks the same of every landed format-1 entry with a freeze.
 5. **Format 1 does not change:** the freeze names the hashes already. Format 0 is not
    touched: an imported entry names the earlier harness's validation tables as tracked
@@ -70,7 +72,10 @@ table of about 1.2 kB and 4 score documents, about 18 kB; at 15 values, 4.5 kB a
 If every one of the 1,720 imported cells were run again at 15 values, that would be about
 113 MB of score documents in the repository and 8 MB of tables.
 
-## For the owner to decide separately: the validation predictions
+## The validation predictions: measured, and not kept
+
+The owner ruled on 2026-12-22 that they are not kept (*What the owner ruled*, 4). What
+was measured for that decision stays here.
 
 They are the large part. Measured, all on files of the earlier harness, since this harness
 has run no method on a real corpus yet:
@@ -99,22 +104,24 @@ change to name them, since the freeze does; a receipt for each, as a test predic
 would need a place in the entry, which is a change of format 1 before its first entry
 lands.
 
-## For the owner
+## What the owner ruled
 
-1. **Whether landing checks the choice itself** (re-applies the plan's rule to the kept
-   table). It is the one check that makes the kept table more than a file, and it needs
-   the plan at landing: the plan's hash is in the entry and the plan is a tracked file, so
-   landing can read it, but the standing arrangement of 2026-12-18 is that landing does
-   not read the plan. Without it, landing checks only that the table, the scores and the
-   freeze name each other.
-2. **Whether the score documents go into the repository or into the prediction store.**
-   The proposal says the repository, with the table, so that the record alone shows the
-   choice. The other way keeps the repository smaller by the larger of the two figures
-   above and leaves the table's values unverifiable without the store.
-3. **The folder's name,** `record/_chosen_on/`, after the freeze's field.
-4. **The validation predictions:** kept or not; and if kept, with a receipt in the entry
-   (a change of format 1) or without.
-5. **The PRD and the plan.** Neither says where what a freeze names is kept. If the form
-   is approved, the plan's record layout (D2) gains a folder, and Non-Negotiable 8's
-   sentence on the freeze may want a clause. No wording is proposed before the form is
-   chosen.
+The page ended with five points for the owner. The owner approved the form on 2026-12-22
+with these answers.
+
+1. **Landing re-checks the choice** by applying the plan's rule to the kept sweep table.
+   That needs the plan at landing, and the arrangement approved on 2026-12-18 was that
+   landing does not read it. The owner **reversed that arrangement in full**: landing
+   reads the plan an entry names and takes the re-run declaration from it, in place of a
+   `--rerun` stated by the caller; an entry that names no plan, as every format-0 entry
+   does, has none read and cannot be a re-run; and a plan in `plans/` that a landed entry
+   names is kept unedited from then on ([the record](record.md), *Choices approved as
+   built*, 9 and 17).
+2. **The sweep table and the validation score documents go in the repository,** so that
+   the record alone shows the choice.
+3. **Under `record/_chosen_on/`.**
+4. **The validation predictions are not kept.** So there is no receipt for one, and
+   format 1 does not change.
+5. **The PRD and the plan.** The owner asked for the sentences as current sentence and
+   replacement, and approves them before either file is edited. They are proposed in the
+   pull request that records this ruling.

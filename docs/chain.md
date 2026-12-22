@@ -79,7 +79,7 @@ labels every point of the plan, one per rung, variant, grain and seed of each en
 | Label | Meaning |
 |---|---|
 | `run` | Nothing has landed at its coordinates |
-| `reuse` | A result of the plan's adapter version has landed. It is not run again |
+| `reuse` | A result of the plan's adapter version has landed, or a record that the point was not run under that version. It is not run again; a later plan declares the re-run by the entry's hash |
 | `rerun` | A result has landed and the plan declares the re-run. Each entry the re-run writes supersedes the current entry of its own split folder |
 | `needs-declared-rerun` | A result of another adapter version has landed and the plan declares nothing. The point is not run; the plan's other points are |
 | `refuse` | A result of a later adapter version has landed |
@@ -221,8 +221,8 @@ is written into `record/` for a pull request.
 ## Choices approved as built
 
 The pull request that built the chain ended with a list of choices the build had made. The
-owner approved the first two on 2026-12-09, as built, and those of the cut-only order and
-of a validation read on 2026-12-18.
+owner approved the first two on 2026-12-09, as built, those of the cut-only order and of a
+validation read on 2026-12-18, and those of the split-folder rule on 2026-12-22.
 
 1. **A step is a method process or the harness's own.** A step of a format-1 result is
    either a method process, named `<adapter>:<roster entry>` and stating its isolation, or
@@ -254,6 +254,28 @@ order, and the wording of the PRD's sentences for it: Non-Negotiable 8, Behavior
 7. **There are no validation entries.** A validation read is a step of its point's test
    entry, in both formats. Split `val` holds only a point that stopped before a freeze
    could be written. The plan's "validation and test entries" is read that way.
+
+Approved on 2026-12-22, as built (the list of the pull request that built the split-folder
+rule), with the wording it proposed:
+
+8. **A failed re-run of a scored point does not show in its place.** When a declared
+   re-run of a scored point fails at validation, the earlier scored `test` entry stays
+   the point's state and the tables go on showing it; the new not-run entry lands at
+   `val` beside it.
+9. **Landing checks only the entry's own split folder** and does not look into the other
+   one. A first `test` entry lands at a point whose `val` folder holds a not-run record
+   whether or not the re-run is declared. "Occupied coordinates" in acceptance scenario
+   24 means the split's own folder.
+10. **A point's `supersedes` in a description is a mapping by split.** A description
+    written before that change is refused by `describe.check`, naming the point. The
+    description's format number stays at 1.
+11. **The label of an undeclared point over a not-run record stays `reuse`,** and says
+    what the landed entry is: the reason `tbh plan resolve` prints is `<file> (adapter
+    version N) records that the point was not run; it is not run again unless a plan
+    declares the re-run by the entry's hash (rerun.entries)`, and the table of labels
+    above says the same of `reuse`. Built on 2026-12-22. The four sentences proposed with
+    it (the PRD's Edge Cases on concurrent access and on idempotency, acceptance scenario
+    12, and the plan's record layout) were approved as proposed and applied by the owner.
 
 ## An entry that chooses only its cut
 
@@ -316,8 +338,9 @@ read.
 - Root-cause ranking, whose method reads case folders that an export step builds.
 - Keeping what a freeze names. The sweep table stays in the transfer store's results
   area, the validation predictions in its from-method area, and the validation score
-  documents on the truth host's disk; none reaches the record. How they are kept is
-  [proposed](validation-artefacts.md) and waits for the owner.
+  documents on the truth host's disk; none reaches the record. The owner approved on
+  2026-12-22 [how the sweep table and the score documents are kept](validation-artefacts.md),
+  and ruled with it that landing reads the plan an entry names; neither is built yet.
 
 ## Checking the chain
 

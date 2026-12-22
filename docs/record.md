@@ -122,7 +122,8 @@ when that pull request is merged.
 ## Choices approved as built
 
 The pull request that built the record ended with ten choices the build had made. The
-owner ruled on them on 2026-12-18, as they stand on `main` that day.
+owner ruled on them on 2026-12-18, as they stand on `main` that day, and reversed the
+ninth on 2026-12-22.
 
 1. **An entry's identity is the content hash of its canonical bytes.** `supersedes` names
    that hash in full; the file name carries its first eight hex characters.
@@ -150,7 +151,8 @@ owner ruled on them on 2026-12-18, as they stand on `main` that day.
    hygiene patterns.
 9. **`--rerun declared | not-declared` is stated by the caller.** `tbh land` keeps it,
    `tbh job collect` prints it from the description's label, and landing does not read
-   the plan. This is the standing arrangement, not a stopgap.
+   the plan. Approved on 2026-12-18 as the standing arrangement, and **reversed in full
+   by the owner on 2026-12-22** (17, below).
 10. **`tbh record check`,** which the plan did not ask for.
 
 On a validation read's entry, which the PRD and the plan left open, the owner ruled the
@@ -166,6 +168,30 @@ same day:
     land: its entry named nothing to supersede and was refused as a second current entry.
 13. **The difference between the formats stays:** a format-0 test entry may state `freeze:
     null`; a format-1 test entry may not.
+
+Accepted on 2026-12-22, as built (two refusals of the format-1 reader that the ruling on
+`test_read_started` did not name):
+
+14. **A point's test is read once.** The reader refuses an entry in which two steps read
+    test.
+15. **`test_read_started` is the start of the entry's test-read step** where it has one;
+    any other time is refused.
+
+Ruled on 2026-12-22, with the form of [what a freeze names](validation-artefacts.md):
+
+16. **What a freeze names is kept with the result,** in the repository: the sweep table
+    and the validation score documents, under `record/_chosen_on/`. Landing checks the
+    choice again by applying the plan's rule to the kept sweep table. The validation
+    predictions are not kept, so they have no receipt and format 1 does not change.
+17. **Landing reads the plan an entry names and takes the re-run declaration from it,**
+    in place of a `--rerun` stated by the caller. This reverses choice 9 in full. An
+    entry that names no plan, as every format-0 entry does, has none read and cannot be
+    a re-run. A plan in `plans/` that a landed entry names is kept unedited from then
+    on.
+
+**Neither is built yet.** Until the pull request that builds them, `tbh land` takes
+`--rerun` from its caller as described under *Landing*, and nothing is written under
+`record/_chosen_on/`.
 
 ## Beside the entries
 
