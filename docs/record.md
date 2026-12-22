@@ -119,6 +119,54 @@ Overrunning a planned budget is not a fault: the entry records the planned budge
 An entry written by `tbh land` is proposed in a pull request. It has landed for the record
 when that pull request is merged.
 
+## Choices approved as built
+
+The pull request that built the record ended with ten choices the build had made. The
+owner ruled on them on 2026-12-18, as they stand on `main` that day.
+
+1. **An entry's identity is the content hash of its canonical bytes.** `supersedes` names
+   that hash in full; the file name carries its first eight hex characters.
+2. **An entry file is canonical JSON exactly:** one line, no trailing newline.
+3. **A format-1 stamp is the time the entry's last step ended,** not the time of landing,
+   written `20261202T153000Z`.
+4. **How an entry is tied to its steps.** A step that reads the chosen settings names
+   them with role `chosen-settings`; a prediction file is `prediction:<object>`, a
+   validation prediction `validation:<object>`; a score is `score:<object>`, by the hash
+   of the canonical JSON of the scoring program's output; the freeze is `freeze`. The
+   last step is a truth-side step: the scoring step, or the truth host's note for a point
+   not run.
+5. **"No gap" in the chain** is: every step but the last wrote something a later step
+   read.
+6. **A scored object recorded as not run,** ruled in three parts. That "an entry with no
+   score at all is refused" is superseded by "Not run is an entry" ([the chain](chain.md),
+   *Choices approved as built*): only an empty `scores` map stays refused. That one scored
+   object may be not run beside others that are scored is narrowed: a format-1 entry is
+   wholly scored or wholly not run, and the reader refuses the mixed form. And the reason
+   of a not-run entry stays a string in the format; the fixed sentences are kept by the
+   chain.
+7. **Coercion makes one conversion:** a whole number given for a declared float becomes
+   that float, and -0.0 becomes 0.0. Anything else not of its declared type is refused.
+8. **Landing refuses an entry that holds a private identifier,** by the repository's own
+   hygiene patterns.
+9. **`--rerun declared | not-declared` is stated by the caller.** `tbh land` keeps it,
+   `tbh job collect` prints it from the description's label, and landing does not read
+   the plan. This is the standing arrangement, not a stopgap.
+10. **`tbh record check`,** which the plan did not ask for.
+
+On a validation read's entry, which the PRD and the plan left open, the owner ruled the
+same day:
+
+11. **`test_read_started` follows the test read, not the split.** A format-1 entry states
+    it wherever it has a test-read step, at `val` as at `test`; `freeze` stays null at
+    `val`. Format 0 is untouched.
+12. **An entry supersedes the current entry of its own split folder,** at `val` as at
+    `test`. A point's state is its current `test` entry where there is one and its current
+    `val` entry otherwise. No link is made across split folders. Before this was built, a
+    test showed that a declared re-run failing at validation a second time could not
+    land: its entry named nothing to supersede and was refused as a second current entry.
+13. **The difference between the formats stays:** a format-0 test entry may state `freeze:
+    null`; a format-1 test entry may not.
+
 ## Beside the entries
 
 Three folders of the record hold something other than entries. Each is append-only too.
