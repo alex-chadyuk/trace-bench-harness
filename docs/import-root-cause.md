@@ -1095,5 +1095,6 @@ summary too. They are no number of an entry and are never read.
 
 Reference rows and broadcast rows have their records since 2026-12-18 ([reference
 records](reference-records.md)): the form the owner approved that day, the tracked table
-of the rows, the writer and its check. Not built: a scoring call that computes a reference
-row again from truth. The dry run names that as not run yet and does not pass.
+of the rows, the writer and its check. Since 2026-12-22 two calls of the scoring program
+compute a reference row again from truth, and the dry run counts the rows that do not come
+back as recorded and the rows that nothing computed on its host.

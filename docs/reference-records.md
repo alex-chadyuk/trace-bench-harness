@@ -5,9 +5,8 @@ approved*, below), and built that day** for the import: the form and its reader,
 tracked table of reference rows, the writer, the check `reference rows` of the dry run, and
 the comparison of the earlier root-cause tables' rows that are no run of an arm. The owner
 ruled on what the build had added on 2026-12-22, with one change to the form (`computed`
-holds `max_len` too). One thing
-is not built: no scoring call computes a reference row again from truth (*What is not
-built*). The owner accepted on
+holds `max_len` too). Since 2026-12-22 the rows are also computed again from truth where it
+is held (*Computed again from truth*). The owner accepted on
 2026-12-06 how the root-cause baselines are represented ([root
 cause](import-root-cause.md), *How they are represented*): a number the scorer computes
 with no prediction is a *reference row*, recorded once per corpus and not once per arm, in
@@ -175,16 +174,56 @@ That the rule matters was shown by breaking it: read from the last arm a table n
 instead of the first, 49 things differ. A corpus has more than one context length only at
 rungs xs and s, so only there can the choice of arm show.
 
+## Computed again from truth
+
+A recorded row is a landed copy until something has computed it again. Since 2026-12-22
+the dry run asks the scoring program for every row of a per-trace record and of a
+service-graph record, where the corpus's truth is held, and requires it back as recorded,
+byte for byte in canonical form.
+
+- **A per-trace row is computed for a selection:** the traces an arm read at its context
+  length. So each context length a record holds rows at takes one call
+  (`reference_rows_trace`), given a per-trace ranking that the import holds for one of
+  the score files the rows were read from at that length. The call reads the ranking's
+  selection (`c`, `max_len`, `select`, `cap`, and per case the traces read and skipped)
+  and nothing else of it. It asks the benchmark's per-trace scorer for each row in the
+  mode the tracked table gives it, with the scorer's flag for the reading set for
+  `upstream-closure` and for no other row, as the earlier harness asked.
+- **A broadcast row** is computed in the same call, from the case-level ranking it names,
+  which is its roster entry's prediction on that corpus. The earlier harness wrote the
+  ranking's hash into the row after the scorer had returned it (read in its source at the
+  tag), so a broadcast row is compared without that one field.
+- **The deployment topology's row of a service graph** is computed from truth alone
+  (`score_topology`): the benchmark's own reading of the topology, scored as a graph over
+  services.
+- **The `random` block of a case-level record** needs no call of its own: every
+  case-level ranking, scored again, gives it back with its own numbers, and `re-scoring`
+  compares it.
+
+Two checks of the dry run count the outcome, as `re-scoring` and `re-runs` do for
+prediction files. `reference re-scoring` counts the rows that do not come back as
+recorded, of the rows computed. `reference rows not computed again` counts the rows of a
+per-trace or a service-graph record that nothing computed on this host: its truth is not
+held, no per-trace ranking is held to take the selection from, or the case-level ranking
+of a broadcast row is not held. A host that holds the truth of one rung is judged on the
+first; the dry run passes only where both count nothing, which takes a host with the
+truth of every rung. This is no looser than the line it replaces, which kept the dry run
+from passing anywhere.
+
+**On the tag, 2026-12-22, on the laptop** (per-trace truth for rung xs; the service view
+for rungs xs, s and m): `reference re-scoring` 0 of 184, which is all 169 per-trace rows
+and broadcast rows of rung xs (13 calls: its five corpora are held at two or three
+context lengths each) and the 15 topology rows. `reference rows not computed again` 242
+of 426: the per-trace rows of rungs s (117), m (65), l (30) and xl (30), for want of
+their truth.
+
+That the zero means something was shown by breaking each rule it rests on, on rung xs:
+with the scorer's flag not set for `upstream-closure`, 26 rows differ; with the selection
+of a ranking at another context length of the same corpus, 169; with the ranking's hash
+left in a broadcast row, 130; with two broadcast rows given each other's ranking, 22.
+
 ## What is not built
 
-- **Re-scoring of a reference row, where truth is held.** No scoring call computes a
-  per-trace reference row, a broadcast row or the topology row of the service graph from
-  truth, so a recorded row is a landed copy that nothing has computed again. The dry run
-  names this under `not run yet` and does not pass. The case level is the exception: a
-  case-level ranking, scored again, gives the `random` block back with its own numbers,
-  and `re-scoring` compares it. A per-trace reference row is computed for a *selection*
-  (which traces an arm read, at its context length), so the call needs an arm's ranking
-  for the selection, and the broadcast rows need the case rankings.
 - **A reference record of this harness's own runs** (version 1), which a truth-side step
   writes.
 - **The comparison tables' reference block,** which reads the records (the reporter).
