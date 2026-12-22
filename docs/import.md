@@ -1005,6 +1005,16 @@ built the rulings of 2026-12-17):
     configurations, one for each pair of a roster entry and a landed score file: 1,010
     over the tag's 915 score files, since 95 per-trace files are two roster entries'.
 
+The owner approved this on 2026-12-22, as built (the list of the pull request that built
+the reference records):
+
+24. Choice 20 extends to the two rows the scorer computed under `upstream-only` with no
+    run of an arm, `control/trace-callees/hop1` and `floor/trace-topology/hop1`. The
+    check `table parity of root cause` reads them from what the import took out of the
+    carried score of the one arm the earlier report read, only to account for the earlier
+    tables. They stay reported under that reading's own heading, and are in no entry and
+    no reference record.
+
 ## Not built yet
 
 The five scenarios the owner ruled on 2026-12-06 in place of two are named since

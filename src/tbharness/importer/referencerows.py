@@ -56,8 +56,9 @@ ROW_FIELDS = ("scenario", "name", "landed_as", "held_as", "mode", "reading", "fo
 BROADCAST_FIELDS = ("scenario", "prefix", "mode", "ranking", "follows_the_window")
 _NAME = re.compile(r"[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9.-]*)*")
 _LANDED = re.compile(r"[a-z0-9_][a-z0-9_.-]*(/[a-z0-9][a-z0-9.-]*)*")
-# What a per-trace row states of how it was computed, beside its mode.
-SELECTION = ("select", "cap")
+# What a per-trace row states of how it was computed, beside its mode: the whole selection
+# it was computed on but for the context length, which is the key it is held under.
+SELECTION = ("select", "cap", "max_len")
 BOOTSTRAP = ("b", "seed", "level")
 OBJECT_OF = {targets.SCENARIOS[axis]: targets.OBJECTS[axis] for axis in targets.SCENARIOS}
 VALIDATION_SCENARIO = targets.SCENARIOS["graph"]  # whose validation scorings are read
