@@ -34,6 +34,27 @@ A score file that is no entry's is read in one case, which the owner approved wi
 form: the `floor_topology` block of a validation scoring of the service graph, so that the
 corpus a cut was chosen on has a reference record too. Its copy names the score file the
 import lists as not imported.
+
+**Computed again from truth** (`computed_again`). A recorded row is a landed copy until a
+scoring call has computed it again. Where a corpus's truth is held, each row of a per-trace
+record and of a service-graph record is asked of the scoring program and must come back as
+recorded, byte for byte in canonical form:
+
+- a per-trace row is computed for a *selection* (the traces an arm read at its context
+  length), so each context length a record holds rows at takes one call, given a per-trace
+  ranking held for one of the score files the rows were read from at that context length.
+  The call reads the ranking's selection and nothing else of it. A broadcast row is
+  computed from the case-level ranking it names, which is its roster entry's prediction;
+  the earlier harness added the field that names that ranking after scoring, so a broadcast
+  row is compared without it;
+- the deployment topology's row of a service graph is computed from truth alone.
+
+The check `reference re-scoring` counts the rows that do not come back as recorded, of the
+rows computed. The check `reference rows not computed again` counts the rows of those two
+kinds of record that nothing computed here: no truth held, no ranking held to take the
+selection from, or no case-level ranking held for a broadcast row. The `random` block of a
+case-level record is in neither count: every case-level ranking, scored again, gives it
+back with its own numbers, and `re-scoring` compares it.
 """
 
 from __future__ import annotations
@@ -62,6 +83,15 @@ SELECTION = ("select", "cap", "max_len")
 BOOTSTRAP = ("b", "seed", "level")
 OBJECT_OF = {targets.SCENARIOS[axis]: targets.OBJECTS[axis] for axis in targets.SCENARIOS}
 VALIDATION_SCENARIO = targets.SCENARIOS["graph"]  # whose validation scorings are read
+RESCORING = "reference re-scoring"
+NOT_COMPUTED = "reference rows not computed again"
+TRACE_CALL = "reference_rows_trace"  # the scoring program's call for rows on a selection
+# The call that computes a block from truth alone, by scenario and the table's mode.
+BLOCK_CALLS = {(targets.SCENARIOS["graph"], "topology"): "score_topology"}
+SELECTION_FILE = "selection-of.json"  # the per-trace ranking a call is given, by this name
+# The scorer has one flag for the reading, named after the earlier name of the reading that
+# counts the failed position's own service. A row with no reading is asked without it.
+FLAG_READING = "hop0"
 
 
 def load(root, name):
@@ -423,3 +453,138 @@ def context_of_file(record, path):
             if copy["path"] == path:
                 return copy["context"]
     return None
+
+
+def _held_files(written):
+    """`(per-trace rankings by the score file they gave, case-level rankings by hash)`: the
+    prediction files the import holds that a reference row is computed from."""
+    by_score, by_hash = {}, {}
+    trace, case = targets.SCENARIOS["trace"], targets.SCENARIOS["case"]
+    for document, facts in written:
+        scenario = document["coordinates"]["scenario"]
+        if scenario not in (trace, case):
+            continue
+        scored_object = OBJECT_OF[scenario]
+        file = facts["held"].get(scored_object)
+        if file is None:
+            continue
+        if scenario == trace:
+            by_score.setdefault(document["scores"][scored_object]["source"]["path"], file)
+        else:
+            by_hash.setdefault(document["predictions"][scored_object]["hash"], file)
+    return by_score, by_hash
+
+
+def computed_again(records, table, readings, written, score):
+    """`(differing, compared, not computed, held)` over the reference records of the
+    per-trace scenario and of the service graph: each row at each context length it is held
+    at is computed again where it can be, and must come back as recorded.
+
+    `score(benchmark, scenario, corpus, scored object, call, files, arguments)` runs one
+    call of the scenario's scoring program against the truth of `corpus` (`{rung, variant,
+    seed}`), with `files` (`{name: path}`) as its predictions, and returns the scorer's
+    output, or None where that truth is not held. `differing` names the rows that came back
+    otherwise than recorded; `compared` counts the rows computed; `not computed` names the
+    rows nothing computed here, each with why; `held` counts all the rows asked about."""
+    rankings, case_rankings = _held_files(written)
+    added = {found["scenario"]: found["ranking"] for found in table["broadcast"]}
+    differing, not_computed, compared, held = [], [], 0, 0
+    for record in records:
+        scenario, what = record["scenario"], reference.named(record)
+        if scenario == targets.SCENARIOS["case"]:
+            continue  # its block comes back with every case-level ranking scored again
+        named = {row["landed_as"]: row for row in table["rows"] if row["scenario"] == scenario}
+        where = (record["benchmark"], scenario, record["corpus"], record["scored_object"])
+        # context -> [(the item, its row as recorded there, the ranking of a broadcast row)]
+        on_a_selection = {}
+        for item in record["rows"]:
+            row = named[item["landed_as"]]
+            if row["held_as"] == ROW:
+                for context, recorded in item["by_context"].items():
+                    on_a_selection.setdefault(context, []).append((item, recorded, None))
+                continue
+            held += 1
+            call = BLOCK_CALLS.get((scenario, row["mode"]))
+            if call is None:
+                not_computed.append(f"{what}: {item['name']}: no call computes it from truth")
+                continue
+            output = score(*where, call, {}, {})
+            if output is None:
+                not_computed.append(f"{what}: {item['name']}: the corpus's truth is not held")
+                continue
+            compared += 1
+            if canon.canonical(output) != canon.canonical(item["by_context"][reference.NO_WINDOW]):
+                differing.append(f"{what}: {item['name']}")
+        for item in record["broadcast"]:
+            for context, recorded in item["by_context"].items():
+                on_a_selection.setdefault(context, []).append((item, recorded, item["ranking"]))
+
+        for context, asked in sorted(on_a_selection.items()):
+            held += len(asked)
+            names = {
+                id(item): f"{what}: {item['landed_as']} at context {context}"
+                for item, _, _ in asked
+            }
+            copies = sorted(
+                {
+                    c["path"]
+                    for item, _, _ in asked
+                    for c in item["copies"]
+                    if c["context"] == context
+                }
+            )
+            selection = next((rankings[path] for path in copies if path in rankings), None)
+            if selection is None:
+                not_computed += [
+                    f"{names[id(item)]}: no per-trace ranking is held to take the selection from"
+                    for item, _, _ in asked
+                ]
+                continue
+            # one call for the rows of one bootstrap, which is all of them on the tag
+            calls = {}
+            for item, recorded, ranking in asked:
+                if ranking is not None and ranking not in case_rankings:
+                    not_computed.append(
+                        f"{names[id(item)]}: the case-level ranking it names is not held"
+                    )
+                    continue
+                bootstrap = recorded.get("bootstrap", {})
+                key = (bootstrap.get("b"), bootstrap.get("seed"))
+                calls.setdefault(key, []).append((item, recorded, ranking))
+            for (b, seed), together in sorted(calls.items(), key=str):
+                files, rows, broadcast = {SELECTION_FILE: selection}, {}, {}
+                for item, _, ranking in together:
+                    landed = item["landed_as"]
+                    if ranking is None:
+                        reading = named[landed]["reading"]
+                        rows[landed] = {
+                            "mode": named[landed]["mode"],
+                            "hop0": reading != NO_READING
+                            and targets.reading_earlier(readings, reading) == FLAG_READING,
+                        }
+                    else:
+                        broadcast[landed] = f"broadcast-{len(broadcast)}.json"
+                        files[broadcast[landed]] = case_rankings[ranking]
+                arguments = {
+                    "selection_of": SELECTION_FILE,
+                    "rows": rows,
+                    "broadcast": broadcast,
+                    "bootstrap_b": b,
+                    "bootstrap_seed": seed,
+                }
+                output = score(*where, TRACE_CALL, files, arguments)
+                if output is None:
+                    not_computed += [
+                        f"{names[id(item)]}: the corpus's truth is not held"
+                        for item, _, _ in together
+                    ]
+                    continue
+                for item, recorded, ranking in together:
+                    compared += 1
+                    if ranking is not None:
+                        # the earlier harness named the ranking in the row after scoring
+                        recorded = {k: v for k, v in recorded.items() if k != added[scenario]}
+                    again = output.get("rows", {}).get(item["landed_as"])
+                    if again is None or canon.canonical(again) != canon.canonical(recorded):
+                        differing.append(names[id(item)])
+    return differing, compared, not_computed, held

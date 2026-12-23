@@ -652,6 +652,8 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `table parity` | a number of the earlier harness's tables that the entries do not give back, bit for bit: a seed's value, or the five-seed mean, spread or a quantile this harness computes. Also an entry that no table holds a row of |
 | `table parity of root cause` | a number or a file of the earlier root-cause tables that the entries and the reference records do not give back. A row there is one pooled table over the cases of a rung's corpora: it is made again from the scores the entries of its seeds carry, or, for a row that is no run of an arm, from the reference records of its seeds' corpora at the context length of the arm the earlier report read it beside, by the scoring program's pooling calls in the scoring environment, and compared bit for bit; a per-trace row's whole-number counts are the sums over its seeds' rows; its pooled table must be a file of the table's folder, by content, and every pooled file of a folder must be given back so; and every file the table's record names must have the hash it states. A row is matched to entries by what it states. A group of entries that no table reads is reported, not counted ([root cause](import-root-cause.md), *The check of the earlier root-cause tables*) |
 | `reference rows` | a row of a carried per-trace score that is no reading of its arm, no broadcast row and no reference row the import's table names; a reference row a score file of its scenario does not hold; a row of another mode or reading than the table gives it; two copies of a row on one corpus that differ at one context length, or at two in a field that does not follow the window; a broadcast row whose ranking is not the case-level prediction of the roster entry it names; a reference record its reader refuses or a second writing does not reproduce ([reference records](reference-records.md)) |
+| `reference re-scoring` | a row of a per-trace or a service-graph reference record that, computed again by the scoring program from the corpus's truth, does not come back as recorded, byte for byte in canonical form. A per-trace row is computed on the selection of a held ranking at its context length, and a broadcast row from the case-level ranking it names ([reference records](reference-records.md), *Computed again from truth*) |
+| `reference rows not computed again` | a row of such a record that nothing computed on this host: the corpus's truth is not held, no per-trace ranking is held to take the selection from, or a broadcast row's case-level ranking is not held. Like `re-runs`, it is counted so that the dry run passes only on a host that computes every recorded row |
 | `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly. A per-trace ranking gives back the rows of its arm's readings, and those are compared with the same rows of its landed score file, but for the rows the entry lists as taken out; a service graph gives back each case's numbers and their mean at the cut |
 | `inventory` | a prediction file that a tracked manifest of the earlier harness names and that is not in the staging store under the hash the manifest states, or a held file that is not the content its manifest names |
 | `re-runs` | a prediction file of a read that was made again which this dry run did not show to be the landed result's: scored again here it gives the landed score exactly, and its entry's ranking, cut at the imported cut, is its prediction |
@@ -856,6 +858,18 @@ and:
 
 It took 14 minutes.
 
+**The whole import on the laptop, 2026-12-22, with the reference rows computed again.**
+The same folders, on the branch that builds the two scoring calls for them. Every count
+above is unchanged (with `computed` of a per-trace row now stating `max_len`, as the owner
+ruled that day), and:
+
+- `reference re-scoring` 0 of 184: every per-trace row and broadcast row of rung xs (169)
+  and the 15 topology rows of the service graph come back from truth as recorded.
+- `reference rows not computed again` 242 of 426: the per-trace rows of rungs s, m, l and
+  xl, whose truth the laptop does not hold.
+- The dry run names nothing as not run yet. It does not pass: those 242 rows, and
+  `re-runs` 40 of 40 for want of structure truth.
+
 ## Choices approved as built
 
 Two pull requests of the import each ended with a list of choices the build had made and
@@ -1025,7 +1039,10 @@ case level since 2026-12-07 and per failed trace since 2026-12-08 ([root
 cause](import-root-cause.md)). The comparison with the earlier root-cause tables is built
 since 2026-12-17, and the reference records since 2026-12-18 ([reference
 records](reference-records.md)): the dry run writes them and makes the earlier tables'
-rows that are no run of an arm again from them. Not built: a scoring call that computes a
-reference row again from truth, which the dry run names as not run yet, so that it does
-not pass. No entry and no reference record is proposed, and nothing is written under
-`record/`, before every check passes on a host that holds every file.
+rows that are no run of an arm again from them. Since 2026-12-22 a recorded reference row
+is computed again from truth where it is held, and the dry run names nothing as not run
+yet. What is left is not a thing to build but a host to run on: the laptop holds no
+structure truth and per-trace truth for one rung, so `re-runs` and `reference rows not
+computed again` count there. No entry and no reference record is proposed, and nothing is
+written under `record/`, before every check passes on a host that holds every file and
+the truth of every rung.

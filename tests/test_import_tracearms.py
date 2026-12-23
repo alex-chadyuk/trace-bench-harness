@@ -32,7 +32,7 @@ from test_import_entries import (
     landed_again,
 )
 
-from tbharness.importer import dryrun, entries, rootcause
+from tbharness.importer import dryrun, entries, referencerows, rootcause
 from tbharness.importer import targets as targeting
 from tbharness.record import declared
 
@@ -217,7 +217,9 @@ def per_trace(earlier):
         corpus_id = f"xs/latent/seed={seed}"
         arm, folder = earlier.rc_corpus(seed) / FOLDER, earlier.rc_corpus(seed) / FOLDER / "trace"
         ranking = held_ranking(earlier, seed)
-        _write(ranking, {"arm": ARM, "cases": {}, "readings": READ, "seed": seed})
+        # a ranking states the selection it was made on, as the scorer checks it
+        selection = {"c": 1, "max_len": 64, "select": "post-nonok", "cap": 0}
+        _write(ranking, {"arm": ARM, "cases": {}, "readings": READ, "seed": seed} | selection)
         wrote = ranking.parent.relative_to(earlier.held).as_posix()
         # the rank run: the case-level one's probe, at the per-trace selection
         given = json.loads((arm / "rank" / "run" / "arguments.json").read_text())["arguments"]
@@ -458,9 +460,17 @@ def test_the_earliest_error_control_reads_no_model_and_has_no_freeze(earlier):
 def test_the_per_trace_entries_are_written_and_every_count_is_zero(earlier):
     per_trace(earlier)
     report = earlier.dry_run("a")
-    assert _counts(report) == dict.fromkeys(report["checks"], 0)
-    # the rows of a per-trace table that are no run of an arm wait for the reference records
-    assert report["not_run_yet"] == [dryrun.REFERENCE_RESCORING] and report["passes"] is False
+    # the rows that are no run of an arm are computed again where truth is held: two rows
+    # and a broadcast row a corpus. Seed 4's truth is not held, and its three are counted
+    not_computed = referencerows.NOT_COMPUTED
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {not_computed: 3}
+    assert report["checks"][referencerows.RESCORING] == {"count": 0, "of": 12, "examples": []}
+    assert report["checks"][not_computed]["of"] == 15
+    assert all(
+        "seed 4" in example and example.endswith("the corpus's truth is not held")
+        for example in report["checks"][not_computed]["examples"]
+    )
+    assert report["not_run_yet"] == [] and report["passes"] is False
     # by corpus: three at the case level and one not migrated; per trace the two roster
     # entries of the one score file
     assert report["configurations"] == 30 and report["entries"] == 25 + 25

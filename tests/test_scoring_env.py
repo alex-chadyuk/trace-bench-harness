@@ -243,6 +243,45 @@ def test_a_pooled_topology_row_is_each_corpuss_row_once_for_each_of_its_cases(
         _pool(scoring_pin, tmp_path, "u", "pool_topology", {"g": [held(0, 1.0)]})
 
 
+@pytest.mark.parametrize(
+    "rows, broadcast, fault",
+    [
+        ({"a": {"mode": "arm", "hop0": True}}, {}, "mode 'arm' is not one the scorer takes"),
+        ({"a": {"mode": "random", "hop0": 0}}, {}, "hop0 is 0, not true or false"),
+        ({"a": {"mode": "random"}}, {}, "does not hold exactly 'mode' and 'hop0'"),
+        (
+            {"a": {"mode": "random", "hop0": False}},
+            {"a": "ranking.json"},
+            "'a' is asked both as a row and as a broadcast row",
+        ),
+        ({}, {}, "no row is asked for"),
+        ({"a": {"mode": "random", "hop0": False}}, {"b": "../x.json"}, "is not a file name inside"),
+    ],
+)
+def test_a_reference_row_asked_for_wrongly_is_refused_before_truth_is_read(
+    scoring_pin, tmp_path, corpus, rows, broadcast, fault
+):
+    """The corpus of this test holds no trace labels and no view: a call that reached the
+    scorer would fail on that, and not with the refusal that names what was asked."""
+    predictions = tmp_path / "predictions"
+    predictions.mkdir()
+    (predictions / "ranking.json").write_text(json.dumps({"cases": {}}), encoding="utf-8")
+    arguments = tmp_path / "args.json"
+    asked = {"selection_of": "ranking.json", "rows": rows, "broadcast": broadcast, **BOOTSTRAP}
+    arguments.write_text(json.dumps(asked), encoding="utf-8")
+    with pytest.raises(call.ScoringFailed, match=fault):
+        call.score(
+            ROOT,
+            scoring_pin,
+            "rootcause-trace",
+            "reference_rows_trace",
+            predictions,
+            corpus,
+            arguments,
+            tmp_path / "out.json",
+        )
+
+
 def test_a_pooling_call_refuses_a_group_that_is_no_list_of_files(scoring_pin, tmp_path):
     with pytest.raises(call.ScoringFailed, match="group 'g' is not a list of file names"):
         _pool(scoring_pin, tmp_path, "e", "pool_rca", {"g": []}, **BOOTSTRAP)

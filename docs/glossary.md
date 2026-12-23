@@ -1068,6 +1068,14 @@ in the earlier records, and the step `reference-read` of a floor's entry in
 Under *forced-ok-counterfactual* the cell is TRACE's main cell, `trace/core/shipped/frozen`,
 on every corpus.
 
+**reference re-scoring (check)** (this harness). A check of the import's dry run: a row of a
+per-trace or a service-graph *reference record* that, computed again by the scoring program
+from the corpus's truth, does not come back as recorded, byte for byte in canonical form. A
+per-trace row is computed on the selection of a held ranking at its context length; a
+*broadcast* row from the case-level ranking it names, and compared without the field that
+names that ranking, which the earlier harness added after scoring; the deployment topology's
+row from truth alone. It is asked only where the corpus's truth is held.
+
 **reference record** (this harness). The written form that holds the *reference rows* of one
 corpus under one scenario,
 `record/_reference/<scenario>/<benchmark>/<rung>/<variant>/seed=<k>/r0-<hash>.json`. Each row
@@ -1090,6 +1098,13 @@ corpus at one context length do not differ, and at two context lengths differ on
 fields the table lists as following the window; a broadcast row names the case-level
 prediction of its roster entry on that corpus; and each *reference record* is one its reader
 accepts and a second writing reproduces.
+
+**reference rows not computed again (check)** (this harness). A check of the import's dry run:
+a row of a per-trace or a service-graph *reference record* that nothing computed on this host,
+because the corpus's truth is not held, no per-trace ranking is held to take the selection
+from, or a broadcast row's case-level ranking is not held. It is counted, as a prediction file
+of a run that was made again is when it is not scored again, so that the dry run passes only
+on a host that computes every recorded row.
 
 **reference rows table** (this harness). `imports/<import>/reference-rows.toml`: the
 *reference rows* of an import, by scenario. For each, its name here, the row or block it
