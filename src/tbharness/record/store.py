@@ -185,8 +185,9 @@ def land(root, document, staging, rerun, now):
 
     `rerun` says whether the plan declares a re-run at these coordinates (`RERUN_DECLARED` or
     `RERUN_NOT_DECLARED`). The caller states it: `tbh job collect` prints it from the
-    description's label, and landing does not read the plan (the standing arrangement,
-    owner's ruling of 2026-12-18)."""
+    description's label, and landing does not read the plan. The owner approved that as
+    the standing arrangement on 2026-12-18 and reversed it on 2026-12-22 (landing is to
+    read the plan the entry names); the reversal is not built yet."""
     if rerun not in (RERUN_DECLARED, RERUN_NOT_DECLARED):
         raise LandingRefused(
             f"rerun is {rerun!r}, not {RERUN_DECLARED!r} or {RERUN_NOT_DECLARED!r}"

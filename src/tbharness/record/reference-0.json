@@ -6,7 +6,7 @@
   "copy": {"fields": {"path": "str", "sha256": "hex64", "context": "str"}},
   "bootstrap": {"fields": {"b": "int", "seed": "int", "level": "number"}},
   "computed_alone": {"fields": {"mode": "str"}},
-  "computed_on_a_selection": {"fields": {"mode": "str", "select": "str", "cap": "int", "bootstrap": {"ref": "bootstrap"}}},
+  "computed_on_a_selection": {"fields": {"mode": "str", "select": "str", "cap": "int", "max_len": "int", "bootstrap": {"ref": "bootstrap"}}},
   "row": {"fields": {"name": "str", "reading": {"one_of": ["null", "str"]}, "landed_as": "str", "computed": {"one_of": [{"ref": "computed_alone"}, {"ref": "computed_on_a_selection"}]}, "by_context": {"map": "object"}, "copies": {"list": {"ref": "copy"}}}},
   "broadcast": {"fields": {"entry": "str", "ranking": "hash", "landed_as": "str", "by_context": {"map": "object"}, "copies": {"list": {"ref": "copy"}}}}
  },

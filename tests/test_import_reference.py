@@ -135,6 +135,7 @@ def test_the_dry_run_writes_a_reference_record_for_each_corpus_and_scenario(earl
         "mode": "callees",
         "select": "post-nonok",
         "cap": 0,
+        "max_len": 64,
         "bootstrap": {"b": 2000, "seed": 0, "level": 0.95},
     }
     # held whole at the context length of the file it was read from, which is two entries'

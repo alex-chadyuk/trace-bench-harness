@@ -40,6 +40,7 @@ def record(**changed):
                     "mode": "callees",
                     "select": "post-nonok",
                     "cap": 0,
+                    "max_len": 64,
                     "bootstrap": {"b": 2000, "seed": 0, "level": 0.95},
                 },
                 "by_context": {"1": _row(1, 0.25), "2": _row(2, 0.25)},
@@ -99,6 +100,8 @@ def test_a_complete_record_is_read_and_says_where_it_sits():
         (lambda d: d.update(conditions={}), "the record.conditions is not a field of this format"),
         (lambda d: d.update(format=1), "the record.format is 1, not 0"),
         (lambda d: d["rows"][0].pop("landed_as"), r"rows\[0\].landed_as is missing"),
+        # a per-trace row states the whole selection it was computed on, but for c
+        (lambda d: d["rows"][0]["computed"].pop("max_len"), r"computed.max_len is missing"),
         (lambda d: d["rows"][0]["copies"][0].update(sha256="xyz"), "not a hex64"),
         (lambda d: d["broadcast"][0].update(ranking=SHA), "ranking is .*, not a hash"),
         (lambda d: d.update(rows=[], broadcast=[]), "the record holds no row"),

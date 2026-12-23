@@ -3,7 +3,9 @@
 **Proposed on 2026-12-17, approved by the owner on 2026-12-18 as proposed (*What the owner
 approved*, below), and built that day** for the import: the form and its reader, the
 tracked table of reference rows, the writer, the check `reference rows` of the dry run, and
-the comparison of the earlier root-cause tables' rows that are no run of an arm. One thing
+the comparison of the earlier root-cause tables' rows that are no run of an arm. The owner
+ruled on what the build had added on 2026-12-22, with one change to the form (`computed`
+holds `max_len` too). One thing
 is not built: no scoring call computes a reference row again from truth (*What is not
 built*). The owner accepted on
 2026-12-06 how the root-cause baselines are represented ([root
@@ -74,7 +76,9 @@ rows                one item for each reference row of the scored object:
     landed_as       its name in the landed score files (control/trace-callees/hop0),
                     or the block that holds it (random, floor_topology)
     computed        what the scorer was asked: { mode }, and for a per-trace row also
-                    { select, cap, bootstrap: { b, seed, level } }, as the row states
+                    { select, cap, max_len, bootstrap: { b, seed, level } }, as the row
+                    states: the whole selection it was computed on but for the context
+                    length, which is the key of by_context
     by_context      { "<c>": the scorer's output for the row at that context length }
                     for a per-trace row; one key, "none", for a row with no window
     copies          the landed score files it was read from: [{ path, sha256, context }],
@@ -207,11 +211,32 @@ On 2026-12-18, each as proposed here on 2026-12-17.
 6. **A reference record is superseded, never edited,** as an entry is. A later record for
    the same corpus names the one it replaces by content hash in `supersedes`.
 
-**Still open: the word for a reference record in the PRD and the plan.** This page said on
+On 2026-12-22, on what the build of 2026-12-18 had added to the approved text:
+
+7. **The fields that follow the window are five names,** listed in the tracked table
+   (`reference-rows.toml`): `c`, `n_rc_unreachable_context`, `n_skipped`, and for
+   `control/trace-random` also `p@1` and `p@3`. They stand in place of the proposal's
+   whole per-case block. Approved as built.
+8. **`computed` states the whole selection a per-trace row was computed on, apart from
+   `c`.** Approved with one change: beside `mode`, `select`, `cap` and the bootstrap's
+   `b`, `seed` and `level`, it also holds `max_len`. The context length is not repeated
+   there: it is the key of `by_context`. Built on 2026-12-22 (the schema, the writer, the
+   tests); the format changed, which it may until the first record lands.
+9. **`broadcast` is a list in every reference record,** empty in a record that is not per
+   trace, so that the format has one field list. Approved as built.
+10. **Two refusals of the reader beyond the approved text,** accepted as built: a key of
+    `by_context` that is neither a whole number in its plain written form nor `none`, and
+    a row whose `c` is not the context length it is held under.
+
+The owner also extended an earlier ruling of the import to two rows of the reading that is
+not migrated ([the import](import.md), *Choices approved as built*, 24).
+
+**The word for a reference record in the PRD and the plan.** This page said on
 2026-12-17 that the PRD's *built-in* form still named a reference row as an adapter and
 that its comparison tables had no reference block. That was out of date: the PRD has said
 since 2026-12-07 that a reference row has no adapter and is no roster entry, and that
-every root-cause table has a reference block. What neither it nor the plan names is the
+every root-cause table has a reference block. What neither it nor the plan named was the
 record: where a reference row is written, in what form, and that a table reads it from
-there. The owner asked for the exact wording, each as the current sentence and its
-replacement, and approves it before either file is edited.
+there. The owner approved the wording proposed for that on 2026-12-22, as proposed: one
+sentence added to Non-Negotiable 2, two sentences of Output 2 replaced, and one line added
+to the record layout of the plan.

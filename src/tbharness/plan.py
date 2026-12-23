@@ -24,7 +24,9 @@ written in code (PRD Non-Negotiable 9).
 gives each a label and a route:
 
     run                    nothing has landed at its coordinates
-    reuse                  a result of the plan's adapter version has landed; it is not run
+    reuse                  a result of the plan's adapter version has landed, or a record
+                           that the point was not run under that version; it is not run
+                           again, and a later plan declares the re-run by the entry's hash
     rerun                  a result has landed and the plan declares the re-run
     needs-declared-rerun   a result of another adapter version has landed and the plan
                            declares nothing; the point is not run, and the others are
@@ -496,6 +498,21 @@ def _landed(root, coordinates, digest):
     }
 
 
+# what `reuse` says of a landed entry that records a point not run
+NOT_RUN_AND_NOT_RUN_AGAIN = (
+    "records that the point was not run; it is not run again unless a plan declares the "
+    "re-run by the entry's hash (rerun.entries)"
+)
+
+
+def _records_not_run(entry):
+    """Whether a landed entry is a record of a point that was not run: every score says so."""
+    scores = entry.scores
+    return bool(scores) and all(
+        isinstance(score, dict) and "not_run" in score for score in scores.values()
+    )
+
+
 def _label(plan_entry, current):
     """A point's label, why, and what a re-run of it supersedes. A point's state is its
     current `test` entry where there is one and its current `val` entry otherwise. Each
@@ -513,6 +530,8 @@ def _label(plan_entry, current):
         }
         return RERUN, f"{what} has landed and the plan declares the re-run", supersedes
     if version == plan_entry.adapter_version:
+        if _records_not_run(landed):
+            return REUSE, f"{what} {NOT_RUN_AND_NOT_RUN_AGAIN}", nothing
         return REUSE, f"{what} has landed and is reused", nothing
     if version > plan_entry.adapter_version:
         return REFUSE, f"{what} has landed, from a later adapter version than the plan's", nothing
