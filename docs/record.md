@@ -189,8 +189,20 @@ Ruled on 2026-12-22, with the form of [what a freeze names](validation-artefacts
     a re-run. A plan in `plans/` that a landed entry names is kept unedited from then
     on.
 
-**Neither is built yet.** Until the pull request that builds them, `tbh land` takes
-`--rerun` from its caller as described under *Landing*, and nothing is written under
+Confirmed on 2026-12-23, where 17 meets 12:
+
+18. **Landing reads a point's state only to ask the plan whether it declares the
+    re-run.** A re-run is declared by the hash of a point's state, or by its adapter
+    version, and the state may sit in the other split folder: a scored point with an
+    older not-run record at `val`, whose declared re-run fails at validation, lands a
+    `val` entry that supersedes the one at `val`, while the plan names the `test` entry.
+    Occupancy and supersession stay within the entry's own split folder (12). Only where
+    that folder holds a current entry does landing ask the plan the entry names whether
+    it declares a re-run of the point, and for that one question it reads the point's
+    state as the plan does.
+
+**None of 16 to 18 is built yet.** Until the pull request that builds them, `tbh land`
+takes `--rerun` from its caller as described under *Landing*, and nothing is written under
 `record/_chosen_on/`.
 
 ## Beside the entries

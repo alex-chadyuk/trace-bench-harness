@@ -406,7 +406,9 @@ thing as an adapter entry's `reads`.
 **declared re-run** (this harness). A re-run a plan states it will make at coordinates that
 already hold a result, or a record that the point was *not run*. Without the declaration the
 point is not run. Each entry the re-run lands *supersedes* the current entry of its own split
-folder.
+folder. A declared re-run of a scored point that fails at validation leaves the scored entry
+the point's *state*, which is the entry the plan names, so the same plan run again tries the
+re-run again.
 
 **deployed services** (benchmark). Every service except the client: the BFF, the backends and
 the externals. They are the candidates of every root-cause ranking.
@@ -443,7 +445,9 @@ It is the replay's own account, and an entry carries it.
 
 **dry run** (this harness). `tbh import dry-run`: the whole import written to a scratch folder
 through the record's own landing, with one count per check. Nothing is proposed for the record
-until every count is zero.
+until every count is zero on a host that holds the truth of rungs xs and s. What such a host
+does not score again, the prediction files and the reference rows of the larger rungs, is
+trusted by extrapolation and reported, by rung.
 
 ## E
 
@@ -1102,9 +1106,11 @@ accepts and a second writing reproduces.
 **reference rows not computed again (check)** (this harness). A check of the import's dry run:
 a row of a per-trace or a service-graph *reference record* that nothing computed on this host,
 because the corpus's truth is not held, no per-trace ranking is held to take the selection
-from, or a broadcast row's case-level ranking is not held. It is counted, as a prediction file
-of a run that was made again is when it is not scored again, so that the dry run passes only
-on a host that computes every recorded row.
+from, or a broadcast row's case-level ranking is not held. It counts the rows of rung xs:
+computing those again is the test, so the dry run passes only on a host that computes every
+one of them. A row of another rung that nothing computed is trusted by extrapolation: it is
+reported, by rung, and not counted. A computed row that differs is counted at every rung,
+under *reference re-scoring*.
 
 **reference rows table** (this harness). `imports/<import>/reference-rows.toml`: the
 *reference rows* of an import, by scenario. For each, its name here, the row or block it

@@ -202,13 +202,18 @@ byte for byte in canonical form.
 
 Two checks of the dry run count the outcome, as `re-scoring` and `re-runs` do for
 prediction files. `reference re-scoring` counts the rows that do not come back as
-recorded, of the rows computed. `reference rows not computed again` counts the rows of a
-per-trace or a service-graph record that nothing computed on this host: its truth is not
-held, no per-trace ranking is held to take the selection from, or the case-level ranking
-of a broadcast row is not held. A host that holds the truth of one rung is judged on the
-first; the dry run passes only where both count nothing, which takes a host with the
-truth of every rung. This is no looser than the line it replaces, which kept the dry run
-from passing anywhere.
+recorded, of the rows computed, at any rung. `reference rows not computed again` counts
+the rows of a per-trace or a service-graph record **at rung xs** that nothing computed on
+this host: its truth is not held, no per-trace ranking is held to take the selection
+from, or the case-level ranking of a broadcast row is not held.
+
+**Computing the rows of rung xs again is the test** (owner's ruling, 2026-12-23). The rows
+of rungs s, m, l and xl are trusted by extrapolation: one that a host cannot compute is
+reported, by rung, and is not counted against the dry run's pass. A row of rung xs that is
+not computed still keeps the dry run from passing, and so does a computed row that
+differs, at any rung. As built on 2026-12-22 the second check counted the rows of every
+rung, so that the dry run passed only on a host with the truth of every rung; the ruling
+changed that. The rung is named once, in `referencerows.RECOMPUTED`.
 
 **On the tag, 2026-12-22, on the laptop** (per-trace truth for rung xs; the service view
 for rungs xs, s and m): `reference re-scoring` 0 of 184, which is all 169 per-trace rows
@@ -216,6 +221,12 @@ and broadcast rows of rung xs (13 calls: its five corpora are held at two or thr
 context lengths each) and the 15 topology rows. `reference rows not computed again` 242
 of 426: the per-trace rows of rungs s (117), m (65), l (30) and xl (30), for want of
 their truth.
+
+**On the tag, 2026-12-23, on the laptop, under the ruling on the rungs** (the same
+folders): `reference re-scoring` 0 of 184, unchanged. `reference rows not computed again`
+0 of 174: the rows of rung xs, 169 per trace and 5 of the service graph, every one
+computed. The other 242 are reported by rung, s 117, m 65, l 30 and xl 30, and are no
+part of the count.
 
 That the zero means something was shown by breaking each rule it rests on, on rung xs:
 with the scorer's flag not set for `upstream-closure`, 26 rows differ; with the selection
@@ -269,6 +280,24 @@ On 2026-12-22, on what the build of 2026-12-18 had added to the approved text:
 
 The owner also extended an earlier ruling of the import to two rows of the reading that is
 not migrated ([the import](import.md), *Choices approved as built*, 24).
+
+On 2026-12-23, on the list of the pull request that computed the recorded rows again from
+truth:
+
+11. **Two checks in place of the one line** the dry run named as not run yet: accepted,
+    with a change to what the second one counts. Computing the reference rows of rung xs
+    again is test enough, and the rows of the other rungs are trusted by extrapolation. A
+    row of rung s, m, l or xl that a host cannot compute is reported and not counted. A
+    row of rung xs that is not computed, and any computed row that differs at any rung,
+    still keeps the dry run from passing. Built that day (*Computed again from truth*).
+12. **The names are accepted as written:** the two scoring calls `reference_rows_trace`
+    and `score_topology`, and the two checks `reference re-scoring` and `reference rows
+    not computed again`.
+13. **Which ranking gives the selection** is accepted as written: the first, in order of
+    path, of the score files a record's rows were read from at that context length for
+    which the import holds a ranking. Two arms at one context length have one selection,
+    which the scorer checks against its own rule, and their copies of a row are byte-equal,
+    which the check `reference rows` requires.
 
 **The word for a reference record in the PRD and the plan.** This page said on
 2026-12-17 that the PRD's *built-in* form still named a reference row as an adapter and

@@ -96,7 +96,10 @@ point not run at `val`:
 - that fails at validation again lands a `val` entry that supersedes the earlier one.
 
 A declared re-run of a scored point that fails at validation adds a `val` entry beside it,
-and the point's state stays its scored `test` entry.
+and the point's state stays its scored `test` entry. That entry is the one the plan names,
+so the same plan, resolved again, labels the point `rerun` again: such a re-run is tried
+again each time its plan is run, with no new plan, until one ends well (*Choices approved
+as built*, 12).
 
 A plan is refused as a whole, naming the fault, if it leaves a declared setting of the
 adapter neither fixed nor swept; if it states no rule for the cut of an entry that emits
@@ -222,7 +225,8 @@ is written into `record/` for a pull request.
 
 The pull request that built the chain ended with a list of choices the build had made. The
 owner approved the first two on 2026-12-09, as built, those of the cut-only order and of a
-validation read on 2026-12-18, and those of the split-folder rule on 2026-12-22.
+validation read on 2026-12-18, and those of the split-folder rule on 2026-12-22, and ruled
+on 2026-12-23 on two things that rule had left open.
 
 1. **A step is a method process or the harness's own.** A step of a format-1 result is
    either a method process, named `<adapter>:<roster entry>` and stating its isolation, or
@@ -276,6 +280,25 @@ rule), with the wording it proposed:
     above says the same of `reuse`. Built on 2026-12-22. The four sentences proposed with
     it (the PRD's Edge Cases on concurrent access and on idempotency, acceptance scenario
     12, and the plan's record layout) were approved as proposed and applied by the owner.
+
+Ruled on 2026-12-23, on two things the split-folder rule had left open:
+
+12. **A declared re-run of a scored point that fails at validation is tried again each
+    time its plan is run,** with no new plan. Kept as built: the scored `test` entry is
+    still the point's state (8) and is the entry the plan names, so the plan labels the
+    point `rerun` again. A re-run that fails at test is not: its not-run entry supersedes
+    the scored one at `test` and becomes the point's state, which the plan does not name.
+    The PRD's sentence on running a plan a second time says that a declared re-run "is
+    not run again"; the exception for this one case is proposed to the owner and not
+    applied. The owner also asked that such a failure be made visible, since a host
+    ended `complete` with exit status 0, its report dropped the method's last output, and
+    `tbh plan resolve` gave the ordinary `rerun` reason with no word of the earlier
+    attempt. That is not built in the pull request that records this ruling.
+13. **Where landing reading the plan meets 9.** A re-run is declared by the hash of a
+    point's state, and the state may sit in the other split folder. Occupancy and
+    supersession stay within the entry's own split folder; landing reads the point's
+    state only to ask the plan whether it declares the re-run. Confirmed as proposed, and
+    built with keeping what a freeze names (*What is not built yet*).
 
 ## An entry that chooses only its cut
 

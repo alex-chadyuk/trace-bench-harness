@@ -172,6 +172,11 @@ credentials, and with one writable folder, the environment's own. The harness ad
 `micromamba` and a public certificate bundle. The environment lands under
 `/opt/tbharness/envs/<adapter>-<key>/`, where the key is a hash of the recipe, the base image
 and the build tool, and is mounted read-only into the method container at the same path.
+The build tool enters the key by the hash of its content and not by the address it is
+fetched from. The harness refuses a file that does not have the pinned hash, whatever
+serves it: when a release was regenerated under its tag and the pinned address served other
+bytes, the owner had the address changed to a release that still serves the pinned ones
+(2026-12-23), and no key changed.
 
 Its lock is the list of distributions its own interpreter reports. The lock is kept under
 `record/_env/`, named by content hash, and every step's manifest names its environment by
