@@ -72,11 +72,7 @@ def _run_collect(args):
         path = args.out / "entries" / f"{index:04d}-{coords.entry_slug(name)}.json"
         path.parent.mkdir(exist_ok=True)
         path.write_bytes(canon.canonical(found[name]))
-        declared = "declared" if document["points"][name]["label"] == "rerun" else "not-declared"
-        print(
-            f"tbh land --root <checkout> --entry {path} --staging {args.out / 'staging'} "
-            f"--rerun {declared}"
-        )
+        print(f"tbh land --root <checkout> --entry {path} --staging {args.out / 'staging'}")
     return 0
 
 
@@ -130,8 +126,10 @@ def register(commands):
         help="fetch a run's proposed entries and their files, ready for tbh land",
         description=(
             "Reads the results area of the transfer store. Writes each proposed entry under "
-            "<out>/entries, and copies its prediction files and environment locks, each "
-            "checked against its content hash, into the folder store <out>/staging. Prints "
+            "<out>/entries, and copies its prediction files, its environment locks and what "
+            "its freeze names of its choice (the sweep table and the validation score "
+            "documents), each checked against its content hash, into the folder store "
+            "<out>/staging. Prints "
             "the tbh land line of each. Where the plan requires committed freezes, writes "
             "each freeze under <out>/record/_freezes, at the path it is committed at. Lands "
             "nothing."

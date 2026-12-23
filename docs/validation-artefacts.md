@@ -1,7 +1,9 @@
 # What a freeze names: keeping it with a result
 
-**Proposed on 2026-12-18, and approved by the owner on 2026-12-22 with the answers under
-*What the owner ruled*, below. Nothing of it is built yet.** A freeze of a result this
+**Proposed on 2026-12-18, approved by the owner on 2026-12-22 with the answers under
+*What the owner ruled*, below, and built on 2026-12-23 (*As built*, at the end).** The
+sections before it are the proposal as it was written, and say where things were then. A
+freeze of a result this
 harness runs names what its choice was made on: the sweep table, the validation
 predictions and their scores, each by content hash ([the chain](chain.md), *The freeze*).
 The owner ruled on 2026-12-18 that a validation read is a step of its point's test entry
@@ -131,3 +133,28 @@ On 2026-12-23 the owner also confirmed how point 1 meets the rule that landing c
 an entry's own split folder: occupancy and supersession stay within that folder, and
 landing reads the point's state only to ask the plan whether it declares the re-run ([the
 record](record.md), *Choices approved as built*, 18).
+
+## As built
+
+Built on 2026-12-23, as proposed above and ruled ([the record](record.md), *Landing*).
+
+- **The truth host** writes each validation score document in canonical JSON under its
+  content hash, which is then the hash the sweep table's row and the freeze name. The
+  table and the documents are items of the point's `frozen` crossing, so a truth host
+  started again has them, and of its `result` crossing, for a scored entry and for a point
+  not run at `test`. A point not run at `val` has no freeze and keeps nothing.
+- **`tbh job collect`** stages them with the entry's other files. Nothing in it changed:
+  it stages every item of a result.
+- **`tbh land`** takes no `--rerun`. It reads the plan the entry names, takes the re-run
+  declaration from it, fetches the table and the documents from staging, makes the checks
+  listed under *Landing*, and writes each under `record/_chosen_on/<sha256>.json`.
+- **`tbh record check`** asks the same of every landed entry of this harness, and that the
+  plan it names is in `plans/` with the hash the entry states.
+- **Format 1 did not change,** and neither did a step's manifest: the freeze named the
+  hashes already.
+
+Four things the build chose that the approved text did not state are listed for the owner
+in [the record](record.md), *Choices approved as built*, 19 to 22: that a row's value is
+checked against the score document it names; the 64 hex characters of a kept file's name;
+that a plan's listed values are compared with the table's written forms, with no adapter
+declaration; and how a result's entry of a plan is found.

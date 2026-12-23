@@ -152,7 +152,7 @@ every hash.
 |---|---|---|---|
 | `to-method` | The chosen settings | reads | writes |
 | `from-method` | Prediction files, step manifests, environment locks | writes | reads |
-| `results` | Freezes, sweep tables, proposed entries | no access | writes |
+| `results` | Freezes, sweep tables, validation score documents, proposed entries | no access | writes |
 
 Two things from truth reach a method host: the chosen settings, which are values the plan
 itself listed, and nothing else in this scenario. Where only the cut is chosen, nothing
@@ -234,15 +234,23 @@ holds the freeze under `record/_freezes/`, in a commit that has been pushed. `tb
 
 ```
 tbh job collect --description <file> --store <location> --out <folder>
-tbh land --root . --entry <folder>/entries/<entry>.json --staging <folder>/staging \
-    --rerun not-declared
+tbh land --root . --entry <folder>/entries/<entry>.json --staging <folder>/staging
 ```
 
 `tbh job collect` fetches every proposed entry the truth host has kept, with its prediction
-files and the lock of every environment its steps ran in, each checked against its content
-hash. It prints the `tbh land` line of each and lands nothing itself. Landing is then as
-[the record](record.md) describes: the entry is checked, its files are hashed again, and it
-is written into `record/` for a pull request.
+files, the lock of every environment its steps ran in, and what its freeze names of its
+choice, the sweep table and the validation score documents, each checked against its
+content hash. It prints the `tbh land` line of each and lands nothing itself. Landing is
+then as [the record](record.md) describes: the entry is checked, its files are hashed
+again, the plan it names is read for the re-run declaration and for the rule of the choice,
+which is applied again to the sweep table, and the entry is written into `record/` for a
+pull request, with the table and the score documents under `record/_chosen_on/`.
+
+The truth host writes each validation score document in canonical JSON, so that the file's
+hash is the hash the sweep table and the freeze name it by. The table and the documents
+cross with the freeze, so a truth host that is started again after the freeze has them,
+and they are items of the point's result with the entry. The validation predictions stay
+in the transfer store and reach neither the staging folder nor the record.
 
 ## Choices approved as built
 
@@ -326,7 +334,8 @@ Ruled on 2026-12-23, on two things the split-folder rule had left open:
     point's state, and the state may sit in the other split folder. Occupancy and
     supersession stay within the entry's own split folder; landing reads the point's
     state only to ask the plan whether it declares the re-run. Confirmed as proposed, and
-    built with keeping what a freeze names (*What is not built yet*).
+    built the same day with keeping what a freeze names ([the record](record.md),
+    *Landing*).
 
 ## An entry that chooses only its cut
 
@@ -387,11 +396,10 @@ read.
 - Files an adapter declares to be fetched before it runs.
 - A share of the corpus, for a study of the amount of data.
 - Root-cause ranking, whose method reads case folders that an export step builds.
-- Keeping what a freeze names. The sweep table stays in the transfer store's results
-  area, the validation predictions in its from-method area, and the validation score
-  documents on the truth host's disk; none reaches the record. The owner approved on
-  2026-12-22 [how the sweep table and the score documents are kept](validation-artefacts.md),
-  and ruled with it that landing reads the plan an entry names; neither is built yet.
+- Keeping the validation predictions a freeze names. They stay in the transfer store's
+  from-method area and are not kept, by the owner's ruling of 2026-12-22. The sweep table
+  and the validation score documents are kept since 2026-12-23
+  ([what a freeze names](validation-artefacts.md)).
 
 ## Checking the chain
 

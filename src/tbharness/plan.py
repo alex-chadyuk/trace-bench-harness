@@ -55,7 +55,7 @@ from . import select as selection
 from .bench import pins
 from .corpus import Corpus
 from .errors import Refusal
-from .record import declared, store
+from .record import chains, declared
 
 PLANS = "plans"
 FIELDS = (
@@ -493,8 +493,8 @@ def _landed(root, coordinates, digest):
     `val` holds only a point that stopped before a freeze could be written."""
     validation = coords.Coordinates(**{**coordinates.as_document(), "split": "val"})
     return {
-        "test": store.current(root, coordinates, digest),
-        "val": store.current(root, validation, digest),
+        "test": chains.current(root, coordinates, digest),
+        "val": chains.current(root, validation, digest),
     }
 
 
@@ -651,7 +651,7 @@ def resolve(root, plan):
             if label == RERUN and landed["test"] is not None and landed["val"] is not None:
                 validation = coords.Coordinates(**{**coordinates.as_document(), "split": "val"})
                 reason += tried_before(
-                    root, plan, landed["test"], store.ordered(root, validation, digest)
+                    root, plan, landed["test"], chains.ordered(root, validation, digest)
                 )
             points.append(
                 Point(

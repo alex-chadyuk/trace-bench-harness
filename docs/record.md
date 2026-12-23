@@ -90,7 +90,7 @@ fails if it changes.
 ## Landing
 
 ```
-tbh land --root . --entry <proposed entry.json> --staging <folder store> --rerun not-declared
+tbh land --root . --entry <proposed entry.json> --staging <folder store>
 tbh record check --root .
 ```
 
@@ -105,6 +105,11 @@ into the entry, and then writes the entry into the record. It refuses, naming th
 - a step that states neither the replica that ran it nor that it ran off the cloud;
 - a step whose environment lock is not staged with the result;
 - a method step and a truth-reading step of one corpus on one host;
+- a plan the entry names that the checkout does not hold, or holds with other content, or
+  that has no entry the result was run under;
+- a sweep table or a validation score document the freeze names that is not staged, is not
+  the content it is named by, or is not written in canonical JSON;
+- a choice that the plan's rule, applied again to that sweep table, does not give;
 - a second current entry at occupied coordinates, or a second successor of one entry;
 - a re-run at occupied coordinates that the plan does not declare;
 - a private identifier anywhere in the entry.
@@ -112,6 +117,31 @@ into the entry, and then writes the entry into the record. It refuses, naming th
 A step names the environment it ran in by the content hash of that environment's lock. The
 host that built the environment is gone by the time its result lands, so the lock travels
 with the result and landing keeps it under `record/_env/`.
+
+**Landing reads the plan an entry names.** An entry of this harness states its plan by path
+and content hash, and landing reads that file from the checkout's `plans/`. It takes two
+things from it, and nobody states either to it. One is whether a re-run is declared: where
+the entry's own split folder holds a current entry, the plan's entry for this result has to
+declare the re-run of the point's state, by its hash or by its adapter version. The state
+may sit in the other split folder, and it is read for that one question; occupancy and
+supersession stay within the entry's own folder. The other is the rule of the choice. A
+plan that a landed entry names is not edited afterwards: an edited one is no longer the
+file the entry names, and `tbh record check` says so. An imported entry names no plan, so
+none is read and it cannot be a re-run; its format has no successor to name.
+
+**What a freeze names of its choice is kept.** The freeze of a result names the sweep table
+its choice was made on and the validation score documents the table's rows name, each by
+content hash. They travel with the result, and landing keeps them under
+`record/_chosen_on/<sha256>.json`, so that the record alone shows the choice. Before it
+does, it asks that the table's rows name exactly the validation predictions and the score
+documents the freeze lists; that a row's value is the plan's metric read from the score
+document the row names; that the rows are the plan's candidates, each at each value of its
+cut, once; and that the row the plan's rule picks holds the chosen settings and the cut
+the freeze states. A value the plan lists is compared with the written form the table
+holds, so no adapter declaration is needed and an entry stays checkable when its adapter
+has moved to a later version. The validation predictions are not kept. A point not run at
+`test` has a freeze and keeps what it names; a point not run at `val` has none.
+`tbh record check` asks all of this again of every landed entry, from the record.
 
 Overrunning a planned budget is not a fault: the entry records the planned budget (or
 "no budget stated") and the actual spend.
@@ -152,7 +182,8 @@ ninth on 2026-12-22.
 9. **`--rerun declared | not-declared` is stated by the caller.** `tbh land` keeps it,
    `tbh job collect` prints it from the description's label, and landing does not read
    the plan. Approved on 2026-12-18 as the standing arrangement, and **reversed in full
-   by the owner on 2026-12-22** (17, below).
+   by the owner on 2026-12-22** (17, below). `tbh land` takes no such word since
+   2026-12-23.
 10. **`tbh record check`,** which the plan did not ask for.
 
 On a validation read's entry, which the PRD and the plan left open, the owner ruled the
@@ -201,15 +232,31 @@ Confirmed on 2026-12-23, where 17 meets 12:
     it declares a re-run of the point, and for that one question it reads the point's
     state as the plan does.
 
-**None of 16 to 18 is built yet.** Until the pull request that builds them, `tbh land`
-takes `--rerun` from its caller as described under *Landing*, and nothing is written under
-`record/_chosen_on/`.
+**16 to 18 were built on 2026-12-23** (*Landing*, above). The build made four choices the
+approved text did not state, and they are the owner's to rule on:
+
+19. **A row's value is checked against the score document it names:** the plan's metric,
+    read from the kept document, has to be the number the sweep table states. The approved
+    form asked that the documents be kept; this is what keeping them lets landing ask.
+20. **A kept document is named by its whole content hash,** 64 hex characters, as the
+    plan's layout writes it (`record/_chosen_on/<sha256>.json`). An environment lock under
+    `record/_env/` is named by 16.
+21. **The plan's listed values are compared with the table's written forms,** not coerced
+    by the adapter's declared types. So the check needs no adapter declaration and is made
+    of every landed entry, where the check of declared settings leaves an entry of an
+    earlier adapter version alone.
+22. **Which of a plan's entries a result was run under** is found by its roster entry and
+    adapter version, its corpus, its grain and its fixed settings. A plan that holds none,
+    or more than one, is refused.
 
 ## Beside the entries
 
-Three folders of the record hold something other than entries. Each is append-only too.
+Four folders of the record hold something other than entries. Each is append-only too.
 
 - `record/_env/<hash>.txt`: environment locks, one per environment a landed step ran in.
+- `record/_chosen_on/<sha256>.json`: what a landed entry's freeze names of its choice, the
+  sweep table and the validation score documents, each in canonical JSON under its content
+  hash. Two entries whose freezes name a document of the same content share the file.
 - `record/_declared/<scenario>/<benchmark>/<rung>/<variant>/<grain>/<entry>/`: the
   benchmarking conditions declared for a roster entry in one block of a table. The
   declarations of one entry and block form a chain, each naming the one it replaces.

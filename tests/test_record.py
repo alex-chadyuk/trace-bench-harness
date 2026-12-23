@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from fixture_entries import CONDITIONS, COORDINATES, format_0, format_1
+from fixture_entries import CONDITIONS, COORDINATES, format_0, format_1, plant
 
 from tbharness import canon, cli, conditions, coords
 from tbharness.record import store
@@ -35,7 +35,10 @@ def staging(tmp_path):
 
 
 def _plant(root, document):
-    """Write an entry into the record directly, as a faulty change to the repository would."""
+    """Write an entry into the record directly, as a faulty change to the repository would,
+    with the plan it names and what its freeze names of its choice, so that the one fault a
+    test plants is the one found."""
+    plant(root, document)
     data = canon.canonical(document)
     stamp = "v0" if document.get("format") == 0 else "20261201T102100Z"
     folder = root / coords.split_folder(POINT, DIGEST)
@@ -134,7 +137,7 @@ def test_conditions_json_must_hold_the_entrys_conditions(root, staging):
 def test_a_record_with_an_earlier_format_is_read_and_its_files_are_untouched(root, staging):
     """Scenario 35: with entries of an earlier format in the record, every entry is read and
     no landed file changes."""
-    path, _ = store.land(root, format_0(), None, store.RERUN_NOT_DECLARED, NOW)
+    path, _ = store.land(root, format_0(), None, NOW)
     before = (root / path).read_bytes()
     assert store.problems(root) == []
     entry = store.current(root, POINT, DIGEST)
@@ -164,9 +167,10 @@ def repository(root, staging):
     _git(root, "init", "--quiet")
     _git(root, "config", "user.email", "test@example.org")
     _git(root, "config", "user.name", "test")
-    store.land(root, format_0(), None, store.RERUN_NOT_DECLARED, NOW)
+    store.land(root, format_0(), None, NOW)
     document, staging_store = format_1(staging, coordinates={**COORDINATES, "seed": 1})
-    store.land(root, document, staging_store, store.RERUN_NOT_DECLARED, NOW)
+    plant(root, document, kept=False)
+    store.land(root, document, staging_store, NOW)
     for number in (0, 1, 2):
         (root / f"schema-{number}.json").write_text(f'{{"format": {number}}}\n')
     _git(root, "add", "--all")
@@ -180,7 +184,8 @@ SCHEMAS = {0: ["schema-0.json"], 1: ["schema-1.json"], 2: ["schema-2.json"]}
 def test_adding_an_entry_is_not_an_edit(repository, staging):
     root, base = repository
     document, staging_store = format_1(staging, coordinates={**COORDINATES, "seed": 2})
-    store.land(root, document, staging_store, store.RERUN_NOT_DECLARED, NOW)
+    plant(root, document, kept=False)
+    store.land(root, document, staging_store, NOW)
     _git(root, "add", "--all")
     assert store.edited_since(root, base) == []
     _git(root, "commit", "--quiet", "--message", "one more")
@@ -224,7 +229,7 @@ def test_a_schema_may_change_until_its_formats_first_entry_lands(root):
     _git(root, "commit", "--quiet", "--message", "base, with no entry")
     base = _git(root, "rev-parse", "HEAD")
     (root / "schema-0.json").write_text('{"format": 0, "changed": true}\n')
-    store.land(root, format_0(), None, store.RERUN_NOT_DECLARED, NOW)  # lands in the same change
+    store.land(root, format_0(), None, NOW)  # lands in the same change
     assert store.changed_schemas_since(root, base, SCHEMAS) == []
 
 

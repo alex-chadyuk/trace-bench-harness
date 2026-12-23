@@ -17,11 +17,17 @@ store. It carries out its steps in the order the description lists them (`descri
     truth host    wait          for what a method host sent on; fetch it, checking every hash
                   fetch-truth   mark the host, then fetch (`corpus.fetch`, the truth door)
                   score-validation   cut each candidate's scores at each value of the plan's
-                                list and score each, in the scoring environment
+                                list and score each, in the scoring environment; write the
+                                sweep table, and each score document in canonical JSON
                   freeze        apply the plan's rule; write the chosen settings and the
                                 freeze; publish the chosen settings to the method host
                   score-test    cut at the frozen value, read from the freeze; score; write
                                 the proposed entry. Refused before the freeze is written
+
+What a freeze names of its choice is kept with the result (owner's ruling, 2026-12-22):
+the sweep table and the validation score documents are items of the point's `frozen`
+crossing, so that a truth host started again has them, and of its `result` crossing, from
+which `collect` stages them for landing. The validation predictions are not kept.
 
 Every step that is not a method process leaves a manifest too, and the manifests of one point
 form the chain an entry carries. A file one step wrote and another reads is hashed again where
@@ -90,6 +96,8 @@ UNSCORED_FILE = "VALIDATION-UNSCORED.json"  # a truth host's note: validation wa
 NOT_RUN_SAID_FILE = "NOT-RUN-SAID.txt"  # what the failed process last said; never sent on
 NOT_RUN_STEP = "not-run"
 SENDS_FILE = "sends.json"
+SWEEP_TABLE_FILE = "sweep-table.json"
+SCORES = "scores"  # the validation score documents, each named by its content hash
 COMPLETE, WAITING = "complete", "waiting for another host"
 BUILT_IN_REPOSITORY = "built-in"
 GIB = 1024**3
@@ -815,6 +823,26 @@ class _Run:
                 raise
             raise _Unscorable(why, fault) from fault
 
+    @staticmethod
+    def _score_file(folder, content_hash):
+        """Where a validation score document sits in a folder, by its content hash."""
+        return folder / SCORES / f"{content_hash.removeprefix(canon.PREFIX)}.json"
+
+    def _chosen_on(self, folder, chosen_on):
+        """What a freeze names of its choice, as files of `folder` checked against the
+        hashes it names them by: `[(what, name in a crossing, path), ...]`, the sweep table
+        and each validation score document. The validation predictions are not kept."""
+        if chosen_on["sweep_table"] is None:
+            return []
+        table = folder / SWEEP_TABLE_FILE
+        canon.read_verified(table, chosen_on["sweep_table"])
+        found = [("sweep-table", SWEEP_TABLE_FILE, table)]
+        for score in chosen_on["scores"]:
+            path = self._score_file(folder, score)
+            canon.read_verified(path, score)
+            found.append(("validation-score", f"{SCORES}/{path.name}", path))
+        return found
+
     def _score_validation(self, step):
         name, point = step["point"], self.points[step["point"]]
         folder = self._fresh(self.folder(name, step["name"]))
@@ -855,6 +883,9 @@ class _Run:
                         ),
                     )
                 scored_file = work / "predictions" / self.scenario.file_of(select["object"])
+                # the score document, in canonical JSON, so that the file's hash is the
+                # hash the sweep table and the freeze name it by
+                kept = _write(self._score_file(folder, canon.hash_of(scored_once)), scored_once)
                 rows.append(
                     {
                         "settings": candidate["settings"],
@@ -862,7 +893,7 @@ class _Run:
                         "value": self.scenario.metric(scored_once["output"], select["metric"]),
                         "prediction": canon.file_hash(scored_file)[0],
                         "validation": item["hash"],
-                        "score": canon.hash_of(scored_once),
+                        "score": canon.file_hash(kept)[0],
                     }
                 )
         table = {
@@ -871,7 +902,7 @@ class _Run:
             "metric": select["metric"],
             "rows": rows,
         }
-        table_file = _write(folder / "sweep-table.json", table)
+        table_file = _write(folder / SWEEP_TABLE_FILE, table)
         environment, lock = self.lock(self.host.bench.lock(self.pin.scored_in(self.scenario.NAME)))
         shutil.copyfile(lock, folder / "lock.txt")
         _write(
@@ -905,7 +936,7 @@ class _Run:
                 raise JobRefused(f"{name}: validation has not been scored on this host")
             folder = self._fresh(self.folder(name, step["name"]))
             started, clock = self.host.now(), self.host.clock()
-            table_file = scored / "sweep-table.json"
+            table_file = scored / SWEEP_TABLE_FILE
             table = _read_json(table_file)
             listed = dict(point["sweep"])
             if point["cut"]:
@@ -957,7 +988,8 @@ class _Run:
             crossing = [
                 ("freeze", "freeze.json", freeze_file),
                 ("chosen-settings", "chosen-settings.json", settings_file),
-                ("sweep-table", "sweep-table.json", table_file),
+                # the sweep table and the validation score documents it names
+                *self._chosen_on(scored, frozen["chosen_on"]),
                 ("manifest", f"{describe.VAL_SCORE}/manifest.json", scored / "manifest.json"),
                 ("lock", f"{describe.VAL_SCORE}/lock.txt", scored / "lock.txt"),
                 ("manifest", f"{describe.FREEZE_STEP}/manifest.json", manifest_file),
@@ -1043,7 +1075,9 @@ class _Run:
 
     def _publish_result(self, name, entry, prediction_files):
         """Check a proposed entry as landing will, then keep it in the results area with its
-        prediction files and the lock of every environment its steps name."""
+        prediction files, the lock of every environment its steps name, and what its freeze
+        names of its choice: the sweep table and the validation score documents, from the
+        point's `frozen` crossing as this host fetched it."""
         staged = json.loads(canon.canonical(entry))
         for prediction in staged["predictions"].values():
             if "hash" in prediction:
@@ -1058,7 +1092,12 @@ class _Run:
                 raise JobRefused(f"{name}: no lock was received for environment {environment}")
             locks.append(self._locks[environment])
             items.append(rendezvous.item("lock", "lock.txt", self._locks[environment]))
-        for path in [folder / "entry.json", *prediction_files, *locks]:
+        chosen_on = []
+        if entry["freeze"] is not None:
+            chosen_on = self._chosen_on(self.folder(name, "frozen"), entry["freeze"]["chosen_on"])
+        items += [rendezvous.item(what, file_name, path) for what, file_name, path in chosen_on]
+        kept = [path for _, _, path in chosen_on]
+        for path in [folder / "entry.json", *prediction_files, *locks, *kept]:
             self.store.put(RESULTS, path)
         self.store.announce(RESULTS, self.key(f"{name}/{describe.RESULT}"), items)
 
@@ -1307,8 +1346,9 @@ def collect(document, location, staging, scratch):
     """Bring a run's results to where they are landed. Returns `(entries, freezes)`.
 
     `entries` maps each point to the proposed entry a truth host has kept, or None where no
-    result is in yet; its prediction files and environment locks are copied into the folder
-    store `staging` (`transfer.local.FolderStore`), each checked against its content hash.
+    result is in yet; its prediction files, its environment locks, and the sweep table and
+    validation score documents its freeze names are copied into the folder store `staging`
+    (`transfer.local.FolderStore`), each checked against its content hash.
     `freezes` maps each point whose plan requires a committed freeze to its freeze, once it
     is written: to be committed at `freeze.committed_path` before the point's test is read."""
     describe.check(document)
