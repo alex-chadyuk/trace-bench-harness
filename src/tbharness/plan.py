@@ -513,6 +513,58 @@ def _records_not_run(entry):
     )
 
 
+def declares(plan_entry, landed):
+    """Whether a plan's entry declares the re-run of a landed entry: by its content hash,
+    or by the adapter version it came from."""
+    return (
+        landed.hash in plan_entry.rerun_entries
+        or landed.versions["adapter_version"] in plan_entry.rerun_versions
+    )
+
+
+def _declared_under(root, entry, state):
+    """Whether the plan a landed entry names declares the re-run of `state`: the entry is
+    then what an attempt at that re-run left. A plan that is no longer in `plans/` as the
+    entry names it is asked nothing."""
+    named = entry.plan
+    if not isinstance(named, dict):
+        return False
+    try:
+        plan = load(root, Path(root) / named["path"])
+    except PlanRefused:
+        return False
+    return plan.hash == named["hash"] and any(
+        found.entry == state.coordinates.entry and declares(found, state) for found in plan.entries
+    )
+
+
+def tried_before(root, plan, state, at_validation):
+    """What the reason of a `rerun` label adds where the re-run was tried before and failed
+    at validation. `state` is the point's state and `at_validation` the entries of its
+    `val` folder, oldest first.
+
+    A declared re-run of a scored point that fails at validation lands a record at split
+    `val` and leaves the scored `test` entry the point's state, so the plan that named that
+    entry labels the point `rerun` again each time it is resolved. The records such
+    attempts left are those whose own plan declares the re-run of the state; a record of a
+    point not run that was there before the scored entry is none of them."""
+    if state.coordinates.split != "test":
+        return ""
+    this = {"path": plan.path, "hash": plan.hash}
+    attempts = [entry for entry in at_validation if _declared_under(root, entry, state)]
+    if not attempts:
+        return ""
+    last = attempts[-1]
+    why = sorted({score["not_run"] for score in last.scores.values() if "not_run" in score})
+    mine = sum(entry.plan == this for entry in attempts)
+    times = "once" if len(attempts) == 1 else f"{len(attempts)} times"
+    return (
+        f"; the re-run was tried {times} before and failed at validation ({mine} under this "
+        f"plan), last recorded in {last.file_name}: {'; '.join(why)}. The scored entry is "
+        "still the point's state, so the re-run is tried again"
+    )
+
+
 def _label(plan_entry, current):
     """A point's label, why, and what a re-run of it supersedes. A point's state is its
     current `test` entry where there is one and its current `val` entry otherwise. Each
@@ -524,7 +576,7 @@ def _label(plan_entry, current):
         return RUN, "nothing has landed at these coordinates", nothing
     version = landed.versions["adapter_version"]
     what = f"{landed.file_name} (adapter version {version})"
-    if landed.hash in plan_entry.rerun_entries or version in plan_entry.rerun_versions:
+    if declares(plan_entry, landed):
         supersedes = {
             split: None if entry is None else entry.hash for split, entry in current.items()
         }
@@ -594,7 +646,13 @@ def resolve(root, plan):
                         f"{current[1]['conditions_digest']}, and the plan names {digest} without "
                         "declaring that it replaces them (replaces_benchmarking_conditions)"
                     )
-            label, reason, supersedes = _label(plan_entry, _landed(root, coordinates, digest))
+            landed = _landed(root, coordinates, digest)
+            label, reason, supersedes = _label(plan_entry, landed)
+            if label == RERUN and landed["test"] is not None and landed["val"] is not None:
+                validation = coords.Coordinates(**{**coordinates.as_document(), "split": "val"})
+                reason += tried_before(
+                    root, plan, landed["test"], store.ordered(root, validation, digest)
+                )
             points.append(
                 Point(
                     plan_entry=plan_entry,

@@ -29,6 +29,7 @@ from fixture_corpus import CORPUS
 from tbharness import canon, cli, coords, describe, freeze, job, launch, manifest, scenarios
 from tbharness import plan as plans
 from tbharness.bench import call as bench_call
+from tbharness.commands import job as commands_job
 from tbharness.corpus.fetch import TruthRefused
 from tbharness.isolate import build
 from tbharness.isolate.docker import Exit
@@ -567,12 +568,18 @@ def test_a_points_state_is_its_test_entry_where_there_is_one_and_no_link_crosses
     assert [(p.label, p.supersedes) for p in one.resolution.points] == [
         (plans.RERUN, {"test": scored.hash, "val": held.hash})
     ]
+    # the record at `val` is older than the scored entry: no attempt at this re-run left it
+    assert one.resolution.points[0].reason.endswith("has landed and the plan declares the re-run")
     third, now_held = _failing_at_validation(one)
     assert third["supersedes"] == held.hash and now_held.hash != held.hash
     # the re-run failed at validation: the point's state is still its scored test entry
     assert _current(one, "test").hash == scored.hash and store.problems(one.root) == []
     resolved = plans.resolve(one.root, plans.load(one.root, one.plan_path))
     assert [p.label for p in resolved.points] == [plans.RERUN]
+    # one attempt at the re-run failed, and the older record is not counted as another
+    assert "; the re-run was tried once before and failed at validation (1 under this plan)" in (
+        resolved.points[0].reason
+    )
 
 
 def _failing_and_saying(runtime, said, status):
@@ -607,42 +614,145 @@ def _exec(one, monkeypatch, name, number, place):
 SAID = "Traceback (most recent call last):\nValueError: no column named parent\n"
 
 
-def test_a_failed_rerun_of_a_scored_point_as_it_shows_today(lab, monkeypatch, capsys):
-    """What a declared re-run of a scored point that fails at validation shows on
-    2026-12-23, before the owner's ruling of that day is built: nothing but the entry it
-    lands. `tbh job exec` ends `complete` with exit status 0 on both hosts; the method
-    host's report holds the reason and drops the method's last output; and `tbh plan
-    resolve`, asked again, gives the ordinary reason of a re-run, with no word of the
-    attempt that failed."""
+def test_a_failed_rerun_of_a_scored_point_shows_on_both_hosts_and_in_the_plan(
+    lab, monkeypatch, capsys
+):
+    """Owner's ruling, 2026-12-23. A declared re-run of a scored point that fails at
+    validation is tried again each time its plan is run, and the failure is made visible:
+    `tbh job exec` names the point last and ends with a status of its own, on both hosts;
+    the host that saw the process fail prints what it last said; and `tbh plan resolve`,
+    asked again, says that the re-run was tried before and failed. (Until then both hosts
+    ended `complete` with exit status 0, the report dropped the method's last output, and
+    the plan gave the ordinary reason of a re-run.)"""
     one = lab()
     one.describe()
-    assert all(r["ended"] == job.COMPLETE for r in one.run_both())
+    assert _exec(one, monkeypatch, "m", 1, METHOD_PLACE) == 0
+    assert _exec(one, monkeypatch, "s", 2, TRUTH_PLACE) == 0
+    # a run with nothing not run ends as it did
+    assert (
+        capsys.readouterr()
+        .out.rstrip()
+        .endswith(f"host 2 of {describe.run_id(one.document)}: complete")
+    )
+    entry, staging = one.entry()
+    assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)[1]
+    scored = _current(one, "test")
+
+    one.again("2026-12-04-again", plan_entry(rerun_entries=[scored.hash]))
+    (point,) = one.resolution.points
+    declared = f"{scored.file_name} (adapter version 1) has landed and the plan declares the re-run"
+    assert (point.label, point.reason) == (plans.RERUN, declared)
+    run, name = describe.run_id(one.document), point.name
+    m, _, _ = one.host("m")
+    _failing_and_saying(m.runtime, SAID, 3)
+    stays = (
+        f"    this was a declared re-run of {scored.hash}, which stays the point's state; the "
+        "same plan, run again, tries the re-run again"
+    )
+    for _ in range(2):  # a host that is started again says the same
+        assert _exec(one, monkeypatch, "m", 1, METHOD_PLACE) == commands_job.NOT_RUN_STATUS
+        assert capsys.readouterr().out.splitlines()[-6:] == [
+            f"not run: {name}, at split val: val-predict ended with exit status 3",
+            "    not run: val-predict ended with exit status 3 (floor/bigram/none/frozen):",
+            "    Traceback (most recent call last):",
+            "    ValueError: no column named parent",
+            stays,
+            f"host 1 of {run}: complete, with 1 point not run",
+        ]
+    assert len(m.runtime.ran) == 1
+    # the truth host records the point, and says so too; it was not sent the process's output
+    for _ in range(2):
+        assert _exec(one, monkeypatch, "s", 2, TRUTH_PLACE) == commands_job.NOT_RUN_STATUS
+        assert capsys.readouterr().out.splitlines()[-3:] == [
+            f"not run: {name}, at split val: val-predict ended with exit status 3",
+            stays,
+            f"host 2 of {run}: complete, with 1 point not run",
+        ]
+    report = one.run("s", 2, TRUTH_PLACE)
+    assert report["not_run"] == [
+        {
+            "point": name,
+            "split": "val",
+            "reason": "val-predict ended with exit status 3",
+            "scored_entry_stays": scored.hash,
+        }
+    ]
+
+    failed, staging = one.entry()
+    assert failed["coordinates"]["split"] == "val" and failed["supersedes"] is None
+    assert store.land(one.root, failed, staging, store.RERUN_DECLARED, NOW)[1]
+    first = _current(one, "val")
+    assert _current(one, "test").hash == scored.hash
+    # the same plan, resolved again: the re-run is tried again, and the plan says why
+    one.describe()
+    (point,) = one.resolution.points
+    assert (point.label, point.supersedes) == (
+        plans.RERUN,
+        {"test": scored.hash, "val": first.hash},
+    )
+    assert point.reason == (
+        f"{declared}; the re-run was tried once before and failed at validation (1 under "
+        f"this plan), last recorded in {first.file_name}: val-predict ended with exit status "
+        "3. The scored entry is still the point's state, so the re-run is tried again"
+    )
+    # it fails again, and a later plan that declares the same re-run is told of both
+    again, second = _failing_at_validation(one)
+    assert again["supersedes"] == first.hash
+    one.again("2026-12-05-third", plan_entry(rerun_entries=[scored.hash]))
+    (point,) = one.resolution.points
+    assert point.reason.startswith(
+        f"{declared}; the re-run was tried 2 times before and failed at validation (0 under "
+        f"this plan), last recorded in {second.file_name}: "
+    )
+
+
+def test_a_first_run_that_fails_is_named_last_too_and_is_no_rerun(lab, monkeypatch, capsys):
+    """Any point not run ends its host with the status of its own, not a re-run alone. A
+    test read that fails lands at split `test`."""
+    one = lab()
+    one.describe()
+    m, _, _ = one.host("m")
+    m.runtime.fail = _stopped_on("test")
+    assert _exec(one, monkeypatch, "m", 1, METHOD_PLACE) == commands_job.NOT_RUN_STATUS
+    (point,) = one.resolution.points
+    assert capsys.readouterr().out.splitlines()[-3:] == [
+        f"not run: {point.name}, at split test: test-read was stopped at its time cap",
+        "    not run: test-read was stopped at its time cap (floor/bigram/none/frozen)",
+        f"host 1 of {describe.run_id(one.document)}: complete, with 1 point not run",
+    ]
+    assert _exec(one, monkeypatch, "s", 2, TRUTH_PLACE) == commands_job.NOT_RUN_STATUS
+    assert capsys.readouterr().out.splitlines()[-2:] == [
+        f"not run: {point.name}, at split test: test-read was stopped at its time cap",
+        f"host 2 of {describe.run_id(one.document)}: complete, with 1 point not run",
+    ]
+
+
+def test_a_rerun_of_a_scored_point_that_fails_at_test_is_not_tried_again(lab):
+    """Only a failure at validation leaves the scored entry the point's state. A declared
+    re-run that fails at test lands a record of a point not run at split `test`, which
+    supersedes the scored entry and is the point's state from then on: the plan does not
+    name it, and labels the point `reuse`."""
+    one = lab()
+    one.describe()
+    one.run_both()
     entry, staging = one.entry()
     assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)[1]
     scored = _current(one, "test")
 
     one.again("2026-12-04-again", plan_entry(rerun_entries=[scored.hash]))
     m, _, _ = one.host("m")
-    _failing_and_saying(m.runtime, SAID, 3)
-    assert _exec(one, monkeypatch, "m", 1, METHOD_PLACE) == 0
-    printed = capsys.readouterr().out
-    assert "not run: val-predict ended with exit status 3" in printed
-    assert "no column named parent" not in printed
-    assert printed.rstrip().endswith(f"host 1 of {describe.run_id(one.document)}: complete")
-    assert _exec(one, monkeypatch, "s", 2, TRUTH_PLACE) == 0
-    printed = capsys.readouterr().out
-    assert "recorded as not run: val-predict ended with exit status 3" in printed
-    assert printed.rstrip().endswith(f"host 2 of {describe.run_id(one.document)}: complete")
-
+    m.runtime.fail = _stopped_on("test")
+    reports = one.run_both()
+    (point,) = one.resolution.points
+    # at split `test` the scored entry is superseded, so nothing is said to stay
+    assert reports[-1]["not_run"] == [
+        {"point": point.name, "split": "test", "reason": "test-read was stopped at its time cap"}
+    ]
     failed, staging = one.entry()
-    assert failed["coordinates"]["split"] == "val" and failed["supersedes"] is None
+    assert failed["coordinates"]["split"] == "test" and failed["supersedes"] == scored.hash
     assert store.land(one.root, failed, staging, store.RERUN_DECLARED, NOW)[1]
-    assert _current(one, "test").hash == scored.hash
     (point,) = plans.resolve(one.root, plans.load(one.root, one.plan_path)).points
-    assert (point.label, point.reason) == (
-        plans.RERUN,
-        f"{scored.file_name} (adapter version 1) has landed and the plan declares the re-run",
-    )
+    assert point.label == plans.REUSE and point.reason.endswith(plans.NOT_RUN_AND_NOT_RUN_AGAIN)
 
 
 def test_test_is_not_scored_before_its_freeze_is_written(lab):

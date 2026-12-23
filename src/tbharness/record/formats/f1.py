@@ -128,7 +128,7 @@ def _check_freeze(document, what):
         for item in step["read"]
         if item["role"] == CHOSEN_SETTINGS_ROLE
     ]
-    if not named and not _not_run(document):
+    if not named and not not_run(document):
         raise EntryRefused(
             f"{what}.steps: no step's manifest names the chosen settings it was given "
             f"(a read with role {CHOSEN_SETTINGS_ROLE!r}); the freeze is not linked to the test read"
@@ -166,7 +166,7 @@ def _check_cut_only(document, what):
             )
 
 
-def _not_run(document):
+def not_run(document):
     """Whether an entry records a point that was not run: it carries no score at all."""
     scores = document["scores"]
     return bool(scores) and all("not_run" in score for score in scores.values())
@@ -194,7 +194,7 @@ def _check_outputs(document, what):
             f"{what}.scores.{unscored[0]} says that it was not run, and "
             f"{what}.scores.{min(scored)} is scored: an entry is wholly scored or wholly not run"
         )
-    if _not_run(document):
+    if not_run(document):
         held = sorted(name for name, p in document["predictions"].items() if "hash" in p)
         if held:
             raise EntryRefused(

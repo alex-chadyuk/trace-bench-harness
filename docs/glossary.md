@@ -836,7 +836,9 @@ score is the reason, and no prediction file is held. A method process was stoppe
 failed; or the point chose *only its cut* and its validation could not be scored after its
 test read was made. The second is not run at split `val`: its entry states the test read as a
 step and when that read started, and the unscored test prediction is not kept. An entry this
-harness ran is wholly scored or wholly not run.
+harness ran is wholly scored or wholly not run. A host whose part of a run holds such a point
+names it in the last lines of `tbh job exec`, with what the failed process last said where
+that host ran it, and ends with exit status 3.
 
 **num_sequences** (earlier harness). How many sequences of a split a read uses; 0 is the whole
 split. From the second rung up the earlier harness read 10,000 (request) or 5,000 (session) on

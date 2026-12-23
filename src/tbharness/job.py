@@ -29,7 +29,9 @@ it is read, and refused on a mismatch, naming it (acceptance scenario 34).
 
 A method process that is stopped at a cap, or fails, leaves no result. The point is then
 recorded as "not run", with the reason, by the truth host, and its remaining steps are skipped
-on both hosts.
+on both hosts. A host's report names every point of its part that is not run (`not_run`),
+on the host that saw the process fail with the process's last output, and `tbh job exec`
+then ends with a status of its own, so that a failure does not read as a clean end.
 
 Where only the cut is chosen, the method host reads test before the truth host has scored
 validation. If validation then cannot be scored (its prediction is not in the scorer's input
@@ -85,6 +87,7 @@ from .transfer.rendezvous import FROM_METHOD, RESULTS, TO_METHOD
 HARNESS = manifest.HARNESS
 NOT_RUN_FILE = "NOT-RUN.json"
 UNSCORED_FILE = "VALIDATION-UNSCORED.json"  # a truth host's note: validation was not scorable
+NOT_RUN_SAID_FILE = "NOT-RUN-SAID.txt"  # what the failed process last said; never sent on
 NOT_RUN_STEP = "not-run"
 SENDS_FILE = "sends.json"
 COMPLETE, WAITING = "complete", "waiting for another host"
@@ -452,6 +455,9 @@ class _Run:
                 self.base / name / NOT_RUN_FILE,
                 {"step": step["name"], "reason": failure.reason, "started": failure.started},
             )
+            # the process's last output stays on this host, for its report; only the
+            # reason, in fixed words, is sent on and reaches an entry
+            _write(self.base / name / NOT_RUN_SAID_FILE, str(failure).encode("utf-8"))
             return f"not run: {failure.reason}"
         _, lock = self.lock(built.lock)
         sends = [("manifest", "manifest.json", folder / "launch" / "manifest.json")]
@@ -1201,6 +1207,57 @@ class _Run:
         failed = {key: unscored[key] for key in ("step", "reason", "started")}
         return self._publish_not_run(name, "val", failed, steps, None, test_read_started, received)
 
+    # --- what the host reports as not run ---------------------------------------------------
+
+    def _split_of(self, point, name):
+        """The split a method step of the description reads, whichever host has the step."""
+        for part in self.document["hosts"]:
+            for step in part["steps"]:
+                if step.get("point") == point and step.get("name") == name:
+                    return step.get("split")
+        return None
+
+    def _kept_entry(self, point):
+        """The proposed entry a truth host kept for a point, or None where none is in."""
+        items = self.announced(RESULTS, f"{point}/{describe.RESULT}")
+        for item in items or []:
+            if item["what"] == "entry":
+                kept = self.folder(point, "kept-result") / "entry.json"
+                return _read_json(self.store.fetch(RESULTS, item, kept))
+        return None
+
+    def points_not_run(self):
+        """Every point of this host's part that is recorded as not run: `[{point, split,
+        reason}, ...]`, read from what the run has kept, so that a host started again says
+        the same. `split` is where the point's record lands. A method host that saw the
+        process fail adds what it last said (`said`). Where the record lands at `val`
+        beside a scored entry that a declared re-run was to supersede, that entry stays
+        the point's state and is named (`scored_entry_stays`): the same plan, run again,
+        tries the re-run again."""
+        found = []
+        for name in sorted({step["point"] for step in self.part["steps"] if "point" in step}):
+            if self.side == describe.METHOD:
+                failed = self.not_run(name)
+                if not failed:
+                    continue
+                split = self._split_of(name, failed["step"])
+                item = {"point": name, "split": split, "reason": failed["reason"]}
+                said = self.base / name / NOT_RUN_SAID_FILE
+                if said.is_file():
+                    item["said"] = said.read_text(encoding="utf-8")
+            else:
+                entry = self._kept_entry(name)
+                if entry is None or not f1.not_run(entry):
+                    continue
+                split = entry["coordinates"]["split"]
+                reasons = sorted({score["not_run"] for score in entry["scores"].values()})
+                item = {"point": name, "split": split, "reason": "; ".join(reasons)}
+            scored = self.points[name]["supersedes"]["test"]
+            if split == "val" and scored is not None:
+                item["scored_entry_stays"] = scored
+            found.append(item)
+        return found
+
     # --- the host's steps, in order ---------------------------------------------------------
 
     def step(self, step):
@@ -1226,9 +1283,10 @@ class _Run:
 
 def run(document, number, location, where, work, cache, host):
     """Carry out host `number`'s steps of a described run. Returns a report: what each step
-    did, and whether the host is done or ended at a wait. A refusal stops the host and is
-    raised; a method process that left no result does not: its point is recorded as not run
-    and the others go on."""
+    did, whether the host is done or ended at a wait, and every point of its part that is
+    recorded as not run (`points_not_run`). A refusal stops the host and is raised; a
+    method process that left no result does not: its point is recorded as not run and the
+    others go on."""
     carrying = _Run(document, number, location, where, work, cache, host)
     report = {"run": carrying.run, "host": number, "side": carrying.side, "steps": []}
     for step in carrying.part["steps"]:
@@ -1237,9 +1295,11 @@ def run(document, number, location, where, work, cache, host):
         except rendezvous.WaitEnded as ended:
             report["steps"].append({"step": step["step"], "outcome": f"ended: {ended}"})
             report["ended"] = WAITING
+            report["not_run"] = carrying.points_not_run()
             return report
         report["steps"].append({"step": step["step"], "outcome": outcome})
     report["ended"] = COMPLETE
+    report["not_run"] = carrying.points_not_run()
     return report
 
 
