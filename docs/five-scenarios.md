@@ -28,6 +28,15 @@ and block. With five scenarios each of those arms has one set per block in each 
 
 The five counts of landed files add up to the 6,395 landed score files of the tag.
 
+**Lab code in the scoring programs (owner's ruling, 2026-12-23).** Two kinds of score
+have no scoring function of their own in the benchmark: a per-sequence score, and the
+run-averaged score of a root-cause method that ranks a case several times (RCD and
+CausalRCA). The owner accepted them as built: they stay lab code in the scoring programs,
+run in the scoring environment on the benchmark's primitives, and each score names the
+call that produced it. The alternative, moving both into the benchmark at its next
+release, is not taken. The PRD's sentence on reimplemented metrics has no words for the
+two yet; they are proposed to the owner and not applied.
+
 **The names are the owner's** (2026-12-07). The proposal's were `structure-type` and
 `rootcause-graph` for the first and the last; `structure-population` says that the truth is
 one graph for the whole corpus, and `rootcause-servicegraph` says which graph. The scored

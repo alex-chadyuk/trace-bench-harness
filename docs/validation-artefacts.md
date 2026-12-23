@@ -123,5 +123,11 @@ with these answers.
 4. **The validation predictions are not kept.** So there is no receipt for one, and
    format 1 does not change.
 5. **The PRD and the plan.** The owner asked for the sentences as current sentence and
-   replacement, and approves them before either file is edited. They are proposed in the
-   pull request that records this ruling.
+   replacement, and approves them before either file is edited. They were proposed in the
+   pull request that recorded this ruling, and the owner applied all seven as proposed
+   (found in both files on 2026-12-23).
+
+On 2026-12-23 the owner also confirmed how point 1 meets the rule that landing checks only
+an entry's own split folder: occupancy and supersession stay within that folder, and
+landing reads the point's state only to ask the plan whether it declares the re-run ([the
+record](record.md), *Choices approved as built*, 18).

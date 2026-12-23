@@ -653,7 +653,7 @@ files in the staging store and refuses a private identifier; `not-imported.json`
 | `table parity of root cause` | a number or a file of the earlier root-cause tables that the entries and the reference records do not give back. A row there is one pooled table over the cases of a rung's corpora: it is made again from the scores the entries of its seeds carry, or, for a row that is no run of an arm, from the reference records of its seeds' corpora at the context length of the arm the earlier report read it beside, by the scoring program's pooling calls in the scoring environment, and compared bit for bit; a per-trace row's whole-number counts are the sums over its seeds' rows; its pooled table must be a file of the table's folder, by content, and every pooled file of a folder must be given back so; and every file the table's record names must have the hash it states. A row is matched to entries by what it states. A group of entries that no table reads is reported, not counted ([root cause](import-root-cause.md), *The check of the earlier root-cause tables*) |
 | `reference rows` | a row of a carried per-trace score that is no reading of its arm, no broadcast row and no reference row the import's table names; a reference row a score file of its scenario does not hold; a row of another mode or reading than the table gives it; two copies of a row on one corpus that differ at one context length, or at two in a field that does not follow the window; a broadcast row whose ranking is not the case-level prediction of the roster entry it names; a reference record its reader refuses or a second writing does not reproduce ([reference records](reference-records.md)) |
 | `reference re-scoring` | a row of a per-trace or a service-graph reference record that, computed again by the scoring program from the corpus's truth, does not come back as recorded, byte for byte in canonical form. A per-trace row is computed on the selection of a held ranking at its context length, and a broadcast row from the case-level ranking it names ([reference records](reference-records.md), *Computed again from truth*) |
-| `reference rows not computed again` | a row of such a record that nothing computed on this host: the corpus's truth is not held, no per-trace ranking is held to take the selection from, or a broadcast row's case-level ranking is not held. Like `re-runs`, it is counted so that the dry run passes only on a host that computes every recorded row |
+| `reference rows not computed again` | a row of such a record **at rung xs** that nothing computed on this host: the corpus's truth is not held, no per-trace ranking is held to take the selection from, or a broadcast row's case-level ranking is not held. Computing the rows of rung xs again is the test, so the dry run passes only on a host that computes every one of them. A row of rung s, m, l or xl that nothing computed is trusted by extrapolation: it is reported, by rung, and not counted (owner's ruling, 2026-12-23) |
 | `re-scoring` | a held prediction file that, scored again by the benchmark's scorer in the scoring environment, does not give its landed score exactly. A per-trace ranking gives back the rows of its arm's readings, and those are compared with the same rows of its landed score file, but for the rows the entry lists as taken out; a service graph gives back each case's numbers and their mean at the cut |
 | `inventory` | a prediction file that a tracked manifest of the earlier harness names and that is not in the staging store under the hash the manifest states, or a held file that is not the content its manifest names |
 | `re-runs` | a prediction file of a read that was made again which this dry run did not show to be the landed result's: scored again here it gives the landed score exactly, and its entry's ranking, cut at the imported cut, is its prediction |
@@ -672,6 +672,19 @@ per trace also the trace labels (`labels/sequence-labels.parquet`) and the reque
 service view with its alphabet (`graphs/views/service.json`, `graphs/alphabet.json`). So
 the dry run is run on a host that holds truth and has built the scoring environment each
 scenario is scored in. A score is compared as it is written, so an integer is not a float.
+
+`re-scoring` counts among the files it scored, and `reference re-scoring` among the rows it
+computed, so neither says anything of a rung whose truth the host does not hold. The dry
+run reports both, by rung and beside the checks: the held prediction files that were not
+scored again here, and the reference rows of rungs other than xs that nothing computed
+here. **A dry run that passes on a host holding the truth of rungs xs and s is enough to
+propose entries** (owner's ruling, 2026-12-23): scoring the prediction files of rungs m, l
+and xl again is trusted by extrapolation and is not required first, and where a host does
+score them, `re-scoring` says what it found. The dry run does not know which rungs' truth
+its host holds. What makes it need rungs xs and s is `re-runs`, whose 40 files are the
+start-view floors' at those two rungs, and `reference rows not computed again`, which
+needs the per-trace truth of rung xs. A run meant as that rehearsal is therefore read
+for the `of` of `re-scoring` too, which says how many files it scored again.
 
 The import sets each roster entry's first benchmarking conditions: the conditions of its
 imported main results, one declaration per entry and block of a table (a rung, a variant and
@@ -870,6 +883,22 @@ ruled that day), and:
 - The dry run names nothing as not run yet. It does not pass: those 242 rows, and
   `re-runs` 40 of 40 for want of structure truth.
 
+**The whole import on the laptop, 2026-12-23, under the ruling on the rungs.** The same
+folders, on the branch that builds the owner's ruling of that day: the reference rows of
+rung xs are the test, and a row of another rung that nothing computed is reported. Every
+other count is unchanged, and:
+
+- `reference re-scoring` 0 of 184, as before.
+- `reference rows not computed again` 0 of 174 (it was 242 of 426): the 174 are the rows
+  of rung xs, 169 per trace and 5 of the service graph, and every one was computed.
+- Reported, not counted: 242 reference rows of the other rungs that nothing computed
+  here, s 117, m 65, l 30 and xl 30.
+- Reported, not counted: 3,620 held prediction files that were not scored again here, xs
+  850, s 915, m 645, l 605 and xl 605. With the 644 that were, that is 4,264 files:
+  2,196 of rungs xs and s, 828 of m, 620 of l and 620 of xl.
+- It does not pass, for one count: `re-runs` 40 of 40, the start-view floors' files of
+  rungs xs and s, for want of structure truth.
+
 ## Choices approved as built
 
 Two pull requests of the import each ended with a list of choices the build had made and
@@ -1029,6 +1058,26 @@ the reference records):
     tables. They stay reported under that reading's own heading, and are in no entry and
     no reference record.
 
+The owner ruled on 2026-12-23 on the list of the pull request that computed the
+reference rows again from truth, and on when entries may be proposed:
+
+25. Two checks stand in place of the line the dry run named as not run yet, `reference
+    re-scoring` and `reference rows not computed again`, under those names, with the two
+    scoring calls `reference_rows_trace` and `score_topology`. Accepted as written.
+26. What the second check counts was changed. Computing the reference rows of rung xs
+    again is test enough, and the rows of the other rungs are trusted by extrapolation: a
+    row of rung s, m, l or xl that a host cannot compute is reported and not counted
+    against the dry run's pass. A row of rung xs that is not computed, and any computed
+    row that differs at any rung, still keeps the dry run from passing. Built that day.
+27. The selection a per-trace reference row is computed on is taken from the first, in
+    order of path, of the score files a record's rows were read from at that context
+    length for which the import holds a ranking. Accepted as written.
+28. A dry run that passes on a host holding the truth of rungs xs and s is enough to
+    propose entries. Scoring the prediction files of rungs m, l and xl again is trusted
+    by extrapolation and is not required first; where a host does score them, what it
+    finds is reported. (That the dry run reports, by rung, the held files it did not
+    score again is the build's own addition, so that a pass says what it trusted.)
+
 ## Not built yet
 
 The five scenarios the owner ruled on 2026-12-06 in place of two are named since
@@ -1042,7 +1091,7 @@ records](reference-records.md)): the dry run writes them and makes the earlier t
 rows that are no run of an arm again from them. Since 2026-12-22 a recorded reference row
 is computed again from truth where it is held, and the dry run names nothing as not run
 yet. What is left is not a thing to build but a host to run on: the laptop holds no
-structure truth and per-trace truth for one rung, so `re-runs` and `reference rows not
-computed again` count there. No entry and no reference record is proposed, and nothing is
-written under `record/`, before every check passes on a host that holds every file and
-the truth of every rung.
+structure truth, so `re-runs` counts there. No entry and no reference record is proposed,
+and nothing is written under `record/`, before the dry run passes on a host that holds
+every file and the truth of rungs xs and s (owner's ruling, 2026-12-23; until then the
+bar was the truth of every rung).
