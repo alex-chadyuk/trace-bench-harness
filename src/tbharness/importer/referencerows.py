@@ -50,11 +50,14 @@ recorded, byte for byte in canonical form:
 - the deployment topology's row of a service graph is computed from truth alone.
 
 The check `reference re-scoring` counts the rows that do not come back as recorded, of the
-rows computed. The check `reference rows not computed again` counts the rows of those two
-kinds of record that nothing computed here: no truth held, no ranking held to take the
-selection from, or no case-level ranking held for a broadcast row. The `random` block of a
-case-level record is in neither count: every case-level ranking, scored again, gives it
-back with its own numbers, and `re-scoring` compares it.
+rows computed, at any rung. The check `reference rows not computed again` counts the rows
+of those two kinds of record at rung xs that nothing computed here: no truth held, no
+ranking held to take the selection from, or no case-level ranking held for a broadcast row.
+Computing the rows of rung xs again is the test; the rows of the other rungs are trusted by
+extrapolation, and one that nothing computed here is reported and not counted (owner's
+ruling, 2026-12-23). The `random` block of a case-level record is in neither count: every
+case-level ranking, scored again, gives it back with its own numbers, and `re-scoring`
+compares it.
 """
 
 from __future__ import annotations
@@ -85,6 +88,11 @@ OBJECT_OF = {targets.SCENARIOS[axis]: targets.OBJECTS[axis] for axis in targets.
 VALIDATION_SCENARIO = targets.SCENARIOS["graph"]  # whose validation scorings are read
 RESCORING = "reference re-scoring"
 NOT_COMPUTED = "reference rows not computed again"
+# The rungs whose recorded rows a host has to compute again before the dry run passes. A
+# row of any other rung that nothing computed here is reported under `TRUSTED` and is not
+# counted; a computed row that differs is counted at every rung.
+RECOMPUTED = ("xs",)
+TRUSTED = "reference rows of the other rungs, which nothing computed here"
 TRACE_CALL = "reference_rows_trace"  # the scoring program's call for rows on a selection
 # The call that computes a block from truth alone, by scenario and the table's mode.
 BLOCK_CALLS = {(targets.SCENARIOS["graph"], "topology"): "score_topology"}
@@ -476,21 +484,27 @@ def _held_files(written):
 
 
 def computed_again(records, table, readings, written, score):
-    """`(differing, compared, not computed, held)` over the reference records of the
-    per-trace scenario and of the service graph: each row at each context length it is held
-    at is computed again where it can be, and must come back as recorded.
+    """`(differing, compared, not computed, held, trusted)` over the reference records of
+    the per-trace scenario and of the service graph: each row at each context length it is
+    held at is computed again where it can be, and must come back as recorded.
 
     `score(benchmark, scenario, corpus, scored object, call, files, arguments)` runs one
     call of the scenario's scoring program against the truth of `corpus` (`{rung, variant,
     seed}`), with `files` (`{name: path}`) as its predictions, and returns the scorer's
     output, or None where that truth is not held. `differing` names the rows that came back
-    otherwise than recorded; `compared` counts the rows computed; `not computed` names the
-    rows nothing computed here, each with why; `held` counts all the rows asked about."""
+    otherwise than recorded, at any rung; `compared` counts the rows computed. `not
+    computed` names the rows of a rung in `RECOMPUTED` that nothing computed here, each
+    with why, and `held` counts the rows of those rungs asked about. `trusted` gives the
+    same names for every other rung, `{rung: [name, ...]}`: reported, not counted."""
     rankings, case_rankings = _held_files(written)
     added = {found["scenario"]: found["ranking"] for found in table["broadcast"]}
-    differing, not_computed, compared, held = [], [], 0, 0
+    differing, counted, trusted, compared, held = [], [], {}, 0, 0
     for record in records:
         scenario, what = record["scenario"], reference.named(record)
+        rung = record["corpus"]["rung"]
+        must = rung in RECOMPUTED
+        # where a row of this record goes when nothing computed it
+        not_computed = counted if must else trusted.setdefault(rung, [])
         if scenario == targets.SCENARIOS["case"]:
             continue  # its block comes back with every case-level ranking scored again
         named = {row["landed_as"]: row for row in table["rows"] if row["scenario"] == scenario}
@@ -503,7 +517,7 @@ def computed_again(records, table, readings, written, score):
                 for context, recorded in item["by_context"].items():
                     on_a_selection.setdefault(context, []).append((item, recorded, None))
                 continue
-            held += 1
+            held += must
             call = BLOCK_CALLS.get((scenario, row["mode"]))
             if call is None:
                 not_computed.append(f"{what}: {item['name']}: no call computes it from truth")
@@ -520,7 +534,7 @@ def computed_again(records, table, readings, written, score):
                 on_a_selection.setdefault(context, []).append((item, recorded, item["ranking"]))
 
         for context, asked in sorted(on_a_selection.items()):
-            held += len(asked)
+            held += len(asked) if must else 0
             names = {
                 id(item): f"{what}: {item['landed_as']} at context {context}"
                 for item, _, _ in asked
@@ -587,4 +601,4 @@ def computed_again(records, table, readings, written, score):
                     again = output.get("rows", {}).get(item["landed_as"])
                     if again is None or canon.canonical(again) != canon.canonical(recorded):
                         differing.append(names[id(item)])
-    return differing, compared, not_computed, held
+    return differing, compared, counted, held, {r: n for r, n in trusted.items() if n}

@@ -106,16 +106,18 @@ a count that must be zero:
                      computed on the selection of a held ranking at its context length; a
                      broadcast row from the case-level ranking it names
     reference rows not computed again
-                     a row of such a record that nothing computed here: the corpus's truth
-                     is not held, no per-trace ranking is held to take the selection from,
-                     or the case-level ranking of a broadcast row is not held. Like
-                     `re-runs`, it is counted so that the dry run passes only on a host
-                     that computes every recorded row
+                     a row of such a record at rung xs that nothing computed here: the
+                     corpus's truth is not held, no per-trace ranking is held to take the
+                     selection from, or the case-level ranking of a broadcast row is not
+                     held. Computing the rows of rung xs again is the test, so the dry run
+                     passes only on a host that computes every one of them; a row of
+                     another rung that nothing computed is reported (owner's ruling,
+                     2026-12-23)
 
 No entry is proposed, and nothing is written under the repository's `record/`, before every
 count is zero.
 
-Five things are reported and are not checks. One is how many entries hold, in their freeze,
+Seven things are reported and are not checks. One is how many entries hold, in their freeze,
 a setting whose value at the validation read was another one than the test read's, by
 setting: the earlier harness chose a cut on a smaller sample than its test read used, from
 the second rung up, and the classification lists the settings that may differ so. Another is
@@ -131,7 +133,14 @@ PRD's rule, declares no benchmarking conditions and has no row in a comparison t
 cut was chosen on has no test scoring. The fifth is what the root-cause table parity
 found beside its count: how many rows and pooled files the entries gave back, how many are
 of the reading that is not migrated, how many wait for the reference records, and the
-groups of entries that no earlier table reads.
+groups of entries that no earlier table reads. The sixth is the rows of a per-trace or a
+service-graph reference record at a rung other than xs that nothing computed again on this
+host, by rung: computing the rows of rung xs again is the test, and the other rungs' rows
+are trusted by extrapolation (owner's ruling, 2026-12-23). The seventh is the held
+prediction files that were not scored again here, by rung: `re-scoring` counts among the
+files it scored, and a dry run that passes on a host holding the truth of rungs xs and s
+is enough to propose entries, the files of rungs m, l and xl being trusted by extrapolation
+(the same ruling). Where a host does score them again, `re-scoring` says what it found.
 
 The import sets each roster entry's first benchmarking conditions (PRD, External Surfaces):
 the conditions of its imported main results, one declaration per entry and block, written
@@ -172,6 +181,7 @@ STATED_BY_ONE = "a setting that a control or a method of its block states and th
 FEWER_SEEDS = "cells of the main results with fewer than five seeds, which are exploratory"
 PUBLISHED_SEEDS = 5  # what the PRD asks of a number in a comparison table
 REFERENCE_RECORDS = "the reference records"
+NOT_SCORED_AGAIN = "held prediction files that were not scored again here"
 SEQUENCE_TABLE_COMMAND = "floorseqtable"  # wrote the earlier per-sequence tables
 TABLES = "tables"
 TABLE_COMMAND = "report"  # the earlier harness's command that wrote a comparison table
@@ -515,6 +525,20 @@ def rescoring_differences(written, rescore):
             if canon.canonical(output) != canon.canonical(landed):
                 differing.append(f"{facts['cell']}: {scored_object}")
     return differing, compared
+
+
+def files_not_scored_again(written, rescored):
+    """`{rung: how many}` of the held prediction files that `rescoring_differences` did not
+    score again, for want of the corpus's truth. `re-scoring` counts among the files it
+    scored, so a host that holds the truth of some rungs says nothing of the others: they
+    are reported, by rung. `rescored` is that function's list of what it compared."""
+    scored, found = set(rescored), {}
+    for document, facts in written:
+        for scored_object, file in facts["held"].items():
+            if file is not None and f"{facts['cell']}: {scored_object}" not in scored:
+                rung = document["coordinates"]["rung"]
+                found[rung] = found.get(rung, 0) + 1
+    return dict(sorted(found.items()))
 
 
 def rerun_files_not_shown(written, cut_compared, rescored, rescored_differing):
@@ -890,11 +914,12 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
     )
     check(pooled.CHECK, differing, numbers)
     # the recorded rows, computed again from truth where it is held
-    differing, numbers, not_computed, held_rows = referencerows.computed_again(
+    differing, numbers, not_computed, held_rows, trusted = referencerows.computed_again(
         records, importing.reference_table, importing.targets_table, written, score_reference
     )
     check(referencerows.RESCORING, differing, numbers)
     check(referencerows.NOT_COMPUTED, not_computed, held_rows)
+    trusted_rows = sorted(name for names in trusted.values() for name in names)
     not_run_yet = []  # nothing of a written family is left unchecked
     # a landed cell is the structure tree's; a landed configuration the root-cause tree's;
     # a per-sequence score is a file of its own under a cell
@@ -914,6 +939,7 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
     )
     differing, rescored = rescoring_differences(written, rescore)
     check("re-scoring", differing, len(rescored))
+    not_scored_again = files_not_scored_again(written, rescored)
     not_shown, files = rerun_files_not_shown(written, dict(compared), rescored, differing)
     check("re-runs", not_shown, files)
 
@@ -962,6 +988,15 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
             FEWER_SEEDS: {"cells": len(exploratory), "examples": exploratory[:EXAMPLES]},
             pooled.REPORTED: root_cause_tables,
             REFERENCE_RECORDS: reference_counts,
+            NOT_SCORED_AGAIN: {
+                "files": sum(not_scored_again.values()),
+                "by_rung": not_scored_again,
+            },
+            referencerows.TRUSTED: {
+                "rows": len(trusted_rows),
+                "by_rung": {rung: len(names) for rung, names in sorted(trusted.items())},
+                "examples": trusted_rows[:EXAMPLES],
+            },
         },
         "not_run_yet": not_run_yet,
         "passes": all(c["count"] == 0 for c in checks.values()) and not not_run_yet,

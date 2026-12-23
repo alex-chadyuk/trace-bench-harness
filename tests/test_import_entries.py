@@ -1292,6 +1292,8 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     assert report["checks"]["cut parity"]["of"] == 10
     assert report["checks"]["table parity"]["of"] == 2 * 9  # the scorer's numbers of two cells
     assert report["checks"]["re-scoring"]["of"] == 16  # two files of eight entries with truth
+    # the two files of each entry of seed 4, whose truth is not held, are reported
+    assert report["reported"][dryrun.NOT_SCORED_AGAIN] == {"files": 4, "by_rung": {"xs": 4}}
     assert report["reported"][dryrun.VALIDATION_DIFFERS] == {
         "entries": 0,
         "of": 10,

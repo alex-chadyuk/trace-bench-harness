@@ -434,9 +434,10 @@ def test_the_topology_row_beside_a_service_graph_comes_back_or_is_counted(earlie
 # ---- computed again from truth --------------------------------------------------------------
 
 
-def _again(earlier, change=None, table=None, score=None):
-    """`referencerows.computed_again` over the fixture's records, after `change(written)`,
-    with the fixture's stand-in for the scoring calls or `score`."""
+def _again(earlier, change=None, table=None, score=None, records_change=None):
+    """`referencerows.computed_again` over the fixture's records, after `change(written)`
+    and `records_change(records)`, with the fixture's stand-in for the scoring calls or
+    `score`."""
     importing = earlier.importing()
     written, reasons = dryrun._build(importing)
     validation = [
@@ -447,6 +448,8 @@ def _again(earlier, change=None, table=None, score=None):
     records = referencerows.build(importing, importing.reference_table, written, validation)[0]
     if change is not None:
         change(written)
+    if records_change is not None:
+        records_change(records)
     return referencerows.computed_again(
         records,
         table or importing.reference_table,
@@ -474,7 +477,7 @@ def test_a_per_trace_row_is_computed_on_the_selection_of_a_held_ranking(earlier)
             benchmark, scenario, corpus, scored_object, call, files, arguments
         )
 
-    differing, compared, not_computed, held = _again(earlier, score=recording)
+    differing, compared, not_computed, held, _ = _again(earlier, score=recording)
     # two rows and a broadcast row a corpus; seed 4's truth is not held
     assert (differing, compared, held) == ([], 12, 15)
     assert len(not_computed) == 3 and _why(not_computed) == ["the corpus's truth is not held"]
@@ -511,7 +514,7 @@ def test_a_row_that_does_not_come_back_as_recorded_is_counted_and_named(earlier)
             output["rows"]["control/trace-callees/hop0"]["metrics"]["s@1"] += 1e-15
         return output
 
-    differing, compared, _, _ = _again(earlier, score=one_differs)
+    differing, compared, *_ = _again(earlier, score=one_differs)
     assert compared == 12 and differing == [
         f"{TRACE} · 0.3.0 · xs · latent · seed 2: control/trace-callees/hop0 at context 1"
     ]
@@ -545,7 +548,7 @@ def test_a_broadcast_row_is_compared_without_the_field_added_after_scoring(earli
             output["rows"][name]["source_ranking_sha256"] = "c" * 64
         return output
 
-    differing, compared, _, _ = _again(earlier, score=with_the_field)
+    differing, compared, *_ = _again(earlier, score=with_the_field)
     assert compared == 12 and len(differing) == 4
     assert all(f"broadcast/{ARM} at context 1" in name for name in differing)
 
@@ -586,10 +589,10 @@ def test_a_row_is_computed_at_each_context_length_it_is_held_at(earlier):
             rows[item["landed_as"]] = row
         return {"rows": rows}
 
-    differing, compared, not_computed, held = referencerows.computed_again(
+    differing, compared, not_computed, held, trusted = referencerows.computed_again(
         records, importing.reference_table, importing.targets_table, written, at_its_own
     )
-    assert (differing, not_computed) == ([], []) and compared == held == 15 + 3
+    assert (differing, not_computed, trusted) == ([], [], {}) and compared == held == 15 + 3
     assert sorted(contexts) == [(0, 1), (1, 1), (1, 2), (2, 1), (3, 1), (4, 1)]
 
 
@@ -601,7 +604,7 @@ def test_a_row_with_nothing_held_to_compute_it_from_is_counted_with_the_reason(e
             if document["coordinates"]["scenario"] == TRACE:
                 facts["held"]["per-trace"] = None
 
-    differing, compared, not_computed, held = _again(earlier, no_ranking)
+    differing, compared, not_computed, held, _ = _again(earlier, no_ranking)
     assert (differing, compared, held) == ([], 0, 15) and len(not_computed) == 15
     assert _why(not_computed) == ["no per-trace ranking is held to take the selection from"]
 
@@ -611,7 +614,7 @@ def test_a_row_with_nothing_held_to_compute_it_from_is_counted_with_the_reason(e
             if (where["scenario"], where["seed"]) == (CASE, 1):
                 facts["held"]["case-level"] = None
 
-    differing, compared, not_computed, held = _again(earlier, no_case_ranking)
+    differing, compared, not_computed, held, _ = _again(earlier, no_case_ranking)
     assert (differing, compared, held) == ([], 11, 15)
     assert _why(not_computed) == [
         "the case-level ranking it names is not held",
@@ -619,6 +622,72 @@ def test_a_row_with_nothing_held_to_compute_it_from_is_counted_with_the_reason(e
     ]
     (named,) = [name for name in not_computed if "seed 1" in name]
     assert f"broadcast/{ARM} at context 1" in named
+
+
+def test_a_row_of_another_rung_that_nothing_computed_is_reported_and_not_counted(earlier):
+    """Computing the rows of rung xs again is the test, and the rows of the other rungs are
+    trusted by extrapolation (owner's ruling, 2026-12-23): one that a host cannot compute
+    is given back by rung, to be reported, and is in neither count. A row that is computed
+    and differs is counted at any rung."""
+    per_trace(earlier)
+    assert referencerows.RECOMPUTED == ("xs",)
+
+    def at_rung_s(records):
+        # the corpora of seed 2, whose truth is held, and of seed 4, whose truth is not
+        for record in records:
+            if record["corpus"]["seed"] in (2, 4):
+                record["corpus"]["rung"] = "s"
+
+    def held_as_in_the_fixture(benchmark, scenario, corpus, *rest):
+        # every score file of the fixture sits under rung xs
+        return earlier.reference_again(benchmark, scenario, {**corpus, "rung": "xs"}, *rest)
+
+    differing, compared, not_computed, held, trusted = _again(
+        earlier, score=held_as_in_the_fixture, records_change=at_rung_s
+    )
+    # rung xs: seeds 0, 1 and 3, three rows each, all computed; seed 2's are computed too
+    assert (differing, compared, not_computed, held) == ([], 12, [], 9)
+    assert sorted(trusted) == ["s"] and len(trusted["s"]) == 3
+    assert all(
+        name.startswith(f"{TRACE} · 0.3.0 · s · latent · seed 4: ")
+        and name.endswith("the corpus's truth is not held")
+        for name in trusted["s"]
+    )
+
+    def one_differs(benchmark, scenario, corpus, *rest):
+        output = held_as_in_the_fixture(benchmark, scenario, corpus, *rest)
+        if output is not None and corpus["seed"] == 2:
+            output["rows"]["control/trace-callees/hop0"]["metrics"]["s@1"] += 1e-15
+        return output
+
+    differing, *_ = _again(earlier, score=one_differs, records_change=at_rung_s)
+    assert differing == [
+        f"{TRACE} · 0.3.0 · s · latent · seed 2: control/trace-callees/hop0 at context 1"
+    ]
+
+
+def test_the_dry_run_reports_the_trusted_rows_and_does_not_count_them(earlier, monkeypatch):
+    """The dry run passes with rows of a trusted rung not computed, and says how many by
+    rung. The fixture's corpora are all of rung xs, where a row not computed keeps the dry
+    run from passing; here another rung is named as the one to compute again, so that the
+    rows of seed 4, whose truth is not held, are rows of a trusted rung."""
+    per_trace(earlier)
+    report = earlier.dry_run("a")
+    assert report["checks"][referencerows.NOT_COMPUTED]["count"] == 3
+    assert report["reported"][referencerows.TRUSTED] == {"rows": 0, "by_rung": {}, "examples": []}
+    assert report["passes"] is False
+
+    monkeypatch.setattr(referencerows, "RECOMPUTED", ("s",))
+    report = earlier.dry_run("b")
+    assert report["checks"][referencerows.NOT_COMPUTED] == {"count": 0, "of": 0, "examples": []}
+    assert report["checks"][referencerows.RESCORING] == {"count": 0, "of": 12, "examples": []}
+    trusted = report["reported"][referencerows.TRUSTED]
+    assert (trusted["rows"], trusted["by_rung"]) == (3, {"xs": 3})
+    assert all(
+        "seed 4" in example and example.endswith("the corpus's truth is not held")
+        for example in trusted["examples"]
+    )
+    assert report["passes"] is True
 
 
 def test_the_topology_row_of_a_service_graph_is_computed_from_truth_alone(earlier):
@@ -631,7 +700,7 @@ def test_the_topology_row_of_a_service_graph_is_computed_from_truth_alone(earlie
             benchmark, scenario, corpus, scored_object, call, files, arguments
         )
 
-    differing, compared, not_computed, held = _again(earlier, score=recording)
+    differing, compared, not_computed, held, _ = _again(earlier, score=recording)
     assert (differing, compared, held) == ([], 4, 5)
     # the corpus a cut was chosen on is asked too: its record is of a validation scoring
     assert asked == [(GRAPH, seed, "graph", "score_topology", {}, {}) for seed in SEEDS]
@@ -642,7 +711,7 @@ def test_the_topology_row_of_a_service_graph_is_computed_from_truth_alone(earlie
     def another(benchmark, scenario, corpus, scored_object, call, files, arguments):
         return {"precision": 0.0, "recall": 0.0, "f1": 0.0, "auroc": 0.5}
 
-    differing, compared, _, _ = _again(earlier, score=another)
+    differing, compared, *_ = _again(earlier, score=another)
     assert compared == 5 and len(differing) == 5
     assert differing[0] == f"{GRAPH} · 0.3.0 · xs · latent · seed 0: floor/topology"
 
@@ -652,6 +721,6 @@ def test_a_block_that_no_call_computes_from_truth_is_counted(earlier):
     table = copy.deepcopy(earlier.importing().reference_table)
     (row,) = [row for row in table["rows"] if row["scenario"] == GRAPH]
     row["mode"] = "another"
-    differing, compared, not_computed, held = _again(earlier, table=table)
+    differing, compared, not_computed, held, _ = _again(earlier, table=table)
     assert (differing, compared, held) == ([], 0, 5)
     assert _why(not_computed) == ["no call computes it from truth"]
