@@ -575,6 +575,76 @@ def test_a_points_state_is_its_test_entry_where_there_is_one_and_no_link_crosses
     assert [p.label for p in resolved.points] == [plans.RERUN]
 
 
+def _failing_and_saying(runtime, said, status):
+    """Make every method process of a runtime write `said` to its standard error and end
+    with exit status `status`."""
+    run = runtime.run
+
+    def failing(identifier, seconds, stdout, stderr):
+        command = list(runtime.described[identifier].command)
+        if len(command) > 3 and command[3] == "tbh-canary":
+            return run(identifier, seconds, stdout, stderr)
+        runtime.ran.append(command)
+        stderr.write(said.encode("utf-8"))
+        stderr.flush()
+        return Exit(status, None, None, None)
+
+    runtime.run = failing
+
+
+def _exec(one, monkeypatch, name, number, place):
+    """`tbh job exec` for one host of a lab's run, on the machine `name`: its exit status."""
+    made, work, cache = one.host(name)
+    monkeypatch.setattr(job, "this_host", lambda root: made)
+    description = one.tmp / "run.json"
+    description.write_bytes(canon.canonical(one.document))
+    arguments = ["job", "exec", "--root", str(one.root), "--description", str(description)]
+    arguments += ["--host", str(number), "--store", str(one.location), "--place", place]
+    arguments += ["--work", str(work), "--cache", str(cache)]
+    return cli.main(arguments)
+
+
+SAID = "Traceback (most recent call last):\nValueError: no column named parent\n"
+
+
+def test_a_failed_rerun_of_a_scored_point_as_it_shows_today(lab, monkeypatch, capsys):
+    """What a declared re-run of a scored point that fails at validation shows on
+    2026-12-23, before the owner's ruling of that day is built: nothing but the entry it
+    lands. `tbh job exec` ends `complete` with exit status 0 on both hosts; the method
+    host's report holds the reason and drops the method's last output; and `tbh plan
+    resolve`, asked again, gives the ordinary reason of a re-run, with no word of the
+    attempt that failed."""
+    one = lab()
+    one.describe()
+    assert all(r["ended"] == job.COMPLETE for r in one.run_both())
+    entry, staging = one.entry()
+    assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)[1]
+    scored = _current(one, "test")
+
+    one.again("2026-12-04-again", plan_entry(rerun_entries=[scored.hash]))
+    m, _, _ = one.host("m")
+    _failing_and_saying(m.runtime, SAID, 3)
+    assert _exec(one, monkeypatch, "m", 1, METHOD_PLACE) == 0
+    printed = capsys.readouterr().out
+    assert "not run: val-predict ended with exit status 3" in printed
+    assert "no column named parent" not in printed
+    assert printed.rstrip().endswith(f"host 1 of {describe.run_id(one.document)}: complete")
+    assert _exec(one, monkeypatch, "s", 2, TRUTH_PLACE) == 0
+    printed = capsys.readouterr().out
+    assert "recorded as not run: val-predict ended with exit status 3" in printed
+    assert printed.rstrip().endswith(f"host 2 of {describe.run_id(one.document)}: complete")
+
+    failed, staging = one.entry()
+    assert failed["coordinates"]["split"] == "val" and failed["supersedes"] is None
+    assert store.land(one.root, failed, staging, store.RERUN_DECLARED, NOW)[1]
+    assert _current(one, "test").hash == scored.hash
+    (point,) = plans.resolve(one.root, plans.load(one.root, one.plan_path)).points
+    assert (point.label, point.reason) == (
+        plans.RERUN,
+        f"{scored.file_name} (adapter version 1) has landed and the plan declares the re-run",
+    )
+
+
 def test_test_is_not_scored_before_its_freeze_is_written(lab):
     """Where only the cut is chosen the test read reaches the truth host before any freeze
     exists. The step that scores test reads the cut from the freeze and from nothing else:
