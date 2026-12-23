@@ -23,5 +23,5 @@ shell = "/bin/bash"
 # mounted read-only. An adapter's recipe calls it as `micromamba`.
 [micromamba]
 version = "2.10.0-0"
-url = "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-linux-64"
+url = "https://github.com/conda-forge/micromamba-pixi-releases/releases/download/2.10.0-0/micromamba-linux-64"
 sha256 = "701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd"
