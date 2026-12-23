@@ -755,6 +755,44 @@ def test_a_rerun_of_a_scored_point_that_fails_at_test_is_not_tried_again(lab):
     assert point.label == plans.REUSE and point.reason.endswith(plans.NOT_RUN_AND_NOT_RUN_AGAIN)
 
 
+def test_what_landing_takes_on_trust_as_it_stands_today(lab):
+    """Landing on 2026-12-23, before the owner's ruling of 2026-12-22 on what a freeze
+    names is built. It believes its caller, both ways: a second result at occupied
+    coordinates lands when the caller says the re-run is declared, though the plan the
+    entry names declares none; and a re-run that its plan does declare is refused when the
+    caller says it is not. And nothing the freeze names of its choice is kept: the sweep
+    table and the validation score documents are not staged, and the record holds none."""
+    one = lab()
+    one.describe()
+    one.run_both()
+    first, staging = one.entry()
+    assert store.land(one.root, first, staging, store.RERUN_NOT_DECLARED, NOW)[1]
+    scored = _current(one, "test")
+    chosen_on = first["freeze"]["chosen_on"]
+    assert chosen_on["sweep_table"] is not None and chosen_on["scores"]
+    assert staging.fetch(chosen_on["sweep_table"]) is None
+    assert all(staging.fetch(score) is None for score in chosen_on["scores"])
+    assert not (one.root / "record" / "_chosen_on").exists()
+
+    # a second result of the same plan, which declares no re-run, landed on the caller's word
+    second = json.loads(canon.canonical(first))
+    second["supersedes"] = scored.hash
+    second["budget"]["planned"] = {"amount": 1.0, "unit": "hours"}
+    assert plans.load(one.root, one.plan_path).entries[0].rerun_entries == ()
+    assert store.land(one.root, second, staging, store.RERUN_DECLARED, NOW)[1]
+    now_current = _current(one, "test")
+    assert now_current.supersedes == scored.hash
+
+    # a re-run the plan declares, refused on the caller's word
+    one.again("2026-12-04-again", plan_entry(rerun_entries=[now_current.hash]))
+    assert [p.label for p in one.resolution.points] == [plans.RERUN]
+    one.run_both()
+    third, staging = one.entry()
+    assert third["supersedes"] == now_current.hash
+    with pytest.raises(store.LandingRefused, match="the plan declares no re-run"):
+        store.land(one.root, third, staging, store.RERUN_NOT_DECLARED, NOW)
+
+
 def test_test_is_not_scored_before_its_freeze_is_written(lab):
     """Where only the cut is chosen the test read reaches the truth host before any freeze
     exists. The step that scores test reads the cut from the freeze and from nothing else:
