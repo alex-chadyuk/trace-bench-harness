@@ -1,0 +1,1 @@
+{"data":"whole","grain":"request","settings":{"max_len":64,"num_sequences":20000,"ordering":"end","row":"broadcast","sequence_sample":"head"}}
