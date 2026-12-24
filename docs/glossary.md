@@ -645,6 +645,13 @@ standard deviation, 10th, 50th and 90th percentiles. It refuses fewer than five 
 has. A file that is not held is recorded as such with the reason, and its result cannot be
 re-scored.
 
+**held files not scored again (check)** (this harness). A check of the import's dry run: a
+*held* prediction file of rung xs or s that was not scored again on this host, for want of its
+corpus's truth. *Re-scoring* counts among the files it scored, so this count is what keeps a
+dry run from passing on a host that scored nothing of those rungs. A held file of rung m, l or
+xl that was not scored again is trusted by extrapolation: it is reported, by rung, and not
+counted.
+
 **hit@k** (benchmark). Per-trace root-cause metric: whether the root cause is among the first
 k items a method ranks for a trace, k = 1, 3. Written `s@k` over the trace's services and
 `p@k` over its positions.

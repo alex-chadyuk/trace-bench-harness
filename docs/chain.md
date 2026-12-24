@@ -256,8 +256,9 @@ in the transfer store and reach neither the staging folder nor the record.
 
 The pull request that built the chain ended with a list of choices the build had made. The
 owner approved the first two on 2026-12-09, as built, those of the cut-only order and of a
-validation read on 2026-12-18, and those of the split-folder rule on 2026-12-22, and ruled
-on 2026-12-23 on two things that rule had left open.
+validation read on 2026-12-18, and those of the split-folder rule on 2026-12-22, ruled on
+2026-12-23 on two things that rule had left open, and accepted the same day the three
+choices the build of one of them made.
 
 1. **A step is a method process or the harness's own.** A step of a format-1 result is
    either a method process, named `<adapter>:<roster entry>` and stating its isolation, or
@@ -319,23 +320,31 @@ Ruled on 2026-12-23, on two things the split-folder rule had left open:
     still the point's state (8) and is the entry the plan names, so the plan labels the
     point `rerun` again. A re-run that fails at test is not: its not-run entry supersedes
     the scored one at `test` and becomes the point's state, which the plan does not name.
-    The PRD's sentence on running a plan a second time says that a declared re-run "is
-    not run again"; the exception for this one case is proposed to the owner and not
-    applied. The owner also asked that such a failure be made visible, since a host
+    The PRD's sentence on running a plan a second time said that a declared re-run "is
+    not run again"; the exception for this one case was proposed, and the owner approved
+    it as proposed and applied it the same day. The owner also asked that such a failure be made visible, since a host
     ended `complete` with exit status 0, its report dropped the method's last output, and
     `tbh plan resolve` gave the ordinary `rerun` reason with no word of the earlier
     attempt. Built the same day (*Running a host*; *A plan*): a host names every point
     not run in its last lines and ends with exit status 3, the host that ran the process
     prints what it last said, and the plan's reason counts the attempts that failed. The
-    build made three choices the ruling did not state: the status is for any point not
-    run and not for a failed re-run alone; the number is 3; and an attempt of another
-    plan at the same re-run is counted with this plan's own.
+    build made three choices the ruling did not state (14 to 16).
 13. **Where landing reading the plan meets 9.** A re-run is declared by the hash of a
     point's state, and the state may sit in the other split folder. Occupancy and
     supersession stay within the entry's own split folder; landing reads the point's
     state only to ask the plan whether it declares the re-run. Confirmed as proposed, and
     built the same day with keeping what a freeze names ([the record](record.md),
     *Landing*).
+
+Accepted later on 2026-12-23, as built (the three choices the build of 12 made):
+
+14. **`tbh job exec` exits with status 3 for any point of the host's part that is
+    recorded as not run,** not for a failed re-run alone. A first run whose method
+    process is stopped at a cap ends its host with that status too.
+15. **The status is 3,** apart from 0 (a clean end), 1 (a refusal) and 2 (a line that does
+    not parse).
+16. **A failed attempt at a declared re-run that was made under another plan is counted
+    with this plan's own,** and the reason says how many were under this plan.
 
 ## An entry that chooses only its cut
 

@@ -153,8 +153,9 @@ Built on 2026-12-23, as proposed above and ruled ([the record](record.md), *Land
 - **Format 1 did not change,** and neither did a step's manifest: the freeze named the
   hashes already.
 
-Four things the build chose that the approved text did not state are listed for the owner
-in [the record](record.md), *Choices approved as built*, 19 to 22: that a row's value is
-checked against the score document it names; the 64 hex characters of a kept file's name;
-that a plan's listed values are compared with the table's written forms, with no adapter
-declaration; and how a result's entry of a plan is found.
+Four things the build chose that the approved text did not state were accepted by the
+owner on 2026-12-23, as built ([the record](record.md), *Choices approved as built*, 19 to
+22): that a row's value is checked against the score document it names; the 64 hex
+characters of a kept file's name; that a plan's listed values are compared with the
+table's written forms, with no adapter declaration; and how a result's entry of a plan is
+found.

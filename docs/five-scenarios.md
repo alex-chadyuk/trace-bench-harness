@@ -34,8 +34,9 @@ run-averaged score of a root-cause method that ranks a case several times (RCD a
 CausalRCA). The owner accepted them as built: they stay lab code in the scoring programs,
 run in the scoring environment on the benchmark's primitives, and each score names the
 call that produced it. The alternative, moving both into the benchmark at its next
-release, is not taken. The PRD's sentence on reimplemented metrics has no words for the
-two yet; they are proposed to the owner and not applied.
+release, is not taken. The PRD's sentence on reimplemented metrics had no words for the
+two; they were proposed, and the owner approved them as proposed and applied them the
+same day.
 
 **The names are the owner's** (2026-12-07). The proposal's were `structure-type` and
 `rootcause-graph` for the first and the last; `structure-population` says that the truth is
