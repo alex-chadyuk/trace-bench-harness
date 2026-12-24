@@ -167,6 +167,7 @@ from ..record import declared, reference, store
 from ..record.formats import f0
 from ..scenarios import base
 from ..scenarios import structure_population as structure
+from ..transfer import store as transfer
 from . import entries as writing
 from . import index as indexing
 from . import inventory, pooled, referencerows, reruns, rootcause, sequence
@@ -188,6 +189,36 @@ HELD_NOT_SCORED = "held files not scored again"
 # file of any other rung that was not scored again is reported under `NOT_SCORED_AGAIN`,
 # which lists every rung, and is not counted.
 SCORED_AGAIN = ("xs", "s")
+# The report's block that names, by one hash, everything the dry run wrote (`written_hash`).
+WRITTEN = "written"
+# Every check the dry run makes, by the name it is reported under. A report that names
+# other checks than these is of a dry run of another commit (`proposing`).
+CHECKS = (
+    "not walked",
+    "landing",
+    "inventory",
+    "closure",
+    "shared scores",
+    "timing",
+    "digest",
+    "one conditions",
+    "benchmarking conditions",
+    "controls beside methods",
+    "two reads",
+    "places",
+    "cut parity",
+    "table parity",
+    "table parity per sequence",
+    referencerows.CHECK,
+    pooled.CHECK,
+    referencerows.RESCORING,
+    referencerows.NOT_COMPUTED,
+    "shared reads",
+    "deprecated fields",
+    "re-scoring",
+    HELD_NOT_SCORED,
+    "re-runs",
+)
 SEQUENCE_TABLE_COMMAND = "floorseqtable"  # wrote the earlier per-sequence tables
 TABLES = "tables"
 TABLE_COMMAND = "report"  # the earlier harness's command that wrote a comparison table
@@ -731,6 +762,98 @@ def _saved(written):
     return found
 
 
+def score_sources(entries):
+    """`{a landed score file of the tag: [the cells of the entries that carry it]}`, over
+    `[(document, facts)]`."""
+    sources = {}
+    for document, facts in entries:
+        for score in document["scores"].values():
+            sources.setdefault(score["source"]["path"], []).append(facts["cell"])
+    return sources
+
+
+def accounted(importing, sources, cell_reasons, imported_cells):
+    """`(listed, unaccounted, scores)` over every landed score file of the tag that is in
+    no entry: `listed` is `{reason: [files]}` for those something accounts for, and
+    `unaccounted` the rest. `scores` is every landed score file of the tag."""
+    listed, unaccounted = {}, []
+    scores = writing.score_files(importing)
+    for path, (tree, _) in scores.items():
+        if path in sources:
+            continue
+        reason = _reason(path, tree, importing, cell_reasons, imported_cells)
+        if reason is None:
+            unaccounted.append(path)
+        else:
+            listed.setdefault(reason, []).append(path)
+    return listed, unaccounted, scores
+
+
+def not_imported_document(importing, listed):
+    """The list of what is not imported, by reason: the document of `not-imported.json`."""
+    return {
+        "import": importing.source.name,
+        "commit": importing.source.commit,
+        "not_imported": [
+            {"reason": reason, "count": len(files), "files": sorted(files)}
+            for reason, files in sorted(listed.items())
+        ],
+    }
+
+
+def first_conditions(written, entries):
+    """`{block: {conditions digest: conditions}}` over the main results among `entries`:
+    what each roster entry's block of a table would declare. A cell that `written` gives
+    fewer than five seeds is exploratory and declares none."""
+    blocks = {}
+    too_few_seeds = exploratory_blocks(written)
+    for document, facts in entries:
+        if not facts["main_results"] or _block(document) in too_few_seeds:
+            continue
+        found = blocks.setdefault(_block(document), {})
+        found[document["conditions_digest"]] = document["conditions"]
+    return blocks
+
+
+def declared_by(importing):
+    """What a declaration of the import's says declared it."""
+    return {
+        "import": {
+            "name": importing.source.name,
+            "repository": importing.source.repository,
+            "commit": importing.source.commit,
+        }
+    }
+
+
+def written_hash(importing, entries, records, declared_conditions, not_imported):
+    """Everything the import writes, named by one hash: the report's `written` block.
+
+    The entries (`[(document, facts)]`), the reference records, the first benchmarking
+    conditions (`{block: conditions}`) and the list of what is not imported. An entry is
+    taken without its staging receipts, so the hash does not depend on when its files were
+    checked, and is named by its cell of the tag, since its file name carries the hash of
+    its content, receipts and all. Two hosts that state one hash wrote the same import."""
+    items = [["import", importing.source.name, canon.hash_of(declared_by(importing))]]
+    for document, facts in entries:
+        data = transfer.without_receipts(document)
+        items.append(["entry", facts["cell"], canon.content_hash(data)])
+    for record in records:
+        items.append(["reference record", reference.named(record), canon.hash_of(record)])
+    for block, entry_conditions in declared_conditions.items():
+        items.append(["benchmarking conditions", block.named(), canon.hash_of(entry_conditions)])
+    items.append(["not imported", NOT_IMPORTED, canon.hash_of(not_imported)])
+    if len({(kind, name) for kind, name, _ in items}) != len(items):
+        raise ImportRefused("two things the import writes have one name")
+    return {
+        "entries": len(entries),
+        "reference_records": len(records),
+        "benchmarking_conditions": len(declared_conditions),
+        "files_not_imported": sum(item["count"] for item in not_imported["not_imported"]),
+        "hash": canon.hash_of(sorted(items)),
+    }
+
+
 def run(importing, out, staging, now, rescore, pool, score_reference):
     """Write the whole import under the new folder `out` and check it. Returns the report.
     `rescore` scores a held prediction file again (see `rescoring_differences`), `pool`
@@ -746,6 +869,8 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
     checks = {}
 
     def check(name, faults, of):
+        if name not in CHECKS:
+            raise ValueError(f"{name!r} is not among the checks the dry run names (CHECKS)")
         checks[name] = {"count": len(faults), "of": of, "examples": sorted(faults)[:EXAMPLES]}
 
     # a cell of a family that is written, and could not be followed. A cell of a family not
@@ -760,7 +885,7 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
     )
 
     # landing, through the record's own door
-    landed, refused, sources = [], [], {}
+    landed, refused = [], []
     not_staged, to_fetch = [], []
     for document, facts in written:
         _stage(document, facts, staging, not_staged, to_fetch)
@@ -770,22 +895,13 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
             refused.append(f"{facts['cell']}: {fault}")
             continue
         landed.append((path, document, facts))
-        for score in document["scores"].values():
-            sources.setdefault(score["source"]["path"], []).append(facts["cell"])
+    landed_entries = [(document, facts) for _, document, facts in landed]
+    sources = score_sources(landed_entries)
     check("landing", refused, len(written))
     check("inventory", not_staged, sum(len(d["predictions"]) for d, _ in written))
 
     # closure over every landed score file of the tag
-    listed, unaccounted = {}, []
-    scores = writing.score_files(importing)
-    for path, (tree, _) in scores.items():
-        if path in sources:
-            continue
-        reason = _reason(path, tree, importing, cell_reasons, imported_cells)
-        if reason is None:
-            unaccounted.append(path)
-        else:
-            listed.setdefault(reason, []).append(path)
+    listed, unaccounted, scores = accounted(importing, sources, cell_reasons, imported_cells)
     # a score file is in one entry, or in the two that `shared scores` bears out
     faults, sharing, shared = rootcause.shared_score_faults(written)
     twice = [
@@ -838,20 +954,9 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
     )
     # the first benchmarking conditions: one declaration per roster entry and block
     # a cell with fewer than five seeds is exploratory and declares none
-    blocks, undeclared, declarations, declared_conditions = {}, [], [], {}
-    too_few_seeds = exploratory_blocks(written)
-    for _, document, facts in landed:
-        if not facts["main_results"] or _block(document) in too_few_seeds:
-            continue
-        block = _block(document)
-        blocks.setdefault(block, {})[document["conditions_digest"]] = document["conditions"]
-    declared_by = {
-        "import": {
-            "name": importing.source.name,
-            "repository": importing.source.repository,
-            "commit": importing.source.commit,
-        }
-    }
+    undeclared, declarations, declared_conditions = [], [], {}
+    blocks = first_conditions(written, landed_entries)
+    source = declared_by(importing)
     for block, found in sorted(blocks.items(), key=lambda item: item[0].named()):
         if len(found) != 1:
             undeclared.append(f"{block.named()}: its entries are at {len(found)} conditions")
@@ -859,7 +964,7 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
         (entry_conditions,) = found.values()
         try:
             declarations.append(
-                declared.declare(out, block, entry_conditions, declared_by, None).as_posix()
+                declared.declare(out, block, entry_conditions, source, None).as_posix()
             )
             declared_conditions[block] = entry_conditions
         except Refusal as fault:
@@ -919,7 +1024,7 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
     )
     again = referencerows.build(importing, importing.reference_table, written, validation_scorings)
     second = {reference.named(record): canon.canonical(record) for record in again[0]}
-    reference_files = []
+    reference_files, landed_records = [], []
     for record in records:
         what = reference.named(record)
         try:
@@ -927,6 +1032,7 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
         except Refusal as fault:
             faults.append(f"{what}: {fault}")
             continue
+        landed_records.append(record)
         if second.get(what) != canon.canonical(record):
             faults.append(f"{what}: a second writing does not give the same record")
     faults += reference.problems(out)
@@ -970,14 +1076,7 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
     check("re-runs", not_shown, files)
 
     exploratory = fewer_seeds(written)
-    not_imported = {
-        "import": importing.source.name,
-        "commit": importing.source.commit,
-        "not_imported": [
-            {"reason": reason, "count": len(files), "files": sorted(files)}
-            for reason, files in sorted(listed.items())
-        ],
-    }
+    not_imported = not_imported_document(importing, listed)
     fetch = {
         "import": importing.source.name,
         "commit": importing.source.commit,
@@ -1024,8 +1123,13 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
                 "examples": trusted_rows[:EXAMPLES],
             },
         },
+        WRITTEN: written_hash(
+            importing, landed_entries, landed_records, declared_conditions, not_imported
+        ),
         "not_run_yet": not_run_yet,
         "passes": all(c["count"] == 0 for c in checks.values()) and not not_run_yet,
     }
+    if set(checks) != set(CHECKS):
+        raise ValueError(f"the dry run did not make {sorted(set(CHECKS) - set(checks))}")
     (out / REPORT).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return report
