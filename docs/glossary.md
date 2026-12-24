@@ -1004,6 +1004,13 @@ forward pass: `core`, `core-keep`, `cli-full`, `cli-atomic`, `cli-atomic-cmi`, `
 one score per token pair: the maximum over every occurrence of the pair, within `max_lag`. Not
 the benchmark's *latent projection*.
 
+**propose (the import)** (this harness). `tbh import propose`: writing the whole import into a
+checkout's record through the record's own landing, with the *reference records*, the first
+*benchmarking conditions* and the list of what is not imported. It is given the report of a
+*dry run* that passed, and writes nothing unless that dry run made the checks this checkout's
+dry run makes and wrote what this host is about to write, by the hash the report states
+(*written*). It scores nothing. What it wrote is proposed in a pull request.
+
 **proposed entry** (this harness). An entry written by a truth host, or by the import, before
 it has landed.
 
@@ -1596,3 +1603,9 @@ counts it, after the context: position p is token p + c - 1.
 
 **window_ms** (method: CausalNET). CausalNET's searched value: the time window of its
 attention, in milliseconds.
+
+**written (of a dry run's report)** (this harness). The block of a *dry run*'s report that
+names everything the dry run wrote by one hash: every entry without its staging receipts, each
+by its cell of the tag; every *reference record*; every first declaration of *benchmarking
+conditions*; and the list of what is not imported. The hash does not depend on the host, the
+folder or the time, so two hosts that state one hash wrote the same import.
