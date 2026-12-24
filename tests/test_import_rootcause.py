@@ -56,8 +56,8 @@ def test_a_published_arms_entries_are_written_and_every_count_is_zero(earlier):
     }
     # the structure tables are compared with the structure entries only
     assert report["checks"]["table parity"]["of"] == 2 * 9
-    # both scenarios are scored again where truth is held: seeds 0 to 3
-    assert report["checks"]["re-scoring"]["of"] == 16 + 4
+    # both scenarios are scored again: the floors' 20 files and the five rankings
+    assert report["checks"]["re-scoring"]["of"] == 20 + 5
     assert report["checks"]["one conditions"]["of"] == 3
     saved = report["reported"][dryrun.SAVED_PREDICTIONS]
     assert (saved["files"], saved[inventory.BY_THE_PREDECESSOR]) == (25, 5)

@@ -457,5 +457,5 @@ def test_a_service_graph_that_does_not_re_score_to_its_landed_score_is_counted(e
 
     report = earlier.dry_run("a", one_differs)
     assert report["checks"]["re-scoring"]["count"] == 1
-    # the floors' 16 files, the case-level rankings of seeds 0 to 3, the graphs of 1 to 3
-    assert report["checks"]["re-scoring"]["of"] == 16 + 4 + 3
+    # the floors' 20 files, the five case-level rankings, the graphs of seeds 1 to 4
+    assert report["checks"]["re-scoring"]["of"] == 20 + 5 + 4

@@ -233,21 +233,23 @@ Confirmed on 2026-12-23, where 17 meets 12:
     state as the plan does.
 
 **16 to 18 were built on 2026-12-23** (*Landing*, above). The build made four choices the
-approved text did not state, and they are the owner's to rule on:
+approved text did not state, and the owner accepted all four later that day, as built:
 
-19. **A row's value is checked against the score document it names:** the plan's metric,
-    read from the kept document, has to be the number the sweep table states. The approved
-    form asked that the documents be kept; this is what keeping them lets landing ask.
+19. **A row's value is checked against the score document it names:** at landing, the
+    plan's metric, read from the kept document, has to be the number the sweep table
+    states, and a difference refuses the landing. The approved form asked that the
+    documents be kept; this is what keeping them lets landing ask.
 20. **A kept document is named by its whole content hash,** 64 hex characters, as the
     plan's layout writes it (`record/_chosen_on/<sha256>.json`). An environment lock under
     `record/_env/` is named by 16.
 21. **The plan's listed values are compared with the table's written forms,** not coerced
-    by the adapter's declared types. So the check needs no adapter declaration and is made
-    of every landed entry, where the check of declared settings leaves an entry of an
-    earlier adapter version alone.
+    by the adapter's declared types; a whole number given for a float is the one
+    conversion. So the check needs no adapter declaration and is made of every landed
+    entry, where the check of declared settings leaves an entry of an earlier adapter
+    version alone.
 22. **Which of a plan's entries a result was run under** is found by its roster entry and
     adapter version, its corpus, its grain and its fixed settings. A plan that holds none,
-    or more than one, is refused.
+    or more than one, is refused at landing.
 
 ## Beside the entries
 
