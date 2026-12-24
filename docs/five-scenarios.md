@@ -47,7 +47,7 @@ objects inside a scenario keep the words this harness and its PRD already use (`
 **Where a scenario's name is written:** the first coordinate of an entry; the first folder
 of an entry's path and of a declaration's path in the record; a key of `programs` and of
 `scenario_environments` in `benchmarks/pins.toml`; the name of a module of `scenarios/`.
-Nothing has landed, so no address moves.
+Nothing had landed when the names were given, so no address moved.
 
 **A scenario's module.** A module of `scenarios/` says what a method process writes for a
 scenario and how each file is scored, so it is written with the first adapter of that

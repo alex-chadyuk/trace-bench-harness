@@ -8,7 +8,8 @@ repository as an append-only record.
 that guard the repository itself, scoring (a scoring environment for benchmark version 0.3.0,
 scoring programs for the five scenarios, the five-seed summary), the written forms of the
 record, and the barrier between methods and truth, with the two floors as the first
-adapters. No result is recorded yet.
+adapters. The record holds the results imported from the lab's earlier harness, 2,744
+entries at adapter version 0; no result that this harness ran is recorded yet.
 
 ## Install
 
@@ -126,11 +127,13 @@ runs it on every pull request.
 
 ## The import
 
-The results of the lab's earlier harness are imported as entries at adapter version 0. So
-far the import has its source, an index of the earlier run records, a draft of the table
-that says what each earlier argument is to this harness, the writer of the floors' entries,
-and a dry run that writes the whole import to a scratch folder and checks it. No entry has
-landed. `docs/import.md` describes them and what is still to build.
+The results of the lab's earlier harness are imported as entries at adapter version 0:
+2,744 entries under `record/`, with 65 reference records and 382 first declarations of
+benchmarking conditions, and under `imports/` the tables that define the import and the
+list of every earlier score file that was not imported, by reason. A dry run writes the
+whole import to a scratch folder and checks it, and on a host that holds truth it scores
+the saved predictions again; `tbh import propose` writes the entries only when it is given
+the report of a dry run that passed. `docs/import.md` describes all of it.
 
 ## Glossary
 
