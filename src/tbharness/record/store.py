@@ -100,12 +100,17 @@ def _folder_entries(root, folder):
     return found
 
 
-def current(root, coordinates, digest):
-    """The current entry at these coordinates, or None if none has landed."""
+def ordered(root, coordinates, digest):
+    """The entries that have landed at these coordinates, oldest first: one chain."""
     folder = coords.split_folder(coordinates, digest)
     entries = [entry for _, entry in _folder_entries(root, folder)]
-    ordered = chain(entries, coordinates.named(digest))
-    return ordered[-1] if ordered else None
+    return chain(entries, coordinates.named(digest))
+
+
+def current(root, coordinates, digest):
+    """The current entry at these coordinates, or None if none has landed."""
+    landed = ordered(root, coordinates, digest)
+    return landed[-1] if landed else None
 
 
 def _write_conditions(root, coordinates, digest, conditions):

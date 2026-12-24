@@ -99,7 +99,12 @@ A declared re-run of a scored point that fails at validation adds a `val` entry 
 and the point's state stays its scored `test` entry. That entry is the one the plan names,
 so the same plan, resolved again, labels the point `rerun` again: such a re-run is tried
 again each time its plan is run, with no new plan, until one ends well (*Choices approved
-as built*, 12).
+as built*, 12). The plan then says so: the reason `tbh plan resolve` gives for the label
+goes on `; the re-run was tried once before and failed at validation (1 under this plan),
+last recorded in <file>: <reason>. The scored entry is still the point's state, so the
+re-run is tried again`. An attempt is a record at `val` whose own plan declares the re-run
+of the point's state, whichever plan that was; a record of a point not run that was there
+before the scored entry is not counted.
 
 A plan is refused as a whole, naming the fault, if it leaves a declared setting of the
 adapter neither fixed nor swept; if it states no rule for the cut of an entry that emits
@@ -173,7 +178,25 @@ one given the same number. A wait that passes `longest_wait_minutes` ends the ho
 with exit status 0 and the words `waiting for another host`; nothing is lost.
 
 A method process that is stopped at a cap, or fails, leaves no result. Its point is recorded
-as **not run**, with the reason, and the run's other points go on.
+as **not run**, with the reason, and the run's other points go on. The host does not end
+as if nothing had happened: its report lists every point of its part that is not run
+(`not_run`), `tbh job exec` names each of them in its last lines, and its exit status is
+then 3, where a clean end and a wait are 0 and a refusal is 1.
+
+```
+not run: <point>, at split val: val-predict ended with exit status 3
+    not run: val-predict ended with exit status 3 (<roster entry>):
+    <the last the process wrote to its standard error>
+    this was a declared re-run of <hash>, which stays the point's state; the same plan, run again, tries the re-run again
+host 1 of <run>: complete, with 1 point not run
+```
+
+What the process last said is printed on the host that ran it and stays there: the reason,
+in fixed words, is all that is sent on and all an entry holds. The truth host, which
+records the point, ends the same way without those lines. The list is read from what the
+run has kept, so a host that is started again says it again. The third line is printed
+where the record lands at `val` beside a scored entry that a declared re-run was to
+supersede.
 
 A refusal stops a host: a file that is not the content its manifest names, a host that
 holds what it must not, a scoring program that fails. One refusal is no stop: where only
@@ -293,7 +316,12 @@ Ruled on 2026-12-23, on two things the split-folder rule had left open:
     applied. The owner also asked that such a failure be made visible, since a host
     ended `complete` with exit status 0, its report dropped the method's last output, and
     `tbh plan resolve` gave the ordinary `rerun` reason with no word of the earlier
-    attempt. That is not built in the pull request that records this ruling.
+    attempt. Built the same day (*Running a host*; *A plan*): a host names every point
+    not run in its last lines and ends with exit status 3, the host that ran the process
+    prints what it last said, and the plan's reason counts the attempts that failed. The
+    build made three choices the ruling did not state: the status is for any point not
+    run and not for a failed re-run alone; the number is 3; and an attempt of another
+    plan at the same re-run is counted with this plan's own.
 13. **Where landing reading the plan meets 9.** A re-run is declared by the hash of a
     point's state, and the state may sit in the other split folder. Occupancy and
     supersession stay within the entry's own split folder; landing reads the point's

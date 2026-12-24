@@ -8,6 +8,9 @@ from ..cli import add_group
 from ..transfer.local import FolderStore
 
 OFF_CLOUD = "off-cloud"
+# the exit status of `tbh job exec` where a point of the host's part is recorded as not run:
+# neither a clean end (0), nor a refusal (1), nor a line that does not parse (2)
+NOT_RUN_STATUS = 3
 
 
 def _description(path):
@@ -31,8 +34,23 @@ def _run_exec(args):
         job.this_host(args.root),
     )
     print(json.dumps(report, indent=1, sort_keys=True))
-    print(f"host {args.host} of {report['run']}: {report['ended']}")
-    return 0
+    ended = f"host {args.host} of {report['run']}: {report['ended']}"
+    if not report["not_run"]:
+        print(ended)
+        return 0
+    # said last, so that the end of a host's output shows what did not run
+    for found in report["not_run"]:
+        print(f"not run: {found['point']}, at split {found['split']}: {found['reason']}")
+        for line in found.get("said", "").splitlines():
+            print(f"    {line}")
+        if "scored_entry_stays" in found:
+            print(
+                f"    this was a declared re-run of {found['scored_entry_stays']}, which stays "
+                "the point's state; the same plan, run again, tries the re-run again"
+            )
+    count = len(report["not_run"])
+    print(f"{ended}, with {count} point{'s' if count > 1 else ''} not run")
+    return NOT_RUN_STATUS
 
 
 def _run_collect(args):
@@ -82,7 +100,10 @@ def register(commands):
             "host never reads truth and a truth host never runs a method; the host's marks "
             "are checked before each. A step that was done before is skipped, on this host or "
             "on another given the same number, so a stopped host is started again with the "
-            "same line. A wait for another host that passes its cap ends the host cleanly."
+            "same line. A wait for another host that passes its cap ends the host cleanly. "
+            "A method process that fails or is stopped at a cap does not stop the host: its "
+            "point is recorded as not run and the others go on. The host then names each "
+            f"such point last, with what the process last said, and exits {NOT_RUN_STATUS}."
         ),
     )
     execute.add_argument("--root", required=True, type=Path, help="the harness checkout")
