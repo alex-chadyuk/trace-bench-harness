@@ -1217,11 +1217,9 @@ recorded those rulings had left open:
     Built that day as the check `held files not scored again`, with the two rungs named
     once, in `dryrun.SCORED_AGAIN`.
 
-The build of 30 made three choices the ruling did not state, and they are the owner's to
-rule on: the check's name; that its `of` is the held files of rungs xs and s, so that a
-file the import does not hold is in neither number; and that the reported line of 29 is
-left as it was, listing every rung, so that an unscored file of rung xs or s shows both in
-the count and in that line.
+The build of 30 made three choices the ruling did not state: the check's name, what its
+`of` is, and that the reported line of 29 is left as it was. The owner accepted each on
+2026-12-24, as built (34 to 36).
 
 The owner decided the same evening, after the rehearsal had passed, how the entries are
 written:
@@ -1240,17 +1238,47 @@ written:
     entries at their own conditions and declare no benchmarking conditions; nothing
     names a study yet, and that stays open for the owner.
 
-The build of 31 and 32 made choices those decisions did not state, and they are the
-owner's to rule on: what the hash covers and how a thing is named in it (an entry by its
-cell of the tag, since its file name carries the hash of its content, receipts and all;
-the import's name, repository and commit among the items); that the list is written in
-canonical JSON, one line, as the plan has every generated file; that the test of 32 asks
-the whole of it of the fixture's tag, and of the repository's own list only what can be
-asked without the tag (canonical JSON, the import and commit it names, no file twice,
-none that a landed entry carries), the rest being the dry run's `closure` on a host that
-holds the tag; that the report is not kept in the repository; that the command makes
-none of the dry run's checks again and checks the whole record after writing; and that
-entries written before a landing was refused are left for whoever ran it to remove.
+The build of 31 and 32 made six choices those decisions did not state. The owner accepted
+each on 2026-12-24, as built (37 to 42).
+
+The owner ruled on 2026-12-24 on the two lists of the pull requests that built 30, and 31
+with 32, each choice accepted as built.
+
+**The count of held files not scored again:**
+
+34. The check's name, `held files not scored again`.
+35. Its `of` is the held prediction files of rungs xs and s. A file the import does not
+    hold is in neither number: there is nothing of it to score.
+36. The reported line of 29 is left as it was, listing every rung. An unscored file of
+    rung xs or s therefore shows both in the check's count and in that line.
+
+**The hash of what a dry run wrote, and the command that writes the entries:**
+
+37. What the hash covers, and how a thing is named in it. It covers every entry without
+    its staging receipts, every reference record, every first declaration of benchmarking
+    conditions and the list of what is not imported, and the import's name, repository
+    and commit are among its items. An entry is named by its cell of the tag and not by
+    its file, since the file's name carries the hash of its content, receipts and all.
+38. The list of what is not imported is written in canonical JSON, one line, as the plan
+    has every generated file.
+39. The test of the list asks the whole of 32 of the fixture's tag. Of the repository's
+    own list it asks what can be asked without the tag: canonical JSON, the import and
+    commit it names, no file twice, and none that a landed entry carries. That it lists
+    every other score file of the tag is the dry run's `closure`, on a host that holds
+    the tag.
+40. The report of the dry run that passed is not kept in the repository. The command
+    cannot tell who wrote a report, and where it came from is said in the pull request
+    that proposes the entries.
+41. The command makes none of the dry run's checks again, and checks the whole record
+    after writing. Entries written before a landing was refused are left for whoever ran
+    it to remove.
+42. `--work`, a new folder that only an object-store staging store uses, is required like
+    every argument.
+
+The second of those lists also said that format 0 and the format of a reference record
+cannot change once the first entry lands. The owner noted it, and that is no
+confirmation: the owner confirms both schemas on the pull request that proposes the
+entries.
 
 ## Not built yet
 
