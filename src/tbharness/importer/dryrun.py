@@ -182,6 +182,12 @@ FEWER_SEEDS = "cells of the main results with fewer than five seeds, which are e
 PUBLISHED_SEEDS = 5  # what the PRD asks of a number in a comparison table
 REFERENCE_RECORDS = "the reference records"
 NOT_SCORED_AGAIN = "held prediction files that were not scored again here"
+HELD_NOT_SCORED = "held files not scored again"
+# The rungs whose held prediction files a host has to score again before the dry run
+# passes: one of them that was not scored again here is counted under `HELD_NOT_SCORED`. A
+# file of any other rung that was not scored again is reported under `NOT_SCORED_AGAIN`,
+# which lists every rung, and is not counted.
+SCORED_AGAIN = ("xs", "s")
 SEQUENCE_TABLE_COMMAND = "floorseqtable"  # wrote the earlier per-sequence tables
 TABLES = "tables"
 TABLE_COMMAND = "report"  # the earlier harness's command that wrote a comparison table
@@ -539,6 +545,25 @@ def files_not_scored_again(written, rescored):
                 rung = document["coordinates"]["rung"]
                 found[rung] = found.get(rung, 0) + 1
     return dict(sorted(found.items()))
+
+
+def held_files_not_scored(written, rescored):
+    """`(not scored, files)`: the held prediction files of a rung in `SCORED_AGAIN` that
+    `rescoring_differences` did not score again, each named as that function names a file,
+    and how many held files those rungs have. `re-scoring` counts among the files it
+    scored, so without this count a host that holds no truth of those rungs would compare
+    nothing of them and pass. `rescored` is that function's list of what it compared."""
+    scored, not_scored, files = set(rescored), [], 0
+    for document, facts in written:
+        if document["coordinates"]["rung"] not in SCORED_AGAIN:
+            continue
+        for scored_object, file in sorted(facts["held"].items()):
+            if file is None:
+                continue
+            files += 1
+            if f"{facts['cell']}: {scored_object}" not in scored:
+                not_scored.append(f"{facts['cell']}: {scored_object}")
+    return not_scored, files
 
 
 def rerun_files_not_shown(written, cut_compared, rescored, rescored_differing):
@@ -939,6 +964,7 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
     )
     differing, rescored = rescoring_differences(written, rescore)
     check("re-scoring", differing, len(rescored))
+    check(HELD_NOT_SCORED, *held_files_not_scored(written, rescored))
     not_scored_again = files_not_scored_again(written, rescored)
     not_shown, files = rerun_files_not_shown(written, dict(compared), rescored, differing)
     check("re-runs", not_shown, files)

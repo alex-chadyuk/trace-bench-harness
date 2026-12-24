@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from tbharness import canon, cli, conditions, manifest, summary
+from tbharness.commands import importing as importing_command
 from tbharness.importer import (
     classify,
     dryrun,
@@ -1213,11 +1214,16 @@ class Earlier:
 
 
 def landed_again(document, scored_object, file):
-    """A scorer that gives every held file its landed score back, for the corpora of seeds
-    0 to 3; seed 4's truth is not held."""
+    """A scorer that gives every held file its landed score back: a host that holds the
+    truth of every corpus."""
+    return json.loads(json.dumps(rootcause.landed_score(document, scored_object)))
+
+
+def landed_again_but_seed_4(document, scored_object, file):
+    """The same scorer on a host that does not hold the truth of the corpus of seed 4."""
     if document["coordinates"]["seed"] == 4:
         return None
-    return json.loads(json.dumps(rootcause.landed_score(document, scored_object)))
+    return landed_again(document, scored_object, file)
 
 
 def pooled_again(benchmark, scenario, call, groups, more):
@@ -1265,6 +1271,7 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
         "cut parity",
         "deprecated fields",
         "digest",
+        "held files not scored again",
         "inventory",
         "landing",
         "not walked",
@@ -1291,9 +1298,10 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
     }
     assert report["checks"]["cut parity"]["of"] == 10
     assert report["checks"]["table parity"]["of"] == 2 * 9  # the scorer's numbers of two cells
-    assert report["checks"]["re-scoring"]["of"] == 16  # two files of eight entries with truth
-    # the two files of each entry of seed 4, whose truth is not held, are reported
-    assert report["reported"][dryrun.NOT_SCORED_AGAIN] == {"files": 4, "by_rung": {"xs": 4}}
+    # the host holds every corpus's truth: both files of each of the ten entries are scored
+    assert report["checks"]["re-scoring"]["of"] == 20
+    assert report["checks"][dryrun.HELD_NOT_SCORED] == {"count": 0, "of": 20, "examples": []}
+    assert report["reported"][dryrun.NOT_SCORED_AGAIN] == {"files": 0, "by_rung": {}}
     assert report["reported"][dryrun.VALIDATION_DIFFERS] == {
         "entries": 0,
         "of": 10,
@@ -1339,6 +1347,65 @@ def test_the_dry_run_writes_every_floor_entry_and_every_count_is_zero(earlier):
             "import": {"name": NAME, "repository": "https://example.org/earlier-harness"}
             | {"commit": COMMIT}
         }
+
+
+def test_a_held_file_of_rung_xs_that_is_not_scored_again_is_counted(earlier):
+    """A dry run does not pass while a held prediction file of rung xs or s is not scored
+    again (owner's ruling, 2026-12-23). `re-scoring` counts among the files it scored, so
+    a host that does not hold a corpus's truth would otherwise compare nothing of it."""
+    assert dryrun.SCORED_AGAIN == ("xs", "s")
+    report = earlier.dry_run("a", rescore=landed_again_but_seed_4)
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {dryrun.HELD_NOT_SCORED: 4}
+    assert report["checks"]["re-scoring"] == {"count": 0, "of": 16, "examples": []}
+    # both files of each of the two entries of seed 4, named as `re-scoring` names a file
+    found = report["checks"][dryrun.HELD_NOT_SCORED]
+    assert found["of"] == 20 and len(found["examples"]) == 4
+    assert all("/seed=4/" in example for example in found["examples"])
+    assert {example.rsplit(": ", 1)[1] for example in found["examples"]} == {
+        structure.RANKING,
+        structure.TYPE_LEVEL,
+    }
+    # the line that reports every rung's unscored files says the same of them
+    assert report["reported"][dryrun.NOT_SCORED_AGAIN] == {"files": 4, "by_rung": {"xs": 4}}
+    assert report["passes"] is False
+
+
+def test_a_held_file_of_a_trusted_rung_not_scored_again_is_reported_only(earlier, monkeypatch):
+    """A held file of rung m, l or xl that is not scored again is reported, by rung, and
+    does not keep the dry run from passing. The fixture's corpora are all of rung xs, so
+    other rungs are named here as the ones to score again, and the files of seed 4, whose
+    truth is not held, are files of a trusted rung."""
+    monkeypatch.setattr(dryrun, "SCORED_AGAIN", ("s", "m"))
+    report = earlier.dry_run("a", rescore=landed_again_but_seed_4)
+    assert report["checks"][dryrun.HELD_NOT_SCORED] == {"count": 0, "of": 0, "examples": []}
+    assert report["reported"][dryrun.NOT_SCORED_AGAIN] == {"files": 4, "by_rung": {"xs": 4}}
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) and report["passes"] is True
+
+
+def test_the_count_of_unscored_held_files_is_of_rungs_xs_and_s_alone(earlier):
+    written, _ = dryrun._build(earlier.importing())
+    by_seed = {0: "xs", 1: "xs", 2: "s", 3: "m", 4: "xl"}
+    for document, _ in written:
+        document["coordinates"]["rung"] = by_seed[document["coordinates"]["seed"]]
+    names = [
+        f"{facts['cell']}: {scored_object}"
+        for document, facts in written
+        for scored_object in sorted(facts["held"])
+    ]
+    assert len(names) == 20 and all(file for _, facts in written for file in facts["held"].values())
+    # nothing scored: the twelve files of the six entries of seeds 0, 1 and 2 are counted
+    not_scored, files = dryrun.held_files_not_scored(written, [])
+    assert files == 12 and len(not_scored) == 12
+    assert not any("/seed=3/" in name or "/seed=4/" in name for name in not_scored)
+    # everything scored but one file of rung s and one of rung xl: the first is counted
+    of_s = next(name for name in names if "/seed=2/" in name)
+    of_xl = next(name for name in names if "/seed=4/" in name)
+    scored = [name for name in names if name not in (of_s, of_xl)]
+    assert dryrun.held_files_not_scored(written, scored) == ([of_s], 12)
+    assert dryrun.files_not_scored_again(written, scored) == {"s": 1, "xl": 1}
+    # a file that is not held is in neither
+    written[0][1]["held"] = dict.fromkeys(written[0][1]["held"])
+    assert dryrun.held_files_not_scored(written, [])[1] == 10
 
 
 def test_an_entry_holds_what_the_classification_names_and_reads_back(earlier):
@@ -1726,7 +1793,7 @@ def test_the_dry_run_writes_to_a_new_folder_and_the_same_bytes_twice(earlier):
         )
 
 
-def test_the_command_prints_one_count_per_check(earlier, capsys):
+def test_the_command_prints_one_count_per_check(earlier, monkeypatch, capsys):
     staging = earlier.tmp / "staging"
     staging.mkdir()
     common = ["--root", str(earlier.root), "--name", NAME, "--tree", str(earlier.folder)]
@@ -1735,8 +1802,9 @@ def test_the_command_prints_one_count_per_check(earlier, capsys):
     out = str(earlier.tmp / "out")
     assert cli.main(["import", "dry-run", *common, "--out", out, "--now", "yesterday"]) == 1
     assert "is not a UTC time" in capsys.readouterr().err
-    # every count is zero, so the exit status is 0
-    assert cli.main(["import", "dry-run", *common, "--out", out, "--now", NOW]) == 0
+    # no corpus's truth is held there, and the corpora are of rung xs: nothing is scored
+    # again, every held file is counted, and the exit status is 1
+    assert cli.main(["import", "dry-run", *common, "--out", out, "--now", NOW]) == 1
     printed = capsys.readouterr().out
     assert (
         "11 landed cells, 0 per-sequence scores under the scenario's truth rule and 0 landed "
@@ -1744,11 +1812,20 @@ def test_the_command_prints_one_count_per_check(earlier, capsys):
     ) in printed
     assert "     0  closure (of 26)" in printed and "not run yet: " not in printed
     assert "     0  inventory (of 20)" in printed
-    assert "     0  re-scoring (of 0)" in printed  # no corpus's truth is held there
+    assert "     0  re-scoring (of 0)" in printed
+    assert f"    20  {dryrun.HELD_NOT_SCORED} (of 20)" in printed
     assert f"reported, not a check: {dryrun.VALIDATION_DIFFERS}: " in printed
     assert f"reported, not a check: {dryrun.SAVED_PREDICTIONS}: " in printed
     report = json.loads((Path(out) / dryrun.REPORT).read_text())
-    assert report["entries"] == 10
+    assert report["entries"] == 10 and report["passes"] is False
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {dryrun.HELD_NOT_SCORED: 20}
+    # on a host that scores every held file again every count is zero, and the status is 0
+    monkeypatch.setattr(importing_command, "_rescorer", lambda args: landed_again)
+    again = str(earlier.tmp / "out-again")
+    assert cli.main(["import", "dry-run", *common, "--out", again, "--now", NOW]) == 0
+    printed = capsys.readouterr().out
+    assert "     0  re-scoring (of 20)" in printed
+    assert f"     0  {dryrun.HELD_NOT_SCORED} (of 20)" in printed
 
 
 def test_the_staging_store_may_be_an_object_store_location(earlier, monkeypatch, capsys):
@@ -1763,6 +1840,7 @@ def test_the_staging_store_may_be_an_object_store_location(earlier, monkeypatch,
         return FolderStore(kept)
 
     monkeypatch.setattr(objectstore, "ObjectArea", area)
+    monkeypatch.setattr(importing_command, "_rescorer", lambda args: landed_again)
     location = objectstore.SCHEME + "a-bucket/staging"
     out = earlier.tmp / "out"
     arguments = ["--root", str(earlier.root), "--name", NAME, "--tree", str(earlier.folder)]
@@ -2435,8 +2513,10 @@ def test_a_rerun_file_shown_to_be_the_landed_results_passes_and_lands(earlier):
 
 def test_a_rerun_file_where_truth_is_not_held_is_counted(earlier):
     earlier.made_again(4)  # the corpus of seed 4 is not scored again here
-    report = earlier.dry_run("a")
-    assert _counts(report) == dict.fromkeys(report["checks"], 0) | {"re-runs": 4}
+    report = earlier.dry_run("a", rescore=landed_again_but_seed_4)
+    # the four files are of rung xs, so they are counted as held files not scored too
+    not_shown = {"re-runs": 4, dryrun.HELD_NOT_SCORED: 4}
+    assert _counts(report) == dict.fromkeys(report["checks"], 0) | not_shown
     assert report["passes"] is False
     assert all(
         "not scored again here" in fault for fault in report["checks"]["re-runs"]["examples"]

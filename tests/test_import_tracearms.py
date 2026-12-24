@@ -485,13 +485,13 @@ def test_the_per_trace_entries_are_written_and_every_count_is_zero(earlier):
     block = declared.Block("rootcause-trace", "0.3.0", "xs", "latent", "request", SOURCE_ENTRY)
     _, stated = declared.current(out, block)
     assert stated["conditions"]["settings"] == PER_TRACE | {"reading": "source"}
-    # the five held rankings are staged, and scored again where truth is held (seeds 0 to 3)
+    # the five held rankings are staged, and every held file is scored again
     saved = report["reported"][dryrun.SAVED_PREDICTIONS]
     # by corpus: two files of each of two floors and of three cells of TRACE, three
     # case-level rankings and one per-trace ranking, which is the prediction of two entries
     assert saved["by the predecessor"] == 5 * (6 + 3 + 1)
     assert report["checks"]["inventory"]["of"] == 5 * 15
-    assert report["checks"]["re-scoring"]["of"] == 4 * 15
+    assert report["checks"]["re-scoring"]["of"] == 5 * 15
 
 
 def test_a_per_trace_entry_carries_its_score_file_and_names_its_row(earlier):
