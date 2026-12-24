@@ -408,7 +408,7 @@ already hold a result, or a record that the point was *not run*. Without the dec
 point is not run. Each entry the re-run lands *supersedes* the current entry of its own split
 folder. A declared re-run of a scored point that fails at validation leaves the scored entry
 the point's *state*, which is the entry the plan names, so the same plan run again tries the
-re-run again.
+re-run again. *Landing* takes the declaration from the plan the entry names; nobody states it.
 
 **deployed services** (benchmark). Every service except the client: the BFF, the backends and
 the externals. They are the candidates of every root-cause ranking.
@@ -720,9 +720,11 @@ these two arms is a row the entry does not carry.
 
 **landing** (this harness). Writing a proposed entry into the record (`tbh land`): it is
 checked against its format, its prediction files are fetched from staging and hashed again,
-and it is refused for any broken link, private identifier or occupied address. It has landed
-for the record when its pull request is merged. The earlier harness says *landed* of a result
-that is complete, verified and committed.
+and it is refused for any broken link, private identifier or occupied address. It reads the
+*plan* the entry names, takes from it whether a re-run is declared, and applies its rule again
+to the *sweep table* the entry's freeze names, which it keeps in the record with the
+*validation score documents*. It has landed for the record when its pull request is merged.
+The earlier harness says *landed* of a result that is complete, verified and committed.
 
 **latent (variant)** (benchmark). The variant in which no hidden state is observable. Its
 scoring target is a mixed graph, with bidirected edges. Every result of the earlier harness is
@@ -935,7 +937,9 @@ cloud`, or, for an imported step, `no replica named`. Never a host name.
 
 **plan** (this harness). A dated file that states, before any run, what will be run and the
 rule by which every choice is made on validation: entries, grains, seeds, fixed settings,
-swept settings, the cut's candidate values, the selection rule, caps and declared re-runs.
+swept settings, the cut's candidate values, the selection rule, caps and declared re-runs. An
+entry names its plan by path and content hash, *landing* reads it, and a plan that a landed
+entry names is not edited afterwards.
 
 **point** (this harness). One thing a plan asks to run: one roster entry at one rung, variant,
 grain and seed. `tbh plan resolve` labels each `run`, `reuse`, `rerun`, `needs-declared-rerun`
@@ -1388,6 +1392,12 @@ split folder: no link is made from the `val` folder of a point to its `test` fol
 **sweep** (both harnesses). The settings a plan leaves to validation, each with its candidate
 values; in the earlier harness, a validation run over a grid and the command of that name.
 
+**sweep table** (this harness). What a truth host writes when it scores validation: one row
+for each candidate at each value of the cut, with the value of the plan's metric and, by
+content hash, the validation prediction, its cut form and the *validation score document*. The
+plan's rule is applied to it, a *freeze* names it, and *landing* applies the rule to it again
+and keeps it in the record under `record/_chosen_on/`.
+
 ## T
 
 **table parity** (this harness). A check of the import's dry run: the imported entries give
@@ -1536,6 +1546,11 @@ entry is at it, and no carried score holds a row of it.
 
 **validation read** (both harnesses). A run of a method on the validation split, to choose a
 setting or the cut.
+
+**validation score document** (this harness). The scoring program's output for one validation
+prediction at one value of the cut, written in canonical JSON. A row of a *sweep table* names
+it by content hash, and *landing* keeps it in the record beside the table, so that the record
+alone shows what a choice was made on. The validation predictions themselves are not kept.
 
 **validation scoring (service graph)** (this harness). A scoring of CausalRCA's service graph
 on the corpus of seed 0, over the whole grid of cuts. It is a step of the *graph freeze* of

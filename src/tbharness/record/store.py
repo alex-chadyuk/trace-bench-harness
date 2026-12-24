@@ -1,11 +1,12 @@
-"""The append-only store: where entries sit, which one is current, and landing.
+"""The append-only store: landing, and checking a whole record.
 
-The entries at one set of coordinates sit in one folder (`coords.split_folder`) and form one
-chain: each names the entry it supersedes by content hash, and the entry that nothing
-supersedes is *current*. Two entries that differ only in their conditions sit in different
-folders, are both current, and neither supersedes the other (acceptance scenario 22).
+The entries at one set of coordinates sit in one folder and form one chain, with one
+*current* entry (`chains`, whose names are also this module's: `chain`, `ordered`,
+`current`, `LandingRefused`).
 
-`land` adds an entry or refuses, naming the fault. `problems` checks a whole record, and
+`land` adds an entry or refuses, naming the fault. It reads the plan an entry names, and
+keeps what the entry's freeze names of its choice (`chosen`). `problems` checks a whole
+record, and
 `edited_since` and `changed_schemas_since` check a proposed change against the branch it is
 proposed to: nothing landed may be modified, deleted or renamed, and the schema of a format
 that has landed entries may not change (Non-Negotiable 13; scenarios 12, 28, 35).
@@ -20,22 +21,15 @@ from pathlib import Path
 from .. import canon, coords, declare, envlock, hygiene
 from ..errors import Refusal
 from ..transfer import store as transfer
-from . import formats, reference
+from . import chosen, formats, reference
+from .chains import LandingRefused, chain, current, folder_entries, ordered
+from .chains import read as _read
 from .schema import EntryRefused
 
-RERUN_DECLARED = "declared"
-RERUN_NOT_DECLARED = "not-declared"
+__all__ = ["LandingRefused", "chain", "current", "ordered"]  # as before the chains moved
+
 # top-level folders of the record that hold something other than entries
 _OTHER_FOLDERS_PREFIX = "_"
-
-
-class LandingRefused(Refusal):
-    """A result may not land where and as it was proposed."""
-
-
-def _read(path):
-    data = Path(path).read_bytes()
-    return data, json.loads(data.decode("utf-8"))
 
 
 def entry_files(root):
@@ -51,66 +45,6 @@ def entry_files(root):
         if path.name != coords.CONDITIONS_FILE:
             found.append(relative)
     return sorted(found)
-
-
-def chain(entries, where):
-    """The entries of one folder, oldest first. Refused, naming the coordinates, unless they
-    form one chain: one entry that supersedes nothing, and each other entry superseding a
-    different one of them."""
-    if not entries:
-        return []
-    by_hash = {entry.hash: entry for entry in entries}
-    successors = {}
-    for entry in entries:
-        if entry.supersedes is None:
-            continue
-        if entry.supersedes not in by_hash:
-            raise LandingRefused(
-                f"{where}: {entry.file_name} supersedes {entry.supersedes}, which is not an "
-                "entry at these coordinates"
-            )
-        if entry.supersedes in successors:
-            raise LandingRefused(
-                f"{where}: {successors[entry.supersedes].file_name} and {entry.file_name} both "
-                f"supersede {by_hash[entry.supersedes].file_name}; an entry has one successor"
-            )
-        successors[entry.supersedes] = entry
-    first = [entry for entry in entries if entry.supersedes is None]
-    heads = [entry for entry in entries if entry.hash not in successors]
-    if len(first) != 1 or len(heads) != 1:
-        names = sorted(entry.file_name for entry in (heads if len(heads) != 1 else first))
-        raise LandingRefused(
-            f"{where}: {len(heads)} current entries ({', '.join(names)}); one set of "
-            "coordinates has one"
-        )
-    ordered = [first[0]]
-    while ordered[-1].hash in successors:
-        ordered.append(successors[ordered[-1].hash])
-    if len(ordered) != len(entries):
-        raise LandingRefused(f"{where}: the entries do not form one chain")
-    return ordered
-
-
-def _folder_entries(root, folder):
-    """`[(document, entry)]` for the entry files in one split folder."""
-    found = []
-    for path in sorted((Path(root) / folder).glob("*.json")):
-        _, document = _read(path)
-        found.append((document, formats.read(document, str(folder / path.name))))
-    return found
-
-
-def ordered(root, coordinates, digest):
-    """The entries that have landed at these coordinates, oldest first: one chain."""
-    folder = coords.split_folder(coordinates, digest)
-    entries = [entry for _, entry in _folder_entries(root, folder)]
-    return chain(entries, coordinates.named(digest))
-
-
-def current(root, coordinates, digest):
-    """The current entry at these coordinates, or None if none has landed."""
-    landed = ordered(root, coordinates, digest)
-    return landed[-1] if landed else None
 
 
 def _write_conditions(root, coordinates, digest, conditions):
@@ -177,26 +111,26 @@ def staged_locks(document, staging, what):
     return texts
 
 
-def land(root, document, staging, rerun, now):
+def land(root, document, staging, now):
     """Land a proposed entry. Returns `(path relative to the checkout, landed)`; `landed` is
     False when the same result is already in the record, which changes nothing.
 
     Refused, naming the fault: an entry that states no format or an unknown one; a prediction
     file that is not staged or does not match its hash; a missing field; a broken link between
     steps, or between the freeze and the test read; a step that does not say where it ran; an
-    environment lock that is not staged; a setting its adapter does not declare, or a declared one it does not name; a private
-    identifier; and, by where it would sit: a second current entry at occupied
+    environment lock that is not staged; a setting its adapter does not declare, or a declared
+    one it does not name; a private identifier; a plan the entry names that the checkout does
+    not hold as named; a sweep table or a validation score document the freeze names that is
+    not staged or is not that content; a choice the plan's rule, applied again to the sweep
+    table, does not give; and, by where it would sit: a second current entry at occupied
     coordinates, a second successor of one entry, or a re-run that the plan does not declare.
 
-    `rerun` says whether the plan declares a re-run at these coordinates (`RERUN_DECLARED` or
-    `RERUN_NOT_DECLARED`). The caller states it: `tbh job collect` prints it from the
-    description's label, and landing does not read the plan. The owner approved that as
-    the standing arrangement on 2026-12-18 and reversed it on 2026-12-22 (landing is to
-    read the plan the entry names); the reversal is not built yet."""
-    if rerun not in (RERUN_DECLARED, RERUN_NOT_DECLARED):
-        raise LandingRefused(
-            f"rerun is {rerun!r}, not {RERUN_DECLARED!r} or {RERUN_NOT_DECLARED!r}"
-        )
+    Landing reads the plan an entry names (`chosen.plan_of`) and takes from it whether a
+    re-run at the entry's point is declared, and the rule of the choice. Nobody states
+    either to it (owner's ruling, 2026-12-22, which reversed the arrangement of 2026-12-18
+    that the caller stated the declaration). An entry that names no plan, as every imported
+    one does, has none read and cannot be a re-run. What the freeze names of its choice is
+    kept under `record/_chosen_on/` (`chosen`)."""
     what = "the entry"
     reader = formats.reader(document, what)
     staged = transfer.stage(document, staging, now)
@@ -211,15 +145,21 @@ def land(root, document, staging, rerun, now):
     coordinates, digest = entry.coordinates, entry.conditions_digest
     where = coordinates.named(digest)
     folder = coords.split_folder(coordinates, digest)
-    existing = _folder_entries(root, folder)
-    ordered = chain([e for _, e in existing], where)
+    existing = folder_entries(root, folder)
+    landed = chain([e for _, e in existing], where)
     proposed = transfer.without_receipts(staged)
     for landed_document, landed_entry in existing:
         if transfer.without_receipts(landed_document) == proposed:
             return folder / landed_entry.file_name, False
 
-    if ordered:
-        head = ordered[-1]
+    # the plan the entry names: an entry of this harness names one, an imported one none
+    plan, plan_entry = chosen.plan_of(root, staged, what) if staged["format"] == 1 else (None, None)
+    kept = {}
+    if plan_entry is not None:
+        kept = chosen.kept(staged, plan_entry, chosen.from_staging(staging), what)
+
+    if landed:
+        head = landed[-1]
         if entry.supersedes is None:
             raise LandingRefused(
                 f"{where}: {head.file_name} is current there and the entry supersedes nothing; "
@@ -230,9 +170,15 @@ def land(root, document, staging, rerun, now):
                 f"{where}: the entry supersedes {entry.supersedes}, which is not the current "
                 f"entry ({head.file_name}, {head.hash}); an entry has one successor"
             )
-        if rerun != RERUN_DECLARED:
+        if plan_entry is None:
             raise LandingRefused(
-                f"{where}: a result has landed there and the plan declares no re-run"
+                f"{where}: a result has landed there and the entry names no plan; a re-run is "
+                "declared by the plan its entry names"
+            )
+        if not chosen.rerun_declared(root, plan_entry, coordinates, digest):
+            raise LandingRefused(
+                f"{where}: a result has landed there and the plan the entry names "
+                f"({plan.path}) declares no re-run of what has landed at its point"
             )
     elif entry.supersedes is not None:
         raise LandingRefused(
@@ -242,6 +188,7 @@ def land(root, document, staging, rerun, now):
     _write_conditions(root, coordinates, digest, entry.conditions)
     for text in locks:
         envlock.store(root, text)
+    chosen.keep(root, kept)
     path = folder / entry.file_name
     (Path(root) / folder).mkdir(parents=True, exist_ok=True)
     with open(Path(root) / path, "xb") as handle:
@@ -277,6 +224,11 @@ def problems(root):
             private = hygiene.identifier_offences(data.decode("utf-8"))
             if private:
                 raise EntryRefused(f"{relative} holds a private identifier: {private[0][1]}")
+            if document["format"] == 1:
+                # the plan it names is in `plans/` as named, and what its freeze names of
+                # its choice is kept and bears the choice out
+                _, plan_entry = chosen.plan_of(root, document, str(relative))
+                chosen.kept(document, plan_entry, chosen.from_record(root), str(relative))
         except (Refusal, ValueError) as fault:
             found.append(str(fault) if str(relative) in str(fault) else f"{relative}: {fault}")
             continue

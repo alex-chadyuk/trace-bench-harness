@@ -15,6 +15,7 @@ import subprocess
 import pytest
 from fixture_chain import (
     BIGRAM,
+    CUTS,
     GRAPH_ENTRY,
     Clock,
     add_graph_adapter,
@@ -33,7 +34,7 @@ from tbharness.commands import job as commands_job
 from tbharness.corpus.fetch import TruthRefused
 from tbharness.isolate import build
 from tbharness.isolate.docker import Exit
-from tbharness.record import store
+from tbharness.record import chosen, store
 from tbharness.record.formats import f1
 from tbharness.transfer import rendezvous
 from tbharness.transfer.local import FolderStore
@@ -145,7 +146,7 @@ def test_a_swept_setting_makes_the_method_host_wait_for_its_chosen_settings(lab)
     assert [(i["from_step"], i["hash"]) for i in given] == [
         ("freeze", frozen["chosen_settings_hash"])
     ]
-    assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)[1]
+    assert store.land(one.root, entry, staging, NOW)[1]
 
 
 def test_an_entry_that_chooses_only_its_cut_runs_straight_through_and_lands(lab):
@@ -208,7 +209,7 @@ def test_an_entry_that_chooses_only_its_cut_runs_straight_through_and_lands(lab)
     assert entry["scores"]["type-level"]["output"]["directed"]["f1"] == 0.5
     assert sorted(entry["predictions"]) == ["type-level", "type-level-ranking"]
 
-    path, landed = store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)
+    path, landed = store.land(one.root, entry, staging, NOW)
     assert landed and store.problems(one.root) == []
     locks = sorted((one.root / "record" / "_env").glob("*.txt"))
     assert len(locks) == len({step["environment"] for step in steps}) == 3
@@ -230,7 +231,7 @@ def test_an_entry_that_chooses_only_its_cut_runs_straight_through_and_lands(lab)
     assert resolved.points[0].reason.endswith("has landed and is reused")
     with pytest.raises(describe.DescriptionRefused, match="nothing to describe"):
         describe.describe(one.root, resolved)
-    assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW) == (path, False)
+    assert store.land(one.root, entry, staging, NOW) == (path, False)
 
 
 def _work(one, name, step):
@@ -305,14 +306,14 @@ def test_chosen_settings_with_a_value_the_plan_did_not_list_are_refused():
     assert freeze.check_chosen({**expected, "chosen": {"max_len": 64}}, expected, listed) == {
         "max_len": 64
     }
-    for chosen, fault in (
+    for picked, fault in (
         ({"max_len": 32}, "which the plan did not list"),
         ({"max_len": 64.0}, "which the plan did not list"),  # written forms are compared
         ({}, "the chosen settings hold no value"),
         ({"max_len": 64, "tau": 0.4}, "'tau' is not one the plan sweeps"),
     ):
         with pytest.raises(freeze.FreezeRefused, match=fault):
-            freeze.check_chosen({**expected, "chosen": chosen}, expected, listed)
+            freeze.check_chosen({**expected, "chosen": picked}, expected, listed)
     with pytest.raises(freeze.FreezeRefused, match="another plan hash"):
         freeze.check_chosen(
             {**expected, "plan_hash": "sha256:" + "2" * 64, "chosen": {"max_len": 2}},
@@ -454,8 +455,10 @@ def test_a_test_read_stopped_at_a_cap_is_recorded_as_not_run_with_its_reason(lab
         "not-run",
     ]
     assert entry["freeze"]["cut"]["value"] == 0.4 and entry["test_read_started"]
-    _, landed = store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)
+    _, landed = store.land(one.root, entry, staging, NOW)
     assert landed and store.problems(one.root) == []
+    # it has a freeze, so what the freeze names is kept with it
+    assert (one.root / chosen.path_of(entry["freeze"]["chosen_on"]["sweep_table"])).is_file()
     # A point recorded as not run is not run again by the same plan; a later one declares it.
     resolved = plans.resolve(one.root, plans.load(one.root, one.plan_path))
     assert [point.label for point in resolved.points] == [plans.REUSE]
@@ -482,7 +485,9 @@ def test_a_validation_read_that_fails_is_recorded_as_not_run_and_no_test_is_read
     entry, staging = one.entry()
     assert entry["coordinates"]["split"] == "val" and entry["freeze"] is None
     assert [step["step"] for step in entry["steps"]] == ["not-run"]
-    assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)[1]
+    assert store.land(one.root, entry, staging, NOW)[1]
+    # it has no freeze, and keeps nothing
+    assert not (one.root / chosen.FOLDER).exists() and store.problems(one.root) == []
     resolved = plans.resolve(one.root, plans.load(one.root, one.plan_path))
     assert [(point.label, point.supersedes) for point in resolved.points] == [
         (plans.REUSE, {"test": None, "val": None})
@@ -497,9 +502,7 @@ def _failing_at_validation(one):
     m.runtime.fail = lambda command: Exit(3, None, None, None)
     one.run("m", 1, METHOD_PLACE), one.run("s", 2, TRUTH_PLACE)
     entry, staging = one.entry()
-    (point,) = one.resolution.points
-    declared = store.RERUN_DECLARED if point.label == plans.RERUN else store.RERUN_NOT_DECLARED
-    path, landed = store.land(one.root, entry, staging, declared, NOW)
+    path, landed = store.land(one.root, entry, staging, NOW)
     assert landed and entry["coordinates"]["split"] == "val"
     return entry, _current(one, "val")
 
@@ -528,17 +531,26 @@ def test_a_declared_rerun_that_fails_at_validation_again_supersedes_in_its_own_s
     assert store.problems(one.root) == [] and _current(one, "test") is None
 
 
-def test_a_rerun_that_is_not_declared_at_landing_is_refused_at_val_as_at_test(lab):
+def test_a_rerun_the_plan_does_not_declare_is_refused_at_val_as_at_test(lab):
+    """A record of a point not run is current at `val`. A second one there is refused
+    unless the plan it names declares the re-run: landing asks that plan, and nobody
+    states it."""
     one = lab()
     one.describe()
-    _, held = _failing_at_validation(one)
+    first, held = _failing_at_validation(one)
+    _, staging = one.collect()
+    # a second record under the same plan, which declares nothing
+    second = json.loads(canon.canonical(first))
+    second["supersedes"] = held.hash
+    second["budget"]["planned"] = {"amount": 1.0, "unit": "hours"}
+    wanted = "declares no re-run of what has landed at its point"
+    with pytest.raises(store.LandingRefused, match=wanted) as refusal:
+        store.land(one.root, second, staging, NOW)
+    assert "(plans/2026-12-03-floors.toml)" in str(refusal.value)
+    # under a plan that declares it, the record lands
     one.again("2026-12-04-again", plan_entry(rerun_entries=[held.hash]))
-    m, _, _ = one.host("m")
-    m.runtime.fail = lambda command: Exit(3, None, None, None)
-    one.run("m", 1, METHOD_PLACE), one.run("s", 2, TRUTH_PLACE)
-    second, staging = one.entry()
-    with pytest.raises(store.LandingRefused, match="the plan declares no re-run"):
-        store.land(one.root, second, staging, store.RERUN_NOT_DECLARED, NOW)
+    again, now_held = _failing_at_validation(one)
+    assert again["supersedes"] == held.hash and now_held.supersedes == held.hash
 
 
 def test_a_points_state_is_its_test_entry_where_there_is_one_and_no_link_crosses_folders(lab):
@@ -554,7 +566,7 @@ def test_a_points_state_is_its_test_entry_where_there_is_one_and_no_link_crosses
     assert all(r["ended"] == job.COMPLETE for r in one.run_both())
     entry, staging = one.entry()
     assert entry["coordinates"]["split"] == "test" and entry["supersedes"] is None
-    assert store.land(one.root, entry, staging, store.RERUN_DECLARED, NOW)[1]
+    assert store.land(one.root, entry, staging, NOW)[1]
     scored = _current(one, "test")
     assert _current(one, "val").hash == held.hash and store.problems(one.root) == []
 
@@ -635,7 +647,7 @@ def test_a_failed_rerun_of_a_scored_point_shows_on_both_hosts_and_in_the_plan(
         .endswith(f"host 2 of {describe.run_id(one.document)}: complete")
     )
     entry, staging = one.entry()
-    assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)[1]
+    assert store.land(one.root, entry, staging, NOW)[1]
     scored = _current(one, "test")
 
     one.again("2026-12-04-again", plan_entry(rerun_entries=[scored.hash]))
@@ -680,7 +692,7 @@ def test_a_failed_rerun_of_a_scored_point_shows_on_both_hosts_and_in_the_plan(
 
     failed, staging = one.entry()
     assert failed["coordinates"]["split"] == "val" and failed["supersedes"] is None
-    assert store.land(one.root, failed, staging, store.RERUN_DECLARED, NOW)[1]
+    assert store.land(one.root, failed, staging, NOW)[1]
     first = _current(one, "val")
     assert _current(one, "test").hash == scored.hash
     # the same plan, resolved again: the re-run is tried again, and the plan says why
@@ -736,7 +748,7 @@ def test_a_rerun_of_a_scored_point_that_fails_at_test_is_not_tried_again(lab):
     one.describe()
     one.run_both()
     entry, staging = one.entry()
-    assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)[1]
+    assert store.land(one.root, entry, staging, NOW)[1]
     scored = _current(one, "test")
 
     one.again("2026-12-04-again", plan_entry(rerun_entries=[scored.hash]))
@@ -750,9 +762,73 @@ def test_a_rerun_of_a_scored_point_that_fails_at_test_is_not_tried_again(lab):
     ]
     failed, staging = one.entry()
     assert failed["coordinates"]["split"] == "test" and failed["supersedes"] == scored.hash
-    assert store.land(one.root, failed, staging, store.RERUN_DECLARED, NOW)[1]
+    assert store.land(one.root, failed, staging, NOW)[1]
     (point,) = plans.resolve(one.root, plans.load(one.root, one.plan_path)).points
     assert point.label == plans.REUSE and point.reason.endswith(plans.NOT_RUN_AND_NOT_RUN_AGAIN)
+
+
+def test_landing_reads_the_plan_and_keeps_what_the_freeze_names(lab):
+    """Owner's ruling, 2026-12-22. The sweep table and the validation score documents a
+    freeze names come with the result, are staged, and are kept in the record; the
+    validation predictions are not. Landing takes the re-run declaration from the plan the
+    entry names and from nobody else. (Until this was built landing believed its caller
+    both ways, and kept nothing of what the freeze names.)"""
+    one = lab()
+    one.describe()
+    one.run_both()
+    first, staging = one.entry()
+    chosen_on = first["freeze"]["chosen_on"]
+    named = [chosen_on["sweep_table"], *chosen_on["scores"]]
+    assert chosen_on["scores"] and all(staging.fetch(name) is not None for name in named)
+    assert all(staging.fetch(name) is None for name in chosen_on["predictions"])
+    assert store.land(one.root, first, staging, NOW)[1]
+    scored = _current(one, "test")
+    for name in named:
+        data = (one.root / chosen.path_of(name)).read_bytes()
+        assert canon.content_hash(data) == name and data == canon.canonical(json.loads(data))
+    assert len(list((one.root / chosen.FOLDER).iterdir())) == len(named)
+    # the kept table is the one the choice was made on: a row for each value of the plan's
+    # cut, each naming a kept score document, and the frozen cut among them
+    table = json.loads((one.root / chosen.path_of(chosen_on["sweep_table"])).read_bytes())
+    assert [row["cut"] for row in table["rows"]] == CUTS
+    assert {row["score"] for row in table["rows"]} == set(chosen_on["scores"])
+    assert first["freeze"]["cut"]["value"] in CUTS and store.problems(one.root) == []
+
+    # a second result of the same plan, which declares no re-run: refused
+    second = json.loads(canon.canonical(first))
+    second["supersedes"] = scored.hash
+    second["budget"]["planned"] = {"amount": 1.0, "unit": "hours"}
+    assert plans.load(one.root, one.plan_path).entries[0].rerun_entries == ()
+    with pytest.raises(store.LandingRefused, match="declares no re-run of what has landed"):
+        store.land(one.root, second, staging, NOW)
+
+    # a re-run its plan declares lands, and nobody states it
+    one.again("2026-12-04-again", plan_entry(rerun_entries=[scored.hash]))
+    assert [p.label for p in one.resolution.points] == [plans.RERUN]
+    one.run_both()
+    third, staging = one.entry()
+    assert third["supersedes"] == scored.hash
+    assert store.land(one.root, third, staging, NOW)[1]
+    assert _current(one, "test").supersedes == scored.hash and store.problems(one.root) == []
+
+
+def test_a_truth_host_started_again_after_the_freeze_still_keeps_what_it_names(lab):
+    """The sweep table and the score documents cross with the freeze, so a fresh machine
+    given the truth host's number scores test and keeps them with the result, though it
+    never scored validation."""
+    one = lab(plan_entry(sweep=SWEPT))
+    one.describe()
+    assert one.run("m", 1, METHOD_PLACE)["ended"] == job.WAITING
+    assert one.run("s", 2, TRUTH_PLACE)["ended"] == job.WAITING
+    assert one.run("m", 1, METHOD_PLACE)["ended"] == job.COMPLETE
+    assert one.run("another", 2, TRUTH_PLACE)["ended"] == job.COMPLETE
+    entry, staging = one.entry()
+    chosen_on = entry["freeze"]["chosen_on"]
+    # two candidates at each value of the cut
+    table = json.loads(staging.fetch(chosen_on["sweep_table"]).read_bytes())
+    assert len(table["rows"]) == len(SWEPT["max_len"]) * len(CUTS)
+    assert store.land(one.root, entry, staging, NOW)[1] and store.problems(one.root) == []
+    assert (one.root / chosen.path_of(chosen_on["sweep_table"])).is_file()
 
 
 def test_test_is_not_scored_before_its_freeze_is_written(lab):
@@ -830,7 +906,7 @@ def test_a_validation_that_cannot_be_scored_after_the_test_read_leaves_the_point
         json.loads(p.read_bytes()) for p in _objects(one, rendezvous.RESULTS) if p.suffix == ".json"
     ]
     assert not any("directed" in document for document in kept)
-    _, landed = store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)
+    _, landed = store.land(one.root, entry, staging, NOW)
     assert landed and store.problems(one.root) == []
     # a later read at those coordinates is a re-run that a plan declares
     resolved = plans.resolve(one.root, plans.load(one.root, one.plan_path))
@@ -922,7 +998,7 @@ def test_route_b_nothing_is_chosen_and_the_method_host_writes_the_freeze(lab):
     assert entry["freeze"]["chosen_on"] == freeze.nothing_chosen_on()
     assert sorted(entry["scores"]) == ["type-level"]
     assert entry["scores"]["type-level"]["output"]["directed"]["f1"] == 0.8
-    assert store.land(one.root, entry, staging, store.RERUN_NOT_DECLARED, NOW)[1]
+    assert store.land(one.root, entry, staging, NOW)[1]
     assert store.problems(one.root) == []
 
 
@@ -1015,10 +1091,10 @@ def test_tbh_job_collect_writes_the_entries_and_prints_how_to_land_them(lab, cap
     assert cli.main(arguments) == 0
     printed = capsys.readouterr().out
     (written,) = sorted((out / "entries").glob("*.json"))
-    assert f"tbh land --root <checkout> --entry {written}" in printed
-    assert "--rerun not-declared" in printed
+    assert f"tbh land --root <checkout> --entry {written} --staging {out / 'staging'}\n" in printed
+    assert "--rerun" not in printed
     land = ["land", "--root", str(one.root), "--entry", str(written)]
-    land += ["--staging", str(out / "staging"), "--rerun", "not-declared"]
+    land += ["--staging", str(out / "staging")]
     assert cli.main(land) == 0 and store.problems(one.root) == []
     assert capsys.readouterr().out.startswith(
         "landed: record/structure-population/0.3.0/xs/latent/"

@@ -16,7 +16,7 @@ from fixture_chain import (
     graph_entry,
     plan_entry,
 )
-from fixture_entries import format_0, format_1
+from fixture_entries import format_0, format_1, plant
 
 from tbharness import cli, conditions
 from tbharness import plan as plans
@@ -55,7 +55,8 @@ def _land(root, tmp_path, seed):
     staging = tmp_path / f"staging-{seed}"
     staging.mkdir()
     document, kept = format_1(staging, _coordinates(seed), CONDITIONS, f1=0.25 + seed / 100)
-    _, landed = store.land(root, document, kept, store.RERUN_NOT_DECLARED, NOW)
+    plant(root, document, kept=False)
+    _, landed = store.land(root, document, kept, NOW)
     assert landed
     return document
 
@@ -100,7 +101,7 @@ def test_a_result_of_another_version_needs_a_declared_rerun_and_the_other_points
     imported = format_0(_coordinates(2))
     imported["conditions"] = CONDITIONS
     imported["conditions_digest"] = conditions.digest(CONDITIONS)
-    path, _ = store.land(root, imported, None, store.RERUN_NOT_DECLARED, NOW)
+    path, _ = store.land(root, imported, None, NOW)
     entry_hash = "sha256:" + __import__("hashlib").sha256((root / path).read_bytes()).hexdigest()
 
     _, resolution = _resolve(tmp_path, plan_entry(seeds=[1, 2]))
@@ -132,8 +133,16 @@ def test_a_declared_rerun_of_the_plans_own_version_names_the_entry_and_runs_once
     # once the re-run has landed, the entry the plan names is no longer the current one
     staging = tmp_path / "staging-rerun"
     staging.mkdir()
-    again, kept = format_1(staging, _coordinates(0), CONDITIONS, f1=0.5, supersedes=current.hash)
-    store.land(root, again, kept, store.RERUN_DECLARED, NOW)
+    again, kept = format_1(
+        staging,
+        _coordinates(0),
+        CONDITIONS,
+        f1=0.5,
+        supersedes=current.hash,
+        rerun_entries=[current.hash],
+    )
+    plant(root, again, kept=False)
+    store.land(root, again, kept, NOW)
     _, resolution = _resolve(tmp_path, plan_entry(rerun_entries=[current.hash]))
     assert [point.label for point in resolution.points] == [plans.REUSE]
 

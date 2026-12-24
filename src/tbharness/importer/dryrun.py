@@ -740,7 +740,7 @@ def run(importing, out, staging, now, rescore, pool, score_reference):
     for document, facts in written:
         _stage(document, facts, staging, not_staged, to_fetch)
         try:
-            path, _ = store.land(out, document, staging, store.RERUN_NOT_DECLARED, now)
+            path, _ = store.land(out, document, staging, now)
         except Refusal as fault:
             refused.append(f"{facts['cell']}: {fault}")
             continue

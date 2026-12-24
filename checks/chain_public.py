@@ -230,7 +230,7 @@ def run(root, benchmark, work, runtime, environments):
             path = LANDED.format(entry=roster_entry, grain=grain, name=landed)
             theirs = fetch_predecessor(path, work / "landed" / roster_entry / grain / landed)
             compare(f"the {scored} score", entry["scores"][scored]["output"], theirs)
-        path, landed = store.land(checkout, entry, staging, store.RERUN_NOT_DECLARED, launch.now())
+        path, landed = store.land(checkout, entry, staging, launch.now())
         print(f"{'landed ' if landed else 'DIFFERS: not landed'} {path}")
         differing += not landed
     problems = store.problems(checkout)
