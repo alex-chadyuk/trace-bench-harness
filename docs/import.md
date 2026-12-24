@@ -12,6 +12,9 @@ carry, under the earlier names.
   and which folders of each are read: the main results, the freezes, the four study families
   and the earlier harness's own tables. The import reads tracked files of that commit and
   nothing else.
+- `not-imported.json`: every landed score file of the tag that is in no entry, by reason.
+  It is written with the entries when the import is proposed (*Proposing the entries*) and
+  is not there before.
 - `classification.toml`: what each argument of the earlier harness is to this one. The owner
   ruled on it twice on 2026-12-04 and on every row left open since on 2026-12-05. No
   question is open.
@@ -706,6 +709,14 @@ does not, which is no difference of value and is shown; and every cell of the ma
 with fewer than five seeds, which is exploratory by the PRD's rule and has no number in a
 comparison table.
 
+The report also names everything the dry run wrote by one hash (`written`), and the
+command prints it in its last line: every entry without its staging receipts, each by its
+cell of the tag; every reference record; every first declaration of benchmarking
+conditions; and the list of what is not imported. The hash does not depend on the host,
+on the folder written to or on the time the receipts carry, so two hosts that state one
+hash wrote the same import. It is what ties the entries that are proposed to the dry run
+that passed (*Proposing the entries*).
+
 A file that a manifest names and the staging store does not hold is listed in
 `to-fetch.json`, with the hash and size the manifest states and the place its test read ran.
 Where those files are kept is not in this repository. Whoever holds them fetches each,
@@ -917,6 +928,104 @@ day. Every line the dry run prints is the line it printed before, and it prints 
 - It does not pass, for two counts now, both for want of structure truth: that one, and
   `re-runs` 40 of 40.
 
+**The whole import on a host that holds the truth of rungs xs and s, 2026-12-23: the
+rehearsal.** The owner's host, at the commit that recorded the first rulings of that day,
+with the whole truth of the ten corpora of the two rungs fetched from the public dataset
+and a held folder built from the staging store alone. **The dry run passed, for the first
+time anywhere:** it exited with status 0, and its report says so.
+
+- 2,744 entries written, and all land. Every check counts nothing. Each has the `of` it
+  has on the laptop, but for the two that score again, which cover more here:
+- `re-scoring` 0 of 2,196: every held prediction file of rungs xs and s, scored again by
+  the benchmark's scorer, gives its landed score exactly. The reported line of files not
+  scored again lists rungs m (828), l (620) and xl (620) and no file of rung xs or s, so
+  the check built later that day, `held files not scored again`, would have counted 0 of
+  2,196 there.
+- `re-runs` 0 of 40: the start-view floors' files of the run made again are the landed
+  results'.
+- `reference re-scoring` 0 of 296, and `reference rows not computed again` 0 of 174; the
+  130 rows of rungs m, l and xl are reported.
+- Its list of what is not imported is, byte for byte, the list the laptop writes.
+
+It also timed what nobody had timed outside the floors. From the two listings of when
+each output was written, on a cloud host of eight virtual processors, one scoring process
+at a time, in seconds a file (the median, and the largest where it differs much):
+
+| | rung xs | rung s |
+|---|---|---|
+| a structure file | 0.58 | 0.91 (4.2) |
+| a case-level ranking; a run-averaged score | 0.56 | 0.56 |
+| a service graph | 0.53 | 0.54 |
+| a per-trace ranking | 0.73 | 27 (29) |
+| a call for a corpus's per-trace reference rows at one context length | 0.90 | 30 (33) |
+| the topology row of a service graph | 0.53 | 0.53 |
+
+Scoring the 2,196 files again took 42 minutes, the reference rows 5, the dry run 59 and
+the whole job 67. Only the work per failed trace grows much with the rung. A per-trace
+score is written under one name a rung and seed, so the listing shows the last one of
+each: five of rung s are in it, and two gaps of 133 s and 938 s, which at the same rate
+are 5 and 35 more.
+
+## Proposing the entries
+
+```
+tbh import propose --root . --name predecessor-2026-11-14 --tree <folder> \
+    --held <work folders> --staging <store> --passed <report.json> \
+    --work <new folder> --now <time>
+```
+
+The dry run passes on a host that holds truth, and the entries are committed from a
+checkout, which need not be that host. `tbh import propose` writes the import into the
+checkout's `record/`, and **refuses unless it is given the report of a dry run that
+passed and that wrote what this host is about to write.** It builds the import with the
+writer, as the dry run does, and writes nothing unless the report
+
+- is of this import, at the commit the import's table of sources names;
+- made exactly the checks this checkout's dry run makes (`dryrun.CHECKS`), so that the
+  report of a dry run of an earlier commit, which made fewer, is refused by the name of
+  the check it did not make;
+- counts zero under each of them, names nothing as not run yet, and says that it passed:
+  every count is read, and the report's own word is not taken alone;
+- states, as what its dry run wrote, the hash of what this host would write.
+
+Then every prediction file an entry names has to be in the staging store, or nothing is
+written. Then each entry lands through the record's own landing, which hashes its files
+again and writes their receipts with the time given; the reference records and the first
+benchmarking conditions are written through their own doors; the list of what is not
+imported is written to `imports/<import>/not-imported.json`, in canonical JSON; and the
+whole record is checked, as `tbh record check` checks it. Nothing is scored, and none of
+the dry run's checks is made again: the hash says that they were made of these files. A
+second run changes nothing. `--work` is a new folder for what an object-store staging
+store hands over; a folder store leaves it empty.
+
+What it wrote is proposed in a pull request, and has landed when the owner merges it.
+The report is a file, and the command cannot tell who wrote it: where it came from is
+said in that pull request.
+
+**On the tag, 2026-12-23, on the laptop.** The dry run prints `written: 2744 entries, 65
+reference records, 382 first benchmarking conditions and 2026 score files listed as not
+imported`, together `sha256:5e722d7bcf8a2544…`. The writer alone, with nothing landed,
+gives the same hash, and gives it again for a held folder built from the staging store
+as a truth-holding host builds it. Given the rehearsal's report, the command refuses it
+by name: that dry run did not make `held files not scored again`. Given the laptop's own
+report, it refuses on the count, 1,765 of 2,196. So nothing can be proposed from either,
+and no entry is proposed: a dry run of this commit has to pass on a host that holds the
+truth of rungs xs and s, and state that hash.
+
+The writing itself was tried once into a scratch checkout, with a stand-in for that
+report (the laptop's, its two counts set to zero by hand, and used for nothing else): in
+76 seconds it wrote the 3,741 files, byte for byte those the dry run wrote under its own
+folder; `tbh record check` found 2,744 entries and no problem, and `tbh hygiene` nothing.
+
+**Sizes.** The import is 3,741 files under `record/`, 90.9 MiB: 2,744 entries and the 550
+`conditions.json` of their folders (88.9 MiB; an entry is 7 to 96 kB, 23 kB at the
+median and 34 kB on average, and none reaches 100 kB), 65 reference records (1.7 MiB) and
+382 declarations (0.3 MiB), in 6,958 folders; and the list of what is not imported, 235
+kB in one line.
+Compressed together they are 22 MB. By scenario: `structure-population` 62.5 MiB,
+`rootcause-trace` 14.2, `rootcause-case` 8.5, `structure-sequence` 3.3,
+`rootcause-servicegraph` 0.4.
+
 ## Choices approved as built
 
 Two pull requests of the import each ended with a list of choices the build had made and
@@ -1114,6 +1223,35 @@ file the import does not hold is in neither number; and that the reported line o
 left as it was, listing every rung, so that an unscored file of rung xs or s shows both in
 the count and in that line.
 
+The owner decided the same evening, after the rehearsal had passed, how the entries are
+written:
+
+31. By a command of its own, `tbh import propose`, which lands everything through the
+    record's own landing into the checkout. A dry run's report names what it wrote by one
+    hash that does not depend on the time of the receipts, and the command refuses
+    without a passing report that states the same hash and the same list of checks. The
+    rehearsal ran the commit before, so a dry run of the commit that builds this has to
+    pass on a host that holds the truth of rungs xs and s before entries are proposed.
+32. The list of what is not imported is tracked at
+    `imports/predecessor-2026-11-14/not-imported.json`, written by the same command,
+    with a test that it lists exactly the tag's score files that are in no entry.
+33. Naming a study, which the plan asks of the import ("one named study per family"), is
+    left to the milestone that builds study plans. A study family's results land as
+    entries at their own conditions and declare no benchmarking conditions; nothing
+    names a study yet, and that stays open for the owner.
+
+The build of 31 and 32 made choices those decisions did not state, and they are the
+owner's to rule on: what the hash covers and how a thing is named in it (an entry by its
+cell of the tag, since its file name carries the hash of its content, receipts and all;
+the import's name, repository and commit among the items); that the list is written in
+canonical JSON, one line, as the plan has every generated file; that the test of 32 asks
+the whole of it of the fixture's tag, and of the repository's own list only what can be
+asked without the tag (canonical JSON, the import and commit it names, no file twice,
+none that a landed entry carries), the rest being the dry run's `closure` on a host that
+holds the tag; that the report is not kept in the repository; that the command makes
+none of the dry run's checks again and checks the whole record after writing; and that
+entries written before a landing was refused are left for whoever ran it to remove.
+
 ## Not built yet
 
 The five scenarios the owner ruled on 2026-12-06 in place of two are named since
@@ -1131,4 +1269,7 @@ structure truth, so `re-runs` and `held files not scored again` count there. No 
 no reference record is proposed,
 and nothing is written under `record/`, before the dry run passes on a host that holds
 every file and the truth of rungs xs and s (owner's ruling, 2026-12-23; until then the
-bar was the truth of every rung).
+bar was the truth of every rung). It passed on such a host that day, at the commit before
+the command that writes the entries was built (*Proposing the entries*). The entries wait
+for one more such run, of a commit that holds the command, whose report the command is
+given.

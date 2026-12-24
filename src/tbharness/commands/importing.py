@@ -13,6 +13,7 @@ from ..importer import (
     dryrun,
     entries,
     index,
+    proposing,
     referencerows,
     reruns,
     rootcause,
@@ -197,13 +198,14 @@ def _reference_scorer(args):
     return score
 
 
-def _run_dry_run(args):
+def _importing(args):
+    """The import a command writes: its tables, the exported tag and the held files."""
     _exported(args)
     if not coords.is_time(args.now):
         raise source.ImportRefused(f"--now {args.now!r} is not a UTC time, YYYY-MM-DDTHH:MM:SSZ")
     if not args.held.is_dir():
         raise source.ImportRefused(f"{args.held} is not a folder")
-    importing = entries.Import(
+    return entries.Import(
         source.load(args.root, args.name),
         classify.load(args.root, args.name),
         reruns.load(args.root, args.name),
@@ -212,10 +214,19 @@ def _run_dry_run(args):
         args.tree,
         args.held,
     )
+
+
+def _staging(args, scratch):
+    """The staging store a command was given: a folder, or an object-store location whose
+    fetched files are kept under `scratch`."""
     if objectstore.is_location(args.staging):
-        staging = objectstore.ObjectArea(args.staging, args.out / "staged")
-    else:
-        staging = local.FolderStore(Path(args.staging))
+        return objectstore.ObjectArea(args.staging, scratch)
+    return local.FolderStore(Path(args.staging))
+
+
+def _run_dry_run(args):
+    importing = _importing(args)
+    staging = _staging(args, args.out / "staged")
     report = dryrun.run(
         importing,
         args.out,
@@ -240,7 +251,37 @@ def _run_dry_run(args):
         print(f"reported, not a check: {name}: {json.dumps(found, sort_keys=True)}")
     for name in report["not_run_yet"]:
         print(f"not run yet: {name}")
+    print(_written(report[dryrun.WRITTEN]))
     return 0 if report["passes"] else 1
+
+
+def _run_propose(args):
+    importing = _importing(args)
+    try:
+        report = json.loads(args.passed.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as fault:
+        raise source.ImportRefused(f"{args.passed} cannot be read as a report: {fault}") from None
+    if args.work.exists() and any(args.work.iterdir()):
+        raise source.ImportRefused(f"{args.work} is not empty; --work is a new folder")
+    args.work.mkdir(parents=True, exist_ok=True)
+    done = proposing.propose(importing, args.root, _staging(args, args.work), args.now, report)
+    new = done["new"]
+    print(_written(done["wrote"]))
+    print(
+        f"new under {coords.RECORD}/: {new['entries']} entries, {new['reference_records']} "
+        f"reference records and {new['benchmarking_conditions']} first benchmarking "
+        f"conditions; {done['not_imported']}: {'written' if new['lists'] else 'there already'}"
+    )
+    return 0
+
+
+def _written(wrote):
+    return (
+        f"written: {wrote['entries']} entries, {wrote['reference_records']} reference records, "
+        f"{wrote['benchmarking_conditions']} first benchmarking conditions and "
+        f"{wrote['files_not_imported']} score files listed as not imported; together "
+        f"{wrote['hash']}"
+    )
 
 
 def _common(parser):
@@ -355,3 +396,46 @@ def register(commands):
         "--now", required=True, help="the time the staged files' receipts carry (UTC, ...Z)"
     )
     dry.set_defaults(handler=_run_dry_run)
+
+    proposed = group.add_parser(
+        "propose",
+        help="write the import into this checkout's record, given a dry run that passed",
+        description=(
+            "Writes every entry of the import into the record of this checkout through the "
+            "record's own landing, with the reference records, the first benchmarking "
+            "conditions and, under imports/, the list of what is not imported. It is given "
+            "the report of a dry run that passed, and refuses unless that dry run made the "
+            "checks this checkout's makes and wrote what this host is about to write: a "
+            "report names that by one hash, which does not depend on the host or the time. "
+            "So the dry run may have passed on another host, one that holds truth. Nothing "
+            "is scored here. What is written is proposed in a pull request."
+        ),
+    )
+    _common(proposed)
+    proposed.add_argument(
+        "--held",
+        required=True,
+        type=Path,
+        help="the folder that holds prediction files, laid out as the earlier work folders",
+    )
+    proposed.add_argument(
+        "--staging",
+        required=True,
+        help="the staging store the prediction files are in: a folder, or an object-store location",
+    )
+    proposed.add_argument(
+        "--passed",
+        required=True,
+        type=Path,
+        help="report.json of a dry run of this import that passed",
+    )
+    proposed.add_argument(
+        "--work",
+        required=True,
+        type=Path,
+        help="a new folder, for files fetched from an object-store staging store",
+    )
+    proposed.add_argument(
+        "--now", required=True, help="the time the staged files' receipts carry (UTC, ...Z)"
+    )
+    proposed.set_defaults(handler=_run_propose)

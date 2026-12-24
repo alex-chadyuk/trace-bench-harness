@@ -1172,13 +1172,18 @@ class Earlier:
             summary = {"rows": rows, "hypotheses": {"H2": {"verdict": "x"}}}
             write(tree / "tables" / "rca-trace-x", "report-trace", summary, pooled)
 
-    def reference_again(self, benchmark, scenario, corpus, scored_object, call, files, arguments):
+    def reference_again(self, benchmark, scenario, corpus, *call):
         """A scoring call that gives every reference row back as the tag's score files hold
-        it, for the corpora of seeds 0 to 3; seed 4's truth is not held. A per-trace row is
-        the one at the context length of the ranking the call is given for its selection,
-        without the field the earlier harness added to a broadcast row after scoring."""
+        it, for the corpora of seeds 0 to 3; seed 4's truth is not held."""
         if corpus["seed"] == 4:
             return None
+        return self.reference_rows(benchmark, scenario, corpus, *call)
+
+    def reference_rows(self, benchmark, scenario, corpus, scored_object, call, files, arguments):
+        """The same scoring call on a host that holds the truth of every corpus. A per-trace
+        row is the one at the context length of the ranking the call is given for its
+        selection, without the field the earlier harness added to a broadcast row after
+        scoring."""
         results = self.folder / ROOTCAUSE / "results" / corpus["rung"] / corpus["variant"]
         results = results / f"seed={corpus['seed']}"
         if call == "score_topology":
