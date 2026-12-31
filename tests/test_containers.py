@@ -7,6 +7,7 @@ They build the floors' environment by its own recipe, run the floors in it, and 
 deliberately cheating program in the same container to see every attempt fail."""
 
 import json
+import re
 import shutil
 import socket
 import stat
@@ -326,11 +327,23 @@ def test_a_process_stopped_at_its_time_cap_leaves_no_result(host, tmp_path):
     assert host["marks"].ran_method(CORPUS.name)  # it did start
 
 
-def test_a_process_stopped_at_its_memory_cap_leaves_no_result(host, tmp_path):
+def test_a_process_stopped_at_its_memory_cap_leaves_no_result(host, tmp_path, memory_flags):
+    """The runtime sets its flag for a kill at the memory cap a moment after the process
+    ends, or (seen three times by 2026-12-24) not within the looks the harness takes. The
+    failure says how many looks it took, and the line is printed when the run ends whether
+    or not this test passes, so that each run of the workflow adds one observation."""
     host["adapter"] = _with_program(tmp_path, HUNGRY)
     host["caps"] = launch.Caps(256 * 1024**2, CAPS.processes, CAPS.seconds, CAPS.threads)
-    with pytest.raises(launch.MethodFailed, match="not run: .*stopped at its memory cap"):
+    with pytest.raises(launch.MethodFailed) as failed:
         launch.launch(**host)
+    said = str(failed.value).splitlines()[0]
+    memory_flags.append(said)
+    assert re.search("not run: .*stopped at its memory cap", said), said
+    assert re.search(
+        r"\); the runtime's memory flag was set "
+        r"(at the first look|after asking again (once|\d+ times), 0\.2 s apart)$",
+        said,
+    ), said
     assert not (host["work"] / "manifest.json").exists()
 
 

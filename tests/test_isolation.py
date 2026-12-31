@@ -420,3 +420,86 @@ def test_a_host_whose_metadata_service_hands_a_container_a_token_is_refused(monk
         else:
             assert build.require_no_metadata_token(Faithful(), IMAGE) == answer
         assert build.gives_token(answer) is refused
+
+
+# ---- a process that ended by a kill: what the runtime's memory flag did ----
+
+KILLED = {"ExitCode": 137, "OOMKilled": False}
+FLAGGED = {"ExitCode": 137, "OOMKilled": True}
+
+
+class _Ended(docker.Docker):
+    """The runtime's own `run` over a process that has ended. `states` is what the runtime
+    answers each time it is asked about the container, the last of them from then on."""
+
+    def __init__(self, states):
+        self.states, self.asked = list(states), 0
+
+    def inspect(self, identifier):
+        state = self.states[min(self.asked, len(self.states) - 1)]
+        self.asked += 1
+        return {"State": state}
+
+
+def _ended(monkeypatch, states):
+    """`(the exit, the waits made, how many times the runtime was asked)`."""
+    waits = []
+    monkeypatch.setattr(
+        docker.subprocess,
+        "run",
+        lambda command, **keywords: subprocess.CompletedProcess(command, 137, "out", "err"),
+    )
+    monkeypatch.setattr(docker.time, "sleep", waits.append)
+    runtime = _Ended(states)
+    return runtime.run("a-container", 60, None, None), waits, runtime.asked
+
+
+def test_a_flag_that_is_there_at_the_first_look_is_said_to_be(monkeypatch):
+    done, waits, asked = _ended(monkeypatch, [FLAGGED])
+    assert done == docker.Exit(None, "memory", "out", "err", docker.MemoryFlag(0, True))
+    assert (waits, asked) == ([], 1)
+    assert done.said_of_the_memory_flag() == (
+        "; the runtime's memory flag was set at the first look"
+    )
+
+
+@pytest.mark.parametrize(
+    ("again", "times"), [(1, "once"), (3, "3 times"), (15, "15 times")], ids=str
+)
+def test_a_flag_that_comes_late_is_counted(monkeypatch, again, times):
+    done, waits, asked = _ended(monkeypatch, [KILLED] * again + [FLAGGED])
+    assert done == docker.Exit(None, "memory", "out", "err", docker.MemoryFlag(again, True))
+    assert (waits, asked) == ([0.2] * again, again + 1)
+    assert done.said_of_the_memory_flag() == (
+        f"; the runtime's memory flag was set after asking again {times}, 0.2 s apart"
+    )
+
+
+def test_a_flag_that_never_comes_is_said_not_to_have_and_the_end_is_a_plain_failure(monkeypatch):
+    """The number of looks and the wait are what they were: asked again 15 times, 0.2 s
+    apart, and then the end is exit status 137, as before the count was kept."""
+    done, waits, asked = _ended(monkeypatch, [KILLED] * 16 + [FLAGGED])
+    assert done == docker.Exit(137, None, "out", "err", docker.MemoryFlag(15, False))
+    assert (waits, asked) == ([0.2] * 15, 16)
+    assert done.said_of_the_memory_flag() == (
+        "; the runtime's memory flag was not set after asking again 15 times, 0.2 s apart"
+    )
+
+
+@pytest.mark.parametrize("status", [0, 1, 143])
+def test_a_process_that_did_not_end_by_a_kill_has_nothing_said_of_the_flag(monkeypatch, status):
+    done, waits, asked = _ended(monkeypatch, [{"ExitCode": status, "OOMKilled": False}])
+    assert done == docker.Exit(status, None, "out", "err", None)
+    assert (waits, asked) == ([], 1) and done.said_of_the_memory_flag() == ""
+
+
+def test_a_process_the_harness_stopped_at_its_time_cap_has_nothing_said_of_the_flag(monkeypatch):
+    def timed_out(command, **keywords):
+        if command[1] == "start":
+            raise subprocess.TimeoutExpired(command, keywords["timeout"])
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(docker.subprocess, "run", timed_out)
+    done = _Ended([KILLED]).run("a-container", 60, None, None)
+    assert done == docker.Exit(None, "time", None, None, None)
+    assert done.said_of_the_memory_flag() == ""

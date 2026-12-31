@@ -33,7 +33,7 @@ from tbharness.bench import call as bench_call
 from tbharness.commands import job as commands_job
 from tbharness.corpus.fetch import TruthRefused
 from tbharness.isolate import build
-from tbharness.isolate.docker import Exit
+from tbharness.isolate.docker import Exit, MemoryFlag
 from tbharness.record import chosen, store
 from tbharness.record.formats import f1
 from tbharness.transfer import rendezvous
@@ -422,7 +422,7 @@ def test_a_split_plan_of_an_entry_that_chooses_only_its_cut_makes_no_host_wait_f
 def _stopped_on(split):
     def fail(command):
         if command[command.index("--split") + 1] == split:
-            return Exit(None, "time", None, None)
+            return Exit(None, "time", None, None, None)
         return None
 
     return fail
@@ -474,7 +474,7 @@ def test_a_validation_read_that_fails_is_recorded_as_not_run_and_no_test_is_read
     one = lab()
     one.describe()
     m, _, _ = one.host("m")
-    m.runtime.fail = lambda command: Exit(3, None, None, None)
+    m.runtime.fail = lambda command: Exit(3, None, None, None, None)
     first = one.run("m", 1, METHOD_PLACE)
     assert first["ended"] == job.COMPLETE
     assert _outcomes(first)["val-predict"] == "not run: val-predict ended with exit status 3"
@@ -499,7 +499,7 @@ def test_a_validation_read_that_fails_is_recorded_as_not_run_and_no_test_is_read
 def _failing_at_validation(one):
     """Run a plan's one point with a validation read that fails, and land its entry."""
     m, _, _ = one.host("m")
-    m.runtime.fail = lambda command: Exit(3, None, None, None)
+    m.runtime.fail = lambda command: Exit(3, None, None, None, None)
     one.run("m", 1, METHOD_PLACE), one.run("s", 2, TRUTH_PLACE)
     entry, staging = one.entry()
     path, landed = store.land(one.root, entry, staging, NOW)
@@ -606,7 +606,7 @@ def _failing_and_saying(runtime, said, status):
         runtime.ran.append(command)
         stderr.write(said.encode("utf-8"))
         stderr.flush()
-        return Exit(status, None, None, None)
+        return Exit(status, None, None, None, None)
 
     runtime.run = failing
 
@@ -737,6 +737,50 @@ def test_a_first_run_that_fails_is_named_last_too_and_is_no_rerun(lab, monkeypat
         f"not run: {point.name}, at split test: test-read was stopped at its time cap",
         f"host 2 of {describe.run_id(one.document)}: complete, with 1 point not run",
     ]
+
+
+@pytest.mark.parametrize(
+    ("ended", "reason", "said"),
+    [
+        (
+            Exit(137, None, None, None, MemoryFlag(15, False)),
+            "test-read ended with exit status 137",
+            "; the runtime's memory flag was not set after asking again 15 times, 0.2 s apart:",
+        ),
+        (
+            Exit(None, "memory", None, None, MemoryFlag(3, True)),
+            "test-read was stopped at its memory cap",
+            "; the runtime's memory flag was set after asking again 3 times, 0.2 s apart",
+        ),
+    ],
+    ids=["never", "late"],
+)
+def test_what_the_memory_flag_did_stays_on_the_host_that_ran_the_process(
+    lab, monkeypatch, capsys, ended, reason, said
+):
+    """Owner's ruling, 2026-12-30. Where a process ended by a kill, the host that ran it
+    says how many times the runtime was asked again for its memory flag, or that the flag
+    never came. That is a diagnostic: the reason, in fixed words, is as it was, and it is
+    all the truth host is sent and all the entry holds."""
+    one = lab()
+    one.describe()
+    m, _, _ = one.host("m")
+    m.runtime.fail = lambda command: ended if "test" in command else None
+    assert _exec(one, monkeypatch, "m", 1, METHOD_PLACE) == commands_job.NOT_RUN_STATUS
+    (point,) = one.resolution.points
+    assert capsys.readouterr().out.splitlines()[-3:] == [
+        f"not run: {point.name}, at split test: {reason}",
+        f"    not run: {reason} (floor/bigram/none/frozen){said}",
+        f"host 1 of {describe.run_id(one.document)}: complete, with 1 point not run",
+    ]
+    assert _exec(one, monkeypatch, "s", 2, TRUTH_PLACE) == commands_job.NOT_RUN_STATUS
+    assert capsys.readouterr().out.splitlines()[-2:] == [
+        f"not run: {point.name}, at split test: {reason}",
+        f"host 2 of {describe.run_id(one.document)}: complete, with 1 point not run",
+    ]
+    entry, _ = one.entry()
+    assert "memory flag" not in canon.canonical(entry).decode("utf-8")
+    assert {score["not_run"] for score in entry["scores"].values()} == {reason}
 
 
 def test_a_rerun_of_a_scored_point_that_fails_at_test_is_not_tried_again(lab):
