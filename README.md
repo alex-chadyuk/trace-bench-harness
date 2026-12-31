@@ -135,6 +135,14 @@ whole import to a scratch folder and checks it, and on a host that holds truth i
 the saved predictions again; `tbh import propose` writes the entries only when it is given
 the report of a dry run that passed. `docs/import.md` describes all of it.
 
+## The reporter
+
+Tables are made from the record alone. The rows of a comparison table are read from the
+declared benchmarking conditions, and a cell shows a number only for five seeds or more of
+one algorithm version. That layer is built; the tables, the paired comparisons and the
+roster as outputs are not yet. `docs/reporter.md` describes what is built and what the
+owner has still to rule on.
+
 ## Glossary
 
 `docs/glossary.md` defines, in alphabetical order, the words of the benchmark, of this
