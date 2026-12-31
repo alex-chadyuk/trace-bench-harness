@@ -1,0 +1,1 @@
+{"data":"whole","grain":"session","settings":{"max_len":64,"method_args":["epochs=50","device=auto","seed=42","max_hop=1","readout=shipped"],"num_sequences":10000,"ordering":"end","sequence_sample":"head"}}
