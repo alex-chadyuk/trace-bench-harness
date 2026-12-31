@@ -60,7 +60,8 @@ eight characters of its content hash, as an entry's does. A record is append-onl
 one for the same corpus names the one it supersedes. The schema is
 `src/tbharness/record/reference-0.json`, the reader `record/reference.py`; like an entry
 format's, the schema may change until the first record lands, and a test fails if it
-changes after.
+changes after. It is frozen: the import's 65 records landed on 2026-12-24, and the owner
+confirmed the schema as it stood.
 
 ```
 format              0

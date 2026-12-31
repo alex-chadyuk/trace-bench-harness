@@ -85,7 +85,9 @@ An earlier format is converted as it is read. Its file stays as written, and a f
 not carry reads back as *not recorded*, never with a supplied value.
 
 A format's schema may change until the first entry of that format lands. After that a test
-fails if it changes.
+fails if it changes. Format 0 is frozen: its first entries, the import's, landed on
+2026-12-24, and the owner confirmed the schema as it stood. Format 1 is free until the
+first result this harness runs lands.
 
 ## Landing
 
