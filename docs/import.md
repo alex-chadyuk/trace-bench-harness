@@ -1020,11 +1020,57 @@ Scoring the 828 files again took 3 h 9 min, of which the 500 structure files 2 h
 and the whole job 3 h 40 min. From rung xs to s to m a structure file goes 0.58, 0.91
 and 14 seconds, and a per-trace ranking 0.73, 27 and 72.
 
-**Rungs l and xl** are being scored again on six more hosts of the owner's, one for rung
-l and one for each seed of rung xl, started the same evening. They were still running
-when the entries were proposed on 2026-12-24: a host's dry run prints nothing, and copies
-nothing out, until it ends. By the owner's ruling (28) they are not required first; what
-they find is reported here when they end.
+**Rungs l and xl scored again, 2026-12-24.** Six more hosts of the owner's, one for rung
+l and one for each seed of rung xl, started the evening of 2026-12-23 at the commit of
+the rehearsal, each holding the truth of its own corpora and of no other. They were still
+running when the entries were proposed and when they landed: by the owner's ruling (28)
+they were not required first. All six ended that day. Each dry run exits with status 1 by
+design, as rung m's did (`re-runs` 40 of 40 and `reference rows not computed again` 174
+of 174), and each host's own last command required every count with its `of` and ended
+with status 0.
+
+- Rung l: `re-scoring` 0 of 620 and `reference re-scoring` 0 of 30.
+- Rung xl, on each of the five hosts: `re-scoring` 0 of 124 and `reference re-scoring` 0
+  of 6. Together 0 of 620 and 0 of 30.
+- Every other check counts nothing, with the same `of` on all six hosts, and each host's
+  list of what is not imported is, in canonical form, the list in this repository.
+
+**So every held prediction file of the import has been scored again, and none differs:**
+2,196 at rungs xs and s, 828 at m, 620 at l and 620 at xl, the 4,264 files the entries
+name with a receipt. Every reference row that is computed from truth has been computed
+again and comes back as recorded: 296, 70, 30 and 30. Nothing of the landed results is
+trusted by extrapolation any more.
+
+The five reports of rung xl are byte for byte one report: a report holds counts and names
+no seed. What tells the hosts apart is what they wrote. Each host's reference rows are
+under its own seed, and the structure files its listing names by hash are exactly the
+distinct structure files the record's entries hold at that rung and seed: 500 of 500 at
+rung l, 100 of 100 on each host of rung xl, and none that the record does not hold. (The
+entries of rung l name 580 structure files, 500 of them distinct, and a file is scored
+once.)
+
+In seconds a file, from the listings as before (the median, and the largest where it
+differs much). The host for rung l has sixteen virtual processors and each host for rung
+xl thirty-two, one scoring process at a time on all of them:
+
+| | rung l | rung xl, across the five hosts |
+|---|---|---|
+| a structure file | 116 (182) | 677 to 944 (1,081) |
+| a case-level ranking; a run-averaged score | 0.6; 0.6 | 0.7; 0.7 |
+| a per-trace ranking | 80 | about 140 |
+| a call for a corpus's per-trace reference rows at one context length | 81 | not timed |
+
+Rung l took 17 h 6 min in all, of which the 500 structure files 16 h 10 min. A host of
+rung xl took from 19 h 29 min to 26 h 39 min (seeds 0 to 4: 19 h 29 min, 26 h 39 min, 24
+h 32 min, 26 h 37 min, 21 h 29 min), of which its 100 structure files 18 h 50 min to 25 h
+51 min: the median structure file takes 677 s on the fastest host and 944 s on the
+slowest, on machines of one kind. The estimates the hosts were sized from were 22 h and
+26 h, from the floors' 111 s and 728 s a file. A per-trace score is written under one
+name a rung and seed, so at rung xl the listing times two rankings together (277 to 299
+s) and one more with the file after it (137 to 146 s); a host of rung xl makes one
+reference call, which the listing cannot time. From rung xs to s to m to l to xl a
+structure file goes 0.58, 0.91, 14, 116 and 677 to 944 seconds, and a per-trace ranking
+0.73, 27, 72, 80 and about 140.
 
 ## Proposing the entries
 
@@ -1097,6 +1143,12 @@ reference records and 382 first benchmarking conditions under `record/`, and the
 
 They have landed when the owner merges that pull request. From then on the schema of
 format 0 and that of a reference record cannot change, and the tests hold both.
+
+**Landed on 2026-12-24.** The owner merged the pull request that day, and the 2,744
+entries, the 65 reference records and the 382 declarations are in the record. On
+2026-12-30 the owner confirmed both schemas as they stood on that pull request (43), so
+the freeze the tests had held since the merge is the owner's too. Nothing under `record/`
+is edited, renamed or deleted from here on, and neither schema file changes.
 
 **Sizes.** The import is 3,741 files under `record/`, 90.9 MiB: 2,744 entries and the 550
 `conditions.json` of their folders (88.9 MiB; an entry is 7 to 96 kB, 23 kB at the
@@ -1361,6 +1413,14 @@ cannot change once the first entry lands. The owner noted it, and that is no
 confirmation: the owner confirms both schemas on the pull request that proposes the
 entries.
 
+The owner merged that pull request on 2026-12-24 and ruled on 2026-12-30:
+
+43. **Both schemas are confirmed as they stood on the pull request that proposed the
+    entries:** entry format 0 (`src/tbharness/record/formats/schema-0.json`, last changed
+    on 2026-12-09) and the reference record's (`src/tbharness/record/reference-0.json`,
+    last changed on 2026-12-22). This is the confirmation withheld on 2026-12-24, and
+    both are frozen.
+
 ## Not built yet
 
 The five scenarios the owner ruled on 2026-12-06 in place of two are named since
@@ -1383,11 +1443,13 @@ and again at the commit that holds it, with a report that states the hash of wha
 wrote. The entries were proposed from that report on 2026-12-24 (*Proposing the
 entries*).
 
-Nothing of the import is left to build. Three things stay open beside it:
+The entries landed that day, and the owner confirmed both schemas on 2026-12-30 (43).
+Rungs l and xl, which were trusted by extrapolation and not required first (28), have
+been scored again since, with rung m: every held prediction file of every rung gives its
+landed score (*The dry run with the root-cause family*, its last part).
 
-- **Rungs l and xl are still being scored again.** That is trusted by extrapolation and
-  was not required first (28); what the hosts find is reported in this document when they
-  end.
+Nothing of the import is left to build or to run. Two things stay open beside it:
+
 - **Naming a study,** which the plan asks of the import, is left to the milestone that
   builds study plans and is the owner's until then (33).
 - **Where the prediction files are published.** The entries name 3,545 distinct files by
