@@ -322,13 +322,16 @@ def launch(
     finished, spent = now(), time.monotonic() - clock
 
     box = work / "box"
+    flag = done.said_of_the_memory_flag()  # a diagnostic: in the message, never in the reason
     if done.stopped_for:
         reason = f"{step} was stopped at its {done.stopped_for} cap"
-        raise MethodFailed(f"not run: {reason} ({entry.name})", reason, started)
+        raise MethodFailed(f"not run: {reason} ({entry.name}){flag}", reason, started)
     if done.status != 0:
         tail = (work / "stderr.log").read_text(encoding="utf-8", errors="replace")[-2000:]
         reason = f"{step} ended with exit status {done.status}"
-        raise MethodFailed(f"not run: {reason} ({entry.name}):\n{tail.strip()}", reason, started)
+        raise MethodFailed(
+            f"not run: {reason} ({entry.name}){flag}:\n{tail.strip()}", reason, started
+        )
     corpus_inputs.unchanged(inputs, listing, corpus.name)
     written = outputs.walk(box / "out", tuple(names))
     for scratch in ("home", "tmp", "shm"):

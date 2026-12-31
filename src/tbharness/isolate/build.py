@@ -304,7 +304,7 @@ def build(adapter, image, tool, runtime, environments, memory_bytes, processes, 
     if done.stopped_for or done.status != 0:
         why = (
             f"stopped for {done.stopped_for}" if done.stopped_for else f"exit status {done.status}"
-        )
+        ) + done.said_of_the_memory_flag()
         raise BuildRefused(
             f"the recipe of adapter {adapter.name} did not build its environment ({why}); "
             f"{folder} holds what it left:\n{_tail(done.stdout, 20)}\n{_tail(done.stderr, 40)}"

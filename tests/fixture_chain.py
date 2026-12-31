@@ -287,7 +287,7 @@ class Performing(Faithful):
         for mount in container.mounts:
             if not mount.read_only:
                 (Path(mount.source) / f".tbh-canary-{nonce}").write_text(nonce, encoding="ascii")
-        return Exit(0, None, "\n".join(lines) + "\n", "")
+        return Exit(0, None, "\n".join(lines) + "\n", "", None)
 
     def run(self, identifier, seconds, stdout, stderr):
         self.started.append(identifier)
@@ -314,7 +314,7 @@ class Performing(Faithful):
             stdout=stdout,
             stderr=stderr,
         )
-        return Exit(done.returncode, None, None, None)
+        return Exit(done.returncode, None, None, None, None)
 
 
 class Environments(build.Environments):

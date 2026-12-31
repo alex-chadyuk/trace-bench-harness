@@ -305,11 +305,36 @@ def summary(inspected):
 
 
 @dataclass(frozen=True)
+class MemoryFlag:
+    """What the runtime's flag for a kill at the memory cap did after a process ended by a
+    kill: a diagnostic. It decides nothing; `Exit.stopped_for` is what was decided."""
+
+    asked_again: int  # how many times the runtime was asked again, 0 to `_OOM_LOOKS`
+    appeared: bool  # whether the flag was set at the last look
+
+    def said(self):
+        if self.appeared and not self.asked_again:
+            return "the runtime's memory flag was set at the first look"
+        times = "once" if self.asked_again == 1 else f"{self.asked_again} times"
+        how = "was set" if self.appeared else "was not set"
+        return (
+            f"the runtime's memory flag {how} after asking again {times}, "
+            f"{_OOM_LOOK_SECONDS} s apart"
+        )
+
+
+@dataclass(frozen=True)
 class Exit:
     status: object  # the process's exit status, or None if the harness stopped it
     stopped_for: object  # None, "time" or "memory"
     stdout: object  # captured text, or None where the caller gave a file
     stderr: object
+    memory_flag: object  # a `MemoryFlag` where the process ended by a kill, else None
+
+    def said_of_the_memory_flag(self):
+        """A clause for the message of a failure, empty where the process did not end by a
+        kill. It goes where the process's last output goes, never into a recorded reason."""
+        return f"; {self.memory_flag.said()}" if self.memory_flag is not None else ""
 
 
 class Docker:
@@ -397,19 +422,25 @@ class Docker:
             )
         except subprocess.TimeoutExpired:
             self._call(["kill", identifier], _CONTROL_SECONDS)
-            return Exit(None, "time", None, None)
+            return Exit(None, "time", None, None, None)
         state = self.inspect(identifier).get("State") or {}
         # The runtime learns that a process was killed for memory and that it exited as two
         # events, in no fixed order. A process that ended by a kill is asked about again
-        # for a moment before its end is called a plain failure.
+        # for a moment before its end is called a plain failure. How many times it was
+        # asked again is kept, so that it can be seen whether the flag comes late or never.
+        killed, asked_again = state.get("ExitCode") == _KILLED, 0
         for _ in range(_OOM_LOOKS):
             if state.get("OOMKilled") or state.get("ExitCode") != _KILLED:
                 break
             time.sleep(_OOM_LOOK_SECONDS)
             state = self.inspect(identifier).get("State") or {}
+            asked_again += 1
+        flag = None
+        if killed or state.get("OOMKilled"):
+            flag = MemoryFlag(asked_again, bool(state.get("OOMKilled")))
         if state.get("OOMKilled"):
-            return Exit(None, "memory", done.stdout, done.stderr)
-        return Exit(state.get("ExitCode", done.returncode), None, done.stdout, done.stderr)
+            return Exit(None, "memory", done.stdout, done.stderr, flag)
+        return Exit(state.get("ExitCode", done.returncode), None, done.stdout, done.stderr, flag)
 
     def remove(self, identifier):
         self._call(["rm", "--force", "--volumes", identifier], _CONTROL_SECONDS)

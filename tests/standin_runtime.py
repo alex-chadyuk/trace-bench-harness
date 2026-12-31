@@ -148,7 +148,7 @@ class Faithful(Docker):
 
     def run(self, identifier, seconds, stdout, stderr):
         self.started.append(identifier)
-        return Exit(0, None, "", "")
+        return Exit(0, None, "", "", None)
 
     def remove(self, identifier):
         self.containers.pop(identifier, None)
@@ -242,7 +242,7 @@ class Scripted(Faithful):
         for mount in container.mounts:
             if not mount.read_only:
                 (Path(mount.source) / f".tbh-canary-{nonce}").write_text(nonce, encoding="ascii")
-        return Exit(0, None, self.output(nonce), "")
+        return Exit(0, None, self.output(nonce), "", None)
 
 
 def unreported(runtime, target):

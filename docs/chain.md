@@ -198,6 +198,18 @@ run has kept, so a host that is started again says it again. The third line is p
 where the record lands at `val` beside a scored entry that a declared re-run was to
 supersede.
 
+Where the process ended by a kill (exit status 137), the second line also says what the
+runtime's memory flag did, after the roster entry: `; the runtime's memory flag was set at
+the first look`, `was set after asking again 3 times, 0.2 s apart`, or `was not set after
+asking again 15 times, 0.2 s apart`. The runtime reports that a process was killed at its
+memory cap and that it exited as two events, in no fixed order, so the harness asks again
+for a moment (15 times, 0.2 s apart) before it calls the end a plain failure with exit
+status 137. The count is a diagnostic and decides nothing: it shows whether the flag comes
+late or not at all. It stays on the host that ran the process; the reason sent on is in the
+same fixed words as before (`was stopped at its memory cap`, or `ended with exit status
+137`). A failed environment build says the same after its `stopped for memory` or `exit
+status 137`.
+
 A refusal stops a host: a file that is not the content its manifest names, a host that
 holds what it must not, a scoring program that fails. One refusal is no stop: where only
 the cut is chosen and validation cannot be scored after the test read was made, the point
