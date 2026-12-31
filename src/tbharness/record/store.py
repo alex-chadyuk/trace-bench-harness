@@ -247,6 +247,33 @@ def _git(root, *arguments):
     ).stdout
 
 
+def _blobs(root, identifiers):
+    """The content of each named blob, in the order asked, read by one `git cat-file --batch`
+    process. The process answers each name with a line `<name> blob <bytes>`, the content,
+    and a line feed."""
+    if not identifiers:
+        return []
+    answered = subprocess.run(
+        ["git", "cat-file", "--batch"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        input="".join(f"{identifier}\n" for identifier in identifiers).encode("ascii"),
+    ).stdout
+    contents, at = [], 0
+    for identifier in identifiers:
+        end = answered.index(b"\n", at)
+        said = answered[at:end].decode("ascii").split(" ")
+        if said[:2] != [identifier, "blob"] or len(said) != 3:
+            raise ValueError(f"git answered {' '.join(said)!r} where blob {identifier} was asked")
+        start, size = end + 1, int(said[2])
+        contents.append(answered[start : start + size])
+        at = start + size + 1
+    if at != len(answered):
+        raise ValueError(f"git answered {len(answered) - at} bytes more than was asked for")
+    return contents
+
+
 def edited_since(root, base):
     """Every file of the record that a change modifies, deletes or renames, against the commit
     `base`. Only additions are allowed: the record is append-only (acceptance scenario 12)."""
@@ -282,14 +309,17 @@ def changed_schemas_since(root, base, schemas):
     commit `base`, or reference records of the reference format. A format's schema is free
     to change only until the first thing written in it lands. `schemas` is
     `schema_files(root)`."""
-    landed = set()
-    listed = _git(root, "ls-tree", "-r", "--name-only", "-z", base, "--", str(coords.RECORD))
-    for name in filter(None, listed.split("\0")):
+    landed, entries = set(), []
+    listed = _git(root, "ls-tree", "-r", "-z", base, "--", str(coords.RECORD))
+    for line in filter(None, listed.split("\0")):
+        about, name = line.split("\t", 1)  # `<mode> <type> <object>`, a tab, the path
+        blob = about.split(" ")[2]
         parts = Path(name).parts
         if len(parts) == 10 and not parts[1].startswith(_OTHER_FOLDERS_PREFIX):
-            landed.add(json.loads(_git(root, "show", f"{base}:{name}")).get("format"))
+            entries.append(blob)
         elif parts[1] == reference.FOLDER.name and name.endswith(".json"):
             landed.add(REFERENCE_FORMAT)
+    landed.update(json.loads(content).get("format") for content in _blobs(root, entries))
     found = []
     for number in sorted(set(schemas) & landed, key=str):
         for relative in schemas[number]:

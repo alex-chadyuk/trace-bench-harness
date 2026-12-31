@@ -233,6 +233,32 @@ def test_a_schema_may_change_until_its_formats_first_entry_lands(root):
     assert store.changed_schemas_since(root, base, SCHEMAS) == []
 
 
+def test_the_landed_entries_are_read_by_one_git_process(repository, monkeypatch):
+    """However many entries have landed, their formats are read by one process: a process an
+    entry was a minute of every test run once this repository's record held its first
+    entries."""
+    root, base = repository
+    calls, run = [], subprocess.run
+
+    def counted(command, **keywords):
+        calls.append(command[1])
+        return run(command, **keywords)
+
+    monkeypatch.setattr(store.subprocess, "run", counted)
+    assert store.changed_schemas_since(root, base, SCHEMAS) == []
+    # Two entries had landed, of two formats: one listing, one read of both, and then one
+    # comparison for the schema file of each format that has landed entries.
+    assert calls == ["ls-tree", "cat-file", "diff", "diff"]
+
+
+def test_a_blob_git_does_not_hold_is_not_read_as_an_entry(repository):
+    root, _ = repository
+    missing = "0" * 40
+    with pytest.raises(ValueError, match=f"'{missing} missing' where blob {missing} was asked"):
+        store._blobs(root, [missing])
+    assert store._blobs(root, []) == []
+
+
 # ---- this repository ----
 
 
